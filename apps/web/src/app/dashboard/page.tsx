@@ -1,14 +1,17 @@
+import { DashboardCharts } from "@/components/dashboard/DashboardCharts";
+import {
+  computeDriftSpeedBuckets,
+  computeLatitudeBands,
+  computeSizeBuckets,
+  computeSourceSplit,
+  countTrackSegments,
+  toKm2,
+} from "@/lib/analytics";
 import { fetchIcebergs, fetchTracks } from "@/lib/api";
 import { formatArea, formatDate } from "@/lib/format";
-import type { Iceberg } from "@/lib/types";
+import type { Iceberg, IcebergTrack } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
-
-const SQ_NM_TO_KM2 = 3.429904;
-
-function toKm2(sqnm: number) {
-  return sqnm * SQ_NM_TO_KM2;
-}
 
 function SourceBadge({ name, source }: { name: string; source?: string | null }) {
   const isMetno = source === "metno" || /^NA-\d{8}-/.test(name);
@@ -26,39 +29,9 @@ function SourceBadge({ name, source }: { name: string; source?: string | null })
   );
 }
 
-function SizeBucket({
-  label,
-  count,
-  total,
-  range,
-}: {
-  label: string;
-  count: number;
-  total: number;
-  range: string;
-}) {
-  const pct = total > 0 ? (count / total) * 100 : 0;
-  return (
-    <div className="space-y-1">
-      <div className="flex items-baseline justify-between text-sm">
-        <span className="text-ink">{label}</span>
-        <span className="text-ink-light">{range}</span>
-        <span className="font-medium text-ink">{count.toLocaleString()}</span>
-      </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-ocean-light">
-        <div
-          className="h-full rounded-full bg-ocean transition-all"
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-      <p className="text-right text-xs text-ink-light">{pct.toFixed(1)} %</p>
-    </div>
-  );
-}
-
 export default async function DashboardPage() {
   let icebergs: Iceberg[] = [];
-  let tracksCount = 0;
+  let tracks: IcebergTrack[] = [];
 
   try {
     const data = await fetchIcebergs();
@@ -66,26 +39,27 @@ export default async function DashboardPage() {
   } catch {
     // render with empty state
   }
+
   try {
     const tr = await fetchTracks();
-    tracksCount = tr.tracks.length;
+    tracks = tr.tracks;
   } catch {
-    // ignore
+    tracks = [];
   }
 
-  const withArea = icebergs.filter((b) => b.latest_observation?.area_sqnm != null);
-  const areas = withArea.map((b) => toKm2(b.latest_observation!.area_sqnm!));
-  const totalWithArea = areas.length;
+  const { buckets: sizeBuckets, totalWithArea } = computeSizeBuckets(icebergs);
+  const driftSpeedBuckets = computeDriftSpeedBuckets(tracks);
+  const latitudeBands = computeLatitudeBands(icebergs);
+  const sourceSplit = computeSourceSplit(icebergs);
+  const trackSegments = countTrackSegments(tracks);
 
-  // Size buckets (km²)
-  const buckets = {
-    tiny: areas.filter((a) => a < 1).length,
-    small: areas.filter((a) => a >= 1 && a < 10).length,
-    medium: areas.filter((a) => a >= 10 && a < 100).length,
-    large: areas.filter((a) => a >= 100).length,
-  };
+  const footprintKmSq = icebergs
+    .map((b) => b.latest_observation?.area_sqnm)
+    .filter((a): a is number => typeof a === "number" && !Number.isNaN(a))
+    .map(toKm2);
 
-  const largestKm2 = areas.length > 0 ? Math.max(...areas) : null;
+  const largestKmSq = footprintKmSq.length === 0 ? null : Math.max(...footprintKmSq);
+
   const mostRecent = icebergs
     .map((b) => b.latest_observation?.observed_at)
     .filter((t): t is string => !!t)
@@ -104,21 +78,21 @@ export default async function DashboardPage() {
     <div className="mx-auto max-w-[1600px] px-6 py-10">
       <div className="eyebrow">Dashboard</div>
       <h1 className="mt-2 font-serif text-4xl text-ink">Analytics</h1>
-      <p className="mt-3 max-w-xl text-ink-light">
-        Current season overview — {icebergs.length.toLocaleString()} iceberg detections from
-        the latest SAR scan.
+      <p className="mt-3 max-w-2xl text-ink-light">
+        Current season overview — <strong>{icebergs.length.toLocaleString()} </strong>
+        iceberg detections plus <strong>{tracks.length.toLocaleString()} </strong>
+        multi-point drift paths. Charts use the latest fetch from Mongo (same feed as the map).
       </p>
 
-      {/* ── Summary stats ──────────────────────────────────────────── */}
       <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
         {[
           { label: "Total detections", value: icebergs.length.toLocaleString() },
-          { label: "With drift path", value: tracksCount.toLocaleString() },
+          { label: "Drift tracks", value: tracks.length.toLocaleString() },
           {
-            label: "Largest",
-            value: largestKm2 != null ? `${largestKm2.toFixed(1)} km²` : "—",
+            label: "Largest footprint",
+            value: largestKmSq != null && largestKmSq > 0 ? `${largestKmSq.toFixed(1)} km²` : "—",
           },
-          { label: "Last SAR scan", value: formatDate(mostRecent) },
+          { label: "Last SAR window", value: formatDate(mostRecent) },
         ].map(({ label, value }) => (
           <div key={label} className="card p-5">
             <div className="eyebrow">{label}</div>
@@ -127,27 +101,27 @@ export default async function DashboardPage() {
         ))}
       </div>
 
-      {/* ── Size distribution ──────────────────────────────────────── */}
-      <div className="mt-10">
-        <h2 className="border-b border-border pb-3 font-serif text-2xl text-ink">
-          Size distribution
-        </h2>
-        <p className="mt-2 text-sm text-ink-light">
-          By SAR footprint area — {totalWithArea.toLocaleString()} bergs with known area.
+      <section className="mt-14">
+        <h2 className="border-b border-border pb-3 font-serif text-2xl text-ink">Visual breakdown</h2>
+        <p className="mt-2 max-w-2xl text-sm text-ink-light">
+          Footprints use SAR-derived area buckets. Speeds extrapolate nautical miles travelled between
+          consecutive timestamps on drift polylines (weekly gaps included). Latitude bands summarise where
+          the current snapshot places ice.
         </p>
-        <div className="mt-6 space-y-4 max-w-2xl">
-          <SizeBucket label="Tiny" range="< 1 km²" count={buckets.tiny} total={totalWithArea} />
-          <SizeBucket label="Small" range="1–10 km²" count={buckets.small} total={totalWithArea} />
-          <SizeBucket label="Medium" range="10–100 km²" count={buckets.medium} total={totalWithArea} />
-          <SizeBucket label="Large" range="> 100 km²" count={buckets.large} total={totalWithArea} />
-        </div>
-      </div>
 
-      {/* ── Top 15 largest ─────────────────────────────────────────── */}
+        <DashboardCharts
+          sizeBuckets={sizeBuckets}
+          driftSpeedBuckets={driftSpeedBuckets}
+          latitudeBands={latitudeBands}
+          sourceSplit={sourceSplit}
+          totalWithArea={totalWithArea}
+          trackSegments={trackSegments}
+        />
+      </section>
+
       <div className="mt-10">
-        <h2 className="border-b border-border pb-3 font-serif text-2xl text-ink">
-          Largest icebergs
-        </h2>
+        <h2 className="border-b border-border pb-3 font-serif text-2xl text-ink">Largest icebergs</h2>
+        <p className="mt-2 text-sm text-ink-light">Top fifteen by SAR footprint area (km²).</p>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -180,21 +154,6 @@ export default async function DashboardPage() {
             </tbody>
           </table>
         </div>
-      </div>
-
-      {/* ── Coming soon ────────────────────────────────────────────── */}
-      <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
-        {["Drift speed distribution", "Weekly detection count", "Geographic heatmap", "Size over time"].map(
-          (title) => (
-            <div key={title} className="card flex h-40 flex-col justify-between p-5">
-              <div>
-                <div className="eyebrow">Chart</div>
-                <h3 className="mt-1 font-serif text-xl text-ink">{title}</h3>
-              </div>
-              <div className="text-xs text-ink-light">Coming soon</div>
-            </div>
-          ),
-        )}
       </div>
     </div>
   );

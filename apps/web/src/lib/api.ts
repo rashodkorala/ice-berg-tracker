@@ -1,4 +1,11 @@
-import type { Iceberg, IcebergListResponse, Observation, TracksResponse } from "./types";
+import type {
+  Iceberg,
+  IcebergListResponse,
+  IcebergPhoto,
+  Observation,
+  PhotosListResponse,
+  TracksResponse,
+} from "./types";
 
 /**
  * Base origin for backend calls. On the server we talk to the API directly; in
@@ -44,4 +51,56 @@ export async function fetchObservations(name: string): Promise<Observation[]> {
 
 export async function fetchTracks(): Promise<TracksResponse> {
   return request<TracksResponse>("/api/icebergs/tracks");
+}
+
+export async function fetchIcebergPhotos(
+  name: string,
+  options?: { limit?: number },
+): Promise<PhotosListResponse> {
+  const q =
+    options?.limit !== undefined ? `?limit=${Math.min(100, Math.max(1, options.limit))}` : "";
+  return request<PhotosListResponse>(
+    `/api/icebergs/${encodeURIComponent(name)}/photos${q}`,
+  );
+}
+
+async function apiErrorDetail(response: Response): Promise<string> {
+  try {
+    const raw = await response.json();
+    if (raw && typeof raw === "object" && "detail" in raw) {
+      const d = (raw as { detail: unknown }).detail;
+      if (typeof d === "string") return d;
+      if (Array.isArray(d)) return JSON.stringify(d);
+    }
+  } catch {
+    /* ignore */
+  }
+  return response.statusText || "Request failed";
+}
+
+export async function uploadIcebergPhoto(
+  name: string,
+  file: File,
+  meta?: { caption?: string; nickname?: string },
+): Promise<IcebergPhoto> {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (meta?.caption?.trim()) formData.append("caption", meta.caption.trim());
+  if (meta?.nickname?.trim()) formData.append("nickname", meta.nickname.trim());
+
+  const response = await fetch(
+    apiUrl(`/api/icebergs/${encodeURIComponent(name)}/photos`),
+    {
+      method: "POST",
+      body: formData,
+      cache: "no-store",
+    },
+  );
+
+  if (!response.ok) {
+    const detail = await apiErrorDetail(response);
+    throw new Error(detail || `Upload failed (${response.status})`);
+  }
+
+  return (await response.json()) as IcebergPhoto;
 }

@@ -57,3 +57,18 @@ export interface IcebergTrack {
 export interface TracksResponse {
   tracks: IcebergTrack[];
 }
+
+export interface IcebergPhoto {
+  id: string;
+  iceberg_name: string;
+  url: string;
+  content_type: string;
+  byte_size: number;
+  caption: string | null;
+  nickname: string | null;
+  created_at: string;
+}
+
+export interface PhotosListResponse {
+  photos: IcebergPhoto[];
+}

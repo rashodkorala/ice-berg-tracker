@@ -7,12 +7,16 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 
 from app.api import icebergs as icebergs_router
 from app.config import get_settings
 from app.db import close_client, ensure_indexes, get_client
 from app.logging_config import configure_logging
 from app.models import HealthResponse
+from app.rate_limit import limiter
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +52,8 @@ def create_app() -> FastAPI:
         description="Antarctic & North Atlantic iceberg tracking, drift, and analytics.",
         lifespan=lifespan,
     )
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
@@ -55,6 +61,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    app.add_middleware(SlowAPIMiddleware)
     app.include_router(icebergs_router.router)
 
     @app.get("/health", response_model=HealthResponse, tags=["meta"])

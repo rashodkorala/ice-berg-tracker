@@ -95,6 +95,14 @@ export default function AboutPage() {
           </li>
         </ul>
 
+        <h2 className="mt-10 font-serif text-2xl text-ink">Community photos</h2>
+        <p>
+          From the iceberg detail view you can upload sighting snapshots (JPEG, PNG,
+          or WebP). Photos are anonymous and displayed immediately — they come from
+          users, not SAR. The site reserves the right to remove abusive or infringing
+          material if reported.
+        </p>
+
         <h2 className="mt-10 font-serif text-2xl text-ink">About the IDs</h2>
         <p>
           Unlike the named Antarctic giants (A23A, A68, &hellip;), SAR-detected

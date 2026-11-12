@@ -5,7 +5,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
-from pymongo import ASCENDING, GEOSPHERE, IndexModel
+from pymongo import ASCENDING, DESCENDING, GEOSPHERE, IndexModel
 
 from app.config import get_settings
 
@@ -47,6 +47,10 @@ def observations_collection() -> AsyncIOMotorCollection:
     return get_db()["observations"]
 
 
+def photos_collection() -> AsyncIOMotorCollection:
+    return get_db()["iceberg_photos"]
+
+
 async def ensure_indexes() -> None:
     """Idempotently ensure the MongoDB indexes exist."""
     db = get_db()
@@ -67,7 +71,15 @@ async def ensure_indexes() -> None:
             IndexModel([("location", GEOSPHERE)], name="geo_location"),
         ]
     )
-    logger.info("MongoDB indexes ensured (icebergs, observations)")
+    await db["iceberg_photos"].create_indexes(
+        [
+            IndexModel(
+                [("iceberg_name", ASCENDING), ("created_at", DESCENDING)],
+                name="idx_berg_created",
+            ),
+        ]
+    )
+    logger.info("MongoDB indexes ensured (icebergs, observations, iceberg_photos)")
 
 
 async def close_client() -> None:

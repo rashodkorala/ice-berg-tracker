@@ -92,6 +92,25 @@ class TracksResponse(BaseModel):
     tracks: list[IcebergTrack]
 
 
+class IcebergPhoto(BaseModel):
+    """User-submitted sighting photograph stored in object storage."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str
+    iceberg_name: str
+    url: str
+    content_type: str
+    byte_size: int
+    caption: str | None = None
+    nickname: str | None = None
+    created_at: datetime
+
+
+class PhotosListResponse(BaseModel):
+    photos: list[IcebergPhoto]
+
+
 class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
     db: Literal["connected", "disconnected", "unknown"] = "unknown"

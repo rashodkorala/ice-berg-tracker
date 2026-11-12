@@ -61,6 +61,8 @@ MONGODB_URI="your-atlas-uri" pnpm --filter api seed
 
 Allow Atlas connections from Render (often `0.0.0.0/0` in Network Access with a strong DB user password). Free web services may spin down after idle; upgrade or accept cold starts.
 
+**Community photos:** To enable anonymous user photo uploads (`POST /api/icebergs/{name}/photos`), provision an **S3-compatible bucket** with public reads for uploaded objects under your prefix (`iceberg-photos/` by default) and scoped `PutObject` for the Render service role or API keys. On the Render **API** service, set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `S3_BUCKET`, and optionally `S3_REGION`, `S3_ENDPOINT_URL`, and `S3_PUBLIC_BASE_URL` (required for R2 or a custom CDN host). Omit these to leave SAR-only mode (`503` on upload). Indexes on MongoDB collection `iceberg_photos` are created automatically on startup.
+
 ### Scheduled seed (GitHub Actions)
 
 Workflow [`.github/workflows/seed-metno.yml`](.github/workflows/seed-metno.yml) runs **weekly (Monday 06:00 UTC)** and on **manual dispatch**. Add these **repository secrets** (Settings → Secrets and variables → Actions):

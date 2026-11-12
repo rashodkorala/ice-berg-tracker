@@ -61,9 +61,29 @@ class Settings(BaseSettings):
     cors_origins: str = Field(default="http://localhost:3000", alias="CORS_ORIGINS")
     log_level: str = Field(default="INFO", alias="LOG_LEVEL")
 
+    # User photo uploads (S3-compatible; optional — omit to disable POST /photos)
+    aws_access_key_id: str = Field(default="", alias="AWS_ACCESS_KEY_ID")
+    aws_secret_access_key: str = Field(default="", alias="AWS_SECRET_ACCESS_KEY")
+    s3_bucket: str = Field(default="", alias="S3_BUCKET")
+    s3_region: str = Field(default="us-east-1", alias="S3_REGION")
+    s3_endpoint_url: str | None = Field(default=None, alias="S3_ENDPOINT_URL")
+    s3_public_base_url: str = Field(
+        default="",
+        alias="S3_PUBLIC_BASE_URL",
+        description="Public origin for image URLs (e.g. R2 custom domain or CloudFront).",
+    )
+    s3_key_prefix: str = Field(default="iceberg-photos", alias="S3_KEY_PREFIX")
+    photo_max_bytes: int = Field(default=5_242_880, alias="PHOTO_MAX_BYTES")
+    photo_list_limit_max: int = Field(default=50, ge=1, le=200, alias="PHOTO_LIST_LIMIT_MAX")
+    photo_rate_limit: str = Field(default="8/minute", alias="PHOTO_RATE_LIMIT")
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def photo_uploads_configured(self) -> bool:
+        return bool(self.s3_bucket and self.aws_access_key_id and self.aws_secret_access_key)
 
 
 @lru_cache(maxsize=1)
