@@ -1,12 +1,14 @@
-"""Fetch from ERDDAP and seed MongoDB with iceberg observations.
+"""Fetch iceberg observations and upsert them into MongoDB.
 
 Usage:
-    pnpm --filter api seed                     # incremental — adds new observations
+    pnpm --filter api seed                     # incremental - adds new observations
     pnpm --filter api seed:wipe                # wipe + reseed (recommended)
     pnpm --filter api exec … --wipe            # uv inserts `--`; we strip stray `--`
 
     uv runs as `python -m scripts.seed_db -- --wipe`; the lone `--` is stripped so
     argparse receives only `--wipe`.
+
+Exits non-zero, before touching the database, when the fetch fails or yields no rows.
 """
 from __future__ import annotations
 
@@ -14,10 +16,9 @@ import argparse
 import asyncio
 import logging
 import sys
-from datetime import UTC, datetime
 
 from app.config import get_settings
-from app.data.fetcher import fetch_current_observations
+from app.data.fetcher import FetchError, fetch_observations
 from app.data.parser import dataframe_to_observations
 from app.db import close_client, ensure_indexes, icebergs_collection, observations_collection
 from app.logging_config import configure_logging
@@ -33,12 +34,6 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="Drop `icebergs` and `observations` before inserting (clean slate).",
     )
-    parser.add_argument(
-        "--since",
-        type=str,
-        default=None,
-        help="Only fetch observations at or after this ISO date (e.g. 2022-01-01).",
-    )
     # uv run ... script -- ... forwards args after a `--` separator; Python still
     # receives that lone `--`, which argparse rejects unless we drop it.
     filtered = [a for a in sys.argv[1:] if a != "--"]
@@ -48,30 +43,20 @@ def _parse_args() -> argparse.Namespace:
 async def seed(args: argparse.Namespace) -> int:
     settings = get_settings()
     configure_logging(settings.log_level)
-    logger.info(
-        "Starting seed run (source=%s, wipe=%s, since=%s)",
-        settings.data_source,
-        args.wipe,
-        args.since,
-    )
-
-    since: datetime | None = None
-    if args.since:
-        since = datetime.fromisoformat(args.since).replace(tzinfo=UTC)
+    logger.info("Starting seed run (wipe=%s)", args.wipe)
 
     try:
-        df, source, used_fallback = fetch_current_observations(since=since)
-        if used_fallback:
-            logger.warning(
-                "Live source unavailable — seeded with synthetic sample. "
-                "Check DATA_SOURCE + network connectivity in .env."
-            )
+        df = fetch_observations()
+    except FetchError as exc:
+        logger.error("Fetch failed, nothing written: %s", exc)
+        return 1
 
-        observations = dataframe_to_observations(df, default_source=source)
-        if not observations:
-            logger.error("No valid observations to insert; aborting.")
-            return 1
+    observations = dataframe_to_observations(df)
+    if not observations:
+        logger.error("Fetch returned no valid observations, nothing written.")
+        return 1
 
+    try:
         if args.wipe:
             logger.warning("--wipe: dropping `icebergs` and `observations` collections")
             await icebergs_collection().drop()

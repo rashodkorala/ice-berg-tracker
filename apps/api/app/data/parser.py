@@ -25,9 +25,7 @@ def _scrub(value: Any) -> Any:
     return value
 
 
-def dataframe_to_observations(
-    df: pd.DataFrame, default_source: str = "polarwatch"
-) -> list[Observation]:
+def dataframe_to_observations(df: pd.DataFrame) -> list[Observation]:
     """Validate + convert a normalized DataFrame into Observation models.
 
     Rows that fail validation are dropped with a warning log (so one bad record
@@ -38,7 +36,7 @@ def dataframe_to_observations(
 
     for record in _iter_rows(df):
         try:
-            # _linked is set by the met.no multi-week linker; translate to a
+            # _linked is set by the week-to-week linker; translate to a
             # human-readable note so the UI can surface it without parsing names.
             linked: bool = bool(record.get("_linked"))
             data_note: str | None = (
@@ -55,7 +53,7 @@ def dataframe_to_observations(
                 length_nm=_scrub(record.get("length_nm")),
                 width_nm=_scrub(record.get("width_nm")),
                 area_sqnm=_scrub(record.get("area_sqnm")),
-                source=str(record.get("source") or default_source),
+                source=record.get("source"),
                 data_note=data_note,
                 raw_data={k: _scrub(v) for k, v in record.items() if not k.startswith("_")},
             )

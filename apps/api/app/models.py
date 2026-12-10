@@ -28,7 +28,7 @@ class LatestObservation(BaseModel):
     area_sqnm: float | None = None
     length_nm: float | None = None
     width_nm: float | None = None
-    source: str | None = None  # "metno" | "usnic" | "polarwatch"
+    source: str | None = None
     data_note: str | None = None  # human-readable data-quality caveat for the UI
 
 
@@ -55,7 +55,7 @@ class Observation(BaseModel):
     length_nm: float | None = None
     width_nm: float | None = None
     area_sqnm: float | None = None
-    source: str = "polarwatch"
+    source: str
     data_note: str | None = None  # human-readable data-quality caveat for the UI
     raw_data: dict[str, Any] | None = None
 

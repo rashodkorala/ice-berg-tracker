@@ -8,7 +8,6 @@
     "start": "uv run uvicorn app.main:app --host 0.0.0.0 --port 8000",
     "seed": "uv run python -m scripts.seed_db",
     "seed:wipe": "uv run python -m scripts.seed_db --wipe",
-    "backfill": "uv run python -m scripts.backfill_history",
     "test": "uv run pytest",
     "lint": "uv run ruff check ."
   }

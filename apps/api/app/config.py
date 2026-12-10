@@ -26,36 +26,6 @@ class Settings(BaseSettings):
     )
     mongodb_db: str = Field(default="iceberg_tracker", alias="MONGODB_DB")
 
-    # Which live source to pull from:
-    #   metno → Norwegian Met Institute iceberg API (NW Atlantic, weekly, live)
-    #   usnic → NOAA PolarWatch ERDDAP usnic_weekly_iceberg (Antarctic)
-    data_source: str = Field(default="metno", alias="DATA_SOURCE")
-
-    erddap_server_url: str = Field(
-        default="https://polarwatch.noaa.gov/erddap",
-        alias="ERDDAP_SERVER_URL",
-    )
-    erddap_dataset_id: str = Field(
-        default="usnic_weekly_iceberg",
-        alias="ERDDAP_DATASET_ID",
-    )
-
-    metno_user_agent: str = Field(
-        default="IcebergTracker/0.1 (https://github.com/yourusername/iceberg-tracker)",
-        alias="METNO_USER_AGENT",
-        description="Required by met.no API usage policy — include contact info.",
-    )
-    metno_ship_filter_km: float = Field(
-        default=2.0,
-        alias="METNO_SHIP_FILTER_KM",
-        description="Drop features within this many km of a ship track (likely vessels).",
-    )
-    metno_weeks: int = Field(
-        default=1,
-        alias="METNO_WEEKS",
-        description="How many past weekly scenes to fetch during seed.",
-    )
-
     api_host: str = Field(default="0.0.0.0", alias="API_HOST")
     api_port: int = Field(default=8000, alias="API_PORT")
     cors_origins: str = Field(default="http://localhost:3000", alias="CORS_ORIGINS")
