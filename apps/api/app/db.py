@@ -59,6 +59,7 @@ async def ensure_indexes() -> None:
         [
             IndexModel([("name", ASCENDING)], name="uniq_name", unique=True),
             IndexModel([("status", ASCENDING)], name="idx_status"),
+            IndexModel([("latest_observation.scan_week", DESCENDING)], name="idx_latest_scan"),
         ]
     )
     await db["observations"].create_indexes(

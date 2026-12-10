@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Iterable
+from datetime import UTC, date, datetime, time
 from typing import Any
 
 import pandas as pd
@@ -44,6 +45,10 @@ def dataframe_to_observations(df: pd.DataFrame) -> list[Observation]:
                 if linked
                 else None
             )
+            scan_week = record.get("scan_week")
+            if isinstance(scan_week, date):
+                # BSON stores datetimes, not dates.
+                record["scan_week"] = datetime.combine(scan_week, time(), tzinfo=UTC)
             obs = Observation(
                 iceberg_name=str(record["iceberg_name"]).strip(),
                 observed_at=record["observed_at"],
@@ -55,6 +60,7 @@ def dataframe_to_observations(df: pd.DataFrame) -> list[Observation]:
                 area_sqnm=_scrub(record.get("area_sqnm")),
                 source=record.get("source"),
                 data_note=data_note,
+                scan_week=record.get("scan_week"),
                 raw_data={k: _scrub(v) for k, v in record.items() if not k.startswith("_")},
             )
             observations.append(obs)

@@ -30,6 +30,7 @@ class LatestObservation(BaseModel):
     width_nm: float | None = None
     source: str | None = None  # "copernicus" for current records
     data_note: str | None = None  # human-readable data-quality caveat for the UI
+    scan_week: datetime | None = None  # see Observation.scan_week
 
 
 class Iceberg(BaseModel):
@@ -57,6 +58,9 @@ class Observation(BaseModel):
     area_sqnm: float | None = None
     source: str
     data_note: str | None = None  # human-readable data-quality caveat for the UI
+    # Midnight UTC of the Saturday the weekly scan ended; the map shows the latest scan.
+    # None only on records stored before scans were tracked.
+    scan_week: datetime | None = None
     raw_data: dict[str, Any] | None = None
 
     @property

@@ -98,6 +98,7 @@ def test_observations_can_be_written_to_mongodb(served):
 
     assert len(observations) == FIXTURE_ROWS - 1
     for obs in observations:
+        assert obs.scan_week == datetime(2026, 4, 25, tzinfo=UTC)
         bson.encode(obs.model_dump())
 
 
