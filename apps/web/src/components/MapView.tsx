@@ -20,6 +20,8 @@ interface MapViewProps {
 // state still looks locally relevant for users in Newfoundland/Labrador.
 const FALLBACK_CENTER: LatLngExpression = [55, -52];
 const FALLBACK_ZOOM = 4;
+// Esri's keyless light gray canvas: a base layer plus a separate place-name layer drawn on top.
+const ESRI_CANVAS = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas";
 
 function computeBounds(icebergs: Iceberg[]): LatLngBoundsExpression | null {
   const coords: [number, number][] = [];
@@ -71,11 +73,11 @@ export default function MapView({ icebergs }: MapViewProps) {
       attributionControl
     >
       <TileLayer
-        url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-        subdomains="abcd"
-        maxZoom={19}
+        url={`${ESRI_CANVAS}/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`}
+        attribution='Tiles &copy; <a href="https://www.esri.com/">Esri</a> - Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        maxNativeZoom={16}
       />
+      <TileLayer url={`${ESRI_CANVAS}/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`} maxNativeZoom={16} />
       <FitToBounds bounds={bounds} />
       {icebergs.map((iceberg) => (
         <IcebergMarker key={iceberg.name} iceberg={iceberg} onInspect={setInspectTarget} />
