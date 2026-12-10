@@ -11,7 +11,7 @@ The dataset publishes one zipped point shapefile a day, each a 7-day rolling mos
 weekly scans do not overlap.
 
 Detections have no persistent ID, so each gets a name from its date and position, such as
-`NA-20260416-50.21N-53.42W`, and `link_scans` carries names from one scan to the next.
+`NA-20260416-50.2134N-53.4217W`, and `link_scans` carries names from one scan to the next.
 """
 from __future__ import annotations
 
@@ -87,8 +87,8 @@ def fetch_observations(
     if df.empty:
         raise CopernicusFetchError("The IW mosaics hold no detections after the ship filter.")
 
-    # Detections from one pass within ~1 km share a name and time, and MongoDB keys
-    # observations on exactly that pair, so only one of them can be stored.
+    # MongoDB keys observations on (name, time). Names carry 4 decimals (~11 m), so two
+    # detections share a key only when the mosaic repeats one; keep one of them.
     unique = df.drop_duplicates(subset=["iceberg_name", "observed_at"]).reset_index(drop=True)
     logger.info(
         "Kept %d detections; %d more share a name and time with one of them",
@@ -162,8 +162,8 @@ def _record_to_row(record: dict[str, Any], scan_week: date) -> dict[str, Any]:
 
 
 def _synth_name(observed_at: datetime, lat: float, lon: float) -> str:
-    lat_s = f"{abs(lat):.2f}{'N' if lat >= 0 else 'S'}"
-    lon_s = f"{abs(lon):.2f}{'E' if lon >= 0 else 'W'}"
+    lat_s = f"{abs(lat):.4f}{'N' if lat >= 0 else 'S'}"
+    lon_s = f"{abs(lon):.4f}{'E' if lon >= 0 else 'W'}"
     return f"NA-{observed_at:%Y%m%d}-{lat_s}-{lon_s}"
 
 

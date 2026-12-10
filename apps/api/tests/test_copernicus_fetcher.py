@@ -23,7 +23,7 @@ FIXTURE = Path(__file__).parent / "fixtures" / (
     "iceberg_point_iw_mosaic_202604180922-202604250917.zip"
 )
 FIXTURE_ROWS = 29
-SHIP_NAME = "NA-20260421-47.62N-57.73W"
+SHIP_NAME = "NA-20260421-47.6243N-57.7312W"
 DATASET_ROOT = (
     "s3://mdl-native-09/native/SEAICE_ARC_SEAICE_L4_NRT_OBSERVATIONS_011_007/"
     "cmems_sat-si_arc_berg-point_nrt_iw_d_202007/"
@@ -84,7 +84,7 @@ def test_maps_a_detection_to_nautical_units_and_a_synthetic_name(served):
     df = _fetch(today=date(2026, 4, 29))
 
     row = df[df["observed_at"] == datetime(2026, 4, 25, 9, 17, 17, tzinfo=UTC)].iloc[0]
-    assert row["iceberg_name"] == "NA-20260425-47.95N-47.44W"
+    assert row["iceberg_name"] == "NA-20260425-47.9470N-47.4410W"
     assert row["latitude"] == 47.947049429937145
     assert row["longitude"] == -47.440977130978645
     assert row["length_nm"] == pytest.approx(56.71322938869296 / 1852)
@@ -110,7 +110,7 @@ def test_drops_detections_within_the_ship_filter_distance(served, ship_filter_km
 
     assert len(df) == kept
     assert (SHIP_NAME in set(df["iceberg_name"])) == (kept == FIXTURE_ROWS)
-    assert "NA-20260425-47.95N-47.44W" in set(df["iceberg_name"])  # ais_chk 122.7 km
+    assert "NA-20260425-47.9470N-47.4410W" in set(df["iceberg_name"])  # ais_chk 122.7 km
 
 
 def test_picks_the_file_ending_on_each_of_the_last_saturdays(served):

@@ -93,7 +93,7 @@ export default function AboutPage() {
           bergs off Newfoundland are anonymous — each weekly scan is a fresh
           snapshot. The tracker synthesises stable identifiers from the
           observation date and coordinates, e.g.{" "}
-          <code>NA-20260416-50.21N-53.42W</code>, so re-running the importer
+          <code>NA-20260416-50.2134N-53.4217W</code>, so re-running the importer
           never creates duplicates. From 2026, spatial proximity matching links
           observations of the same physical berg across consecutive weekly scans,
           allowing drift paths to accumulate automatically.
