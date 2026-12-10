@@ -45,6 +45,8 @@ MAX_AREA_RATIO = 4.0
 # Smaller detections are too noisy for the area comparison.
 MIN_AREA_FOR_RATIO_CHECK = 0.001  # sq nm, about 3,430 m²
 _EARTH_RADIUS_NM = 3440.065
+# Rows of the current scan compared against the whole previous scan at once.
+LINK_BLOCK_ROWS = 512
 
 
 class CopernicusFetchError(RuntimeError):
@@ -95,7 +97,7 @@ def fetch_observations(
         len(unique),
         len(df) - len(unique),
     )
-    return link_scans(unique).drop(columns="scan_week")
+    return link_scans(unique)
 
 
 def _last_saturdays(weeks: int, today: date) -> list[date]:
@@ -184,23 +186,11 @@ def link_scans(df: pd.DataFrame, max_dist_nm: float = MAX_LINK_DIST_NM) -> pd.Da
     for prev_scan, curr_scan in pairwise(scans):
         prev = df.index[df["scan_week"] == prev_scan]
         curr = df.index[df["scan_week"] == curr_scan]
-        dist = _great_circle_nm(
-            df.loc[curr, "latitude"].to_numpy(float)[:, None],
-            df.loc[curr, "longitude"].to_numpy(float)[:, None],
-            df.loc[prev, "latitude"].to_numpy(float)[None, :],
-            df.loc[prev, "longitude"].to_numpy(float)[None, :],
-        )
-        curr_area = df.loc[curr, "area_sqnm"].to_numpy(float)[:, None]
-        prev_area = df.loc[prev, "area_sqnm"].to_numpy(float)[None, :]
-        both_sized = (curr_area > MIN_AREA_FOR_RATIO_CHECK) & (prev_area > MIN_AREA_FOR_RATIO_CHECK)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            ratio = np.maximum(curr_area, prev_area) / np.minimum(curr_area, prev_area)
-        ok = (dist <= max_dist_nm) & ~(both_sized & (ratio > MAX_AREA_RATIO))
+        dist, c_pos, p_pos = _candidate_pairs(df.loc[curr], df.loc[prev], max_dist_nm)
 
-        c_pos, p_pos = np.nonzero(ok)
         used_prev: set[int] = set()
         used_curr: set[int] = set()
-        for k in np.lexsort((p_pos, c_pos, dist[c_pos, p_pos])):
+        for k in np.lexsort((p_pos, c_pos, dist)):
             c_idx, p_idx = curr[c_pos[k]], prev[p_pos[k]]
             if c_idx in used_curr or p_idx in used_prev:
                 continue
@@ -211,6 +201,39 @@ def link_scans(df: pd.DataFrame, max_dist_nm: float = MAX_LINK_DIST_NM) -> pd.Da
 
     logger.info("Linked %d detections to the previous scan", int(df["_linked"].sum()))
     return df
+
+
+def _candidate_pairs(
+    curr: pd.DataFrame, prev: pd.DataFrame, max_dist_nm: float
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(distance, curr position, prev position) of every pair that may be the same berg.
+
+    Summer scans hold over 13,000 detections, so the full distance matrix would need
+    gigabytes; `curr` is compared in blocks of LINK_BLOCK_ROWS rows instead.
+    """
+    p_lat = prev["latitude"].to_numpy(float)[None, :]
+    p_lon = prev["longitude"].to_numpy(float)[None, :]
+    p_area = prev["area_sqnm"].to_numpy(float)[None, :]
+    c_lat = curr["latitude"].to_numpy(float)[:, None]
+    c_lon = curr["longitude"].to_numpy(float)[:, None]
+    c_area = curr["area_sqnm"].to_numpy(float)[:, None]
+
+    dists, c_parts, p_parts = [], [], []
+    for start in range(0, len(curr), LINK_BLOCK_ROWS):
+        rows = slice(start, start + LINK_BLOCK_ROWS)
+        dist = _great_circle_nm(c_lat[rows], c_lon[rows], p_lat, p_lon)
+        both_sized = (c_area[rows] > MIN_AREA_FOR_RATIO_CHECK) & (p_area > MIN_AREA_FOR_RATIO_CHECK)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            ratio = np.maximum(c_area[rows], p_area) / np.minimum(c_area[rows], p_area)
+        c_pos, p_pos = np.nonzero((dist <= max_dist_nm) & ~(both_sized & (ratio > MAX_AREA_RATIO)))
+        dists.append(dist[c_pos, p_pos])
+        c_parts.append(c_pos + start)
+        p_parts.append(p_pos)
+
+    if not dists:
+        empty = np.empty(0, dtype=int)
+        return np.empty(0), empty, empty
+    return np.concatenate(dists), np.concatenate(c_parts), np.concatenate(p_parts)
 
 
 def _great_circle_nm(
