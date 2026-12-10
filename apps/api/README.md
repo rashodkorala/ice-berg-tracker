@@ -1,11 +1,11 @@
-# apps/api — Iceberg Tracker Backend
+# apps/api: Iceberg Tracker backend
 
 FastAPI + MongoDB (Atlas), seeded weekly with iceberg detections from Copernicus Marine.
 
 ## Setup
 
 ```bash
-uv sync
+uv sync --group ingest   # the ingest group is only needed to run the seed
 cp ../../.env.example ../../.env   # fill MONGODB_URI and the Copernicus Marine login
 ```
 
@@ -18,8 +18,12 @@ cp ../../.env.example ../../.env   # fill MONGODB_URI and the Copernicus Marine 
 | `pnpm --filter api test` | Run pytest suite (offline) |
 | `pnpm --filter api lint` | Ruff check |
 
-## Endpoints (Phase 1)
+## Endpoints
 
-- `GET /health` — liveness probe
-- `GET /api/icebergs` — list all icebergs with latest observation
-- `GET /api/icebergs/{name}` — full observation history for one iceberg
+- `GET /health`: liveness probe
+- `GET /health/ready`: readiness probe, reports whether MongoDB is reachable
+- `GET /api/icebergs`: icebergs from the latest weekly scan, each with its latest observation
+- `GET /api/icebergs/{name}`: one iceberg
+- `GET /api/icebergs/{name}/observations`: every observation of one iceberg
+- `GET /api/icebergs/{name}/photos`: community photos of one iceberg
+- `POST /api/icebergs/{name}/photos`: upload a photo (needs S3 settings, otherwise `503`)
