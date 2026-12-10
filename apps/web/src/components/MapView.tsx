@@ -3,10 +3,10 @@
 import dynamic from "next/dynamic";
 import type { LatLngBoundsExpression, LatLngExpression } from "leaflet";
 import { useEffect, useMemo, useState } from "react";
-import { MapContainer, Polyline, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, useMap } from "react-leaflet";
 
 import { IcebergMarker } from "./IcebergMarker";
-import type { Iceberg, IcebergTrack } from "@/lib/types";
+import type { Iceberg } from "@/lib/types";
 
 const IcebergSizeModal = dynamic(() => import("./IcebergSizeModal"), {
   ssr: false,
@@ -14,7 +14,6 @@ const IcebergSizeModal = dynamic(() => import("./IcebergSizeModal"), {
 
 interface MapViewProps {
   icebergs: Iceberg[];
-  tracks: IcebergTrack[];
 }
 
 // Fallback view if the DB is empty: the NW Atlantic iceberg alley so an empty
@@ -22,19 +21,11 @@ interface MapViewProps {
 const FALLBACK_CENTER: LatLngExpression = [55, -52];
 const FALLBACK_ZOOM = 4;
 
-function computeBounds(
-  icebergs: Iceberg[],
-  tracks: IcebergTrack[],
-): LatLngBoundsExpression | null {
+function computeBounds(icebergs: Iceberg[]): LatLngBoundsExpression | null {
   const coords: [number, number][] = [];
   for (const b of icebergs) {
     const o = b.latest_observation;
     if (o) coords.push([o.latitude, o.longitude]);
-  }
-  for (const t of tracks) {
-    for (const p of t.points) {
-      coords.push([p.latitude, p.longitude]);
-    }
   }
   if (coords.length === 0) return null;
 
@@ -63,8 +54,8 @@ function FitToBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
   return null;
 }
 
-export default function MapView({ icebergs, tracks }: MapViewProps) {
-  const bounds = useMemo(() => computeBounds(icebergs, tracks), [icebergs, tracks]);
+export default function MapView({ icebergs }: MapViewProps) {
+  const bounds = useMemo(() => computeBounds(icebergs), [icebergs]);
   const [inspectTarget, setInspectTarget] = useState<Iceberg | null>(null);
 
   return (
@@ -86,27 +77,6 @@ export default function MapView({ icebergs, tracks }: MapViewProps) {
         maxZoom={19}
       />
       <FitToBounds bounds={bounds} />
-      {tracks.map((track) => {
-        // met.no bergs have synthesized names (NA-YYYYMMDD-lat-lon); their
-        // drift paths are proximity-inferred, not continuously tracked.
-        // Render them dashed + lighter so users can visually distinguish them
-        // from reliable USNIC tracks.
-        const isInferred = /^NA-\d{8}-/.test(track.iceberg_name);
-        return (
-          <Polyline
-            key={`track-${track.iceberg_name}`}
-            positions={track.points.map((p) => [p.latitude, p.longitude])}
-            pathOptions={{
-              color: "#1B6B93",
-              weight: isInferred ? 1.5 : 2,
-              opacity: isInferred ? 0.35 : 0.65,
-              dashArray: isInferred ? "6 5" : undefined,
-              lineCap: "round",
-              lineJoin: "round",
-            }}
-          />
-        );
-      })}
       {icebergs.map((iceberg) => (
         <IcebergMarker key={iceberg.name} iceberg={iceberg} onInspect={setInspectTarget} />
       ))}

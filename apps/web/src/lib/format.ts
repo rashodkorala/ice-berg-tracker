@@ -36,8 +36,7 @@ export function datAgeInDays(iso: string | null | undefined): number | null {
  * or null if it is recent enough not to warrant a warning.
  *
  * Thresholds:
- *  - met.no updates weekly → warn after 14 days (missed 2 scans)
- *  - Any source → warn after 30 days; escalate after 365 days
+ *  - SAR scans are weekly → warn after 30 days; escalate after 365 days
  */
 export function dataStaleWarning(
   iso: string | null | undefined,
@@ -57,8 +56,8 @@ export function dataStaleWarning(
 /** Pretty-print the raw source identifier. */
 export function formatSource(source: string | null | undefined): string {
   if (!source) return "Unknown";
-  if (source === "metno") return "met.no (Copernicus SAR)";
-  if (source === "usnic" || source === "polarwatch") return "NOAA / US National Ice Center";
+  // "metno" marks the same Copernicus detections, stored before met.no's API was removed.
+  if (source === "copernicus" || source === "metno") return "Copernicus Marine (Sentinel-1 SAR)";
   return source;
 }
 

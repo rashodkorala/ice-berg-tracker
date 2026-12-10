@@ -4,7 +4,6 @@ import type {
   IcebergPhoto,
   Observation,
   PhotosListResponse,
-  TracksResponse,
 } from "./types";
 
 /**
@@ -47,10 +46,6 @@ export async function fetchIceberg(name: string): Promise<Iceberg> {
 
 export async function fetchObservations(name: string): Promise<Observation[]> {
   return request<Observation[]>(`/api/icebergs/${encodeURIComponent(name)}/observations`);
-}
-
-export async function fetchTracks(): Promise<TracksResponse> {
-  return request<TracksResponse>("/api/icebergs/tracks");
 }
 
 export async function fetchIcebergPhotos(

@@ -26,34 +26,24 @@ class Settings(BaseSettings):
     )
     mongodb_db: str = Field(default="iceberg_tracker", alias="MONGODB_DB")
 
-    # Which live source to pull from:
-    #   metno → Norwegian Met Institute iceberg API (NW Atlantic, weekly, live)
-    #   usnic → NOAA PolarWatch ERDDAP usnic_weekly_iceberg (Antarctic)
-    data_source: str = Field(default="metno", alias="DATA_SOURCE")
-
-    erddap_server_url: str = Field(
-        default="https://polarwatch.noaa.gov/erddap",
-        alias="ERDDAP_SERVER_URL",
+    # Copernicus Marine login for the seed (free at https://data.marine.copernicus.eu/register).
+    copernicusmarine_service_username: str = Field(
+        default="", alias="COPERNICUSMARINE_SERVICE_USERNAME"
     )
-    erddap_dataset_id: str = Field(
-        default="usnic_weekly_iceberg",
-        alias="ERDDAP_DATASET_ID",
+    copernicusmarine_service_password: str = Field(
+        default="", alias="COPERNICUSMARINE_SERVICE_PASSWORD"
     )
-
-    metno_user_agent: str = Field(
-        default="IcebergTracker/0.1 (https://github.com/yourusername/iceberg-tracker)",
-        alias="METNO_USER_AGENT",
-        description="Required by met.no API usage policy — include contact info.",
+    iceberg_weeks: int = Field(
+        default=4,
+        ge=1,
+        alias="ICEBERG_WEEKS",
+        description="How many Saturday-ending weekly scans the seed fetches.",
     )
-    metno_ship_filter_km: float = Field(
+    ship_filter_km: float = Field(
         default=2.0,
-        alias="METNO_SHIP_FILTER_KM",
-        description="Drop features within this many km of a ship track (likely vessels).",
-    )
-    metno_weeks: int = Field(
-        default=1,
-        alias="METNO_WEEKS",
-        description="How many past weekly scenes to fetch during seed.",
+        ge=0,
+        alias="SHIP_FILTER_KM",
+        description="Drop detections within this many km of a ship's AIS track.",
     )
 
     api_host: str = Field(default="0.0.0.0", alias="API_HOST")

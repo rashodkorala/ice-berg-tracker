@@ -23,7 +23,6 @@ from app.models import (
     IcebergPhoto,
     Observation,
     PhotosListResponse,
-    TracksResponse,
 )
 from app.rate_limit import limiter
 from app.services import iceberg_service
@@ -43,20 +42,6 @@ async def list_icebergs(
 ) -> IcebergListResponse:
     icebergs = await iceberg_service.list_icebergs(status=status)
     return IcebergListResponse(count=len(icebergs), icebergs=icebergs)
-
-
-@router.get("/tracks", response_model=TracksResponse)
-async def list_tracks(
-    min_points: int = Query(
-        default=2,
-        ge=2,
-        le=50,
-        description="Minimum observation count per iceberg to emit a path",
-    ),
-) -> TracksResponse:
-    """Polylines for icebergs with multiple logged positions (oldest → newest)."""
-    tracks = await iceberg_service.list_tracks(min_points=min_points)
-    return TracksResponse(tracks=tracks)
 
 
 @router.get("/{name}/photos", response_model=PhotosListResponse)

@@ -1,5 +1,6 @@
 # Render Blueprint: https://render.com/docs/blueprint-spec
-# After deploy, set MONGODB_URI (and METNO_USER_AGENT with real contact info) on the API service if prompted.
+# After deploy, set MONGODB_URI on the API service if prompted.
+# The API only reads MongoDB; the seed runs from GitHub Actions or locally (see README).
 
 services:
   - type: web
@@ -19,10 +20,6 @@ services:
         sync: false
       - key: MONGODB_DB
         value: iceberg_tracker
-      - key: DATA_SOURCE
-        value: metno
-      - key: METNO_USER_AGENT
-        sync: false
       - key: LOG_LEVEL
         value: INFO
       - key: AWS_ACCESS_KEY_ID

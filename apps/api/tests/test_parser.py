@@ -19,6 +19,7 @@ def test_dataframe_to_observations_valid():
                 "length_nm": 40.0,
                 "width_nm": 25.0,
                 "area_sqnm": 1000.0,
+                "source": "test",
             }
         ]
     )
@@ -28,6 +29,7 @@ def test_dataframe_to_observations_valid():
     assert obs.iceberg_name == "A-23a"
     assert obs.location.coordinates == [-52.3, -68.5]
     assert obs.area_sqnm == 1000.0
+    assert obs.source == "test"
 
 
 def test_dataframe_to_observations_drops_invalid_rows():
@@ -38,12 +40,14 @@ def test_dataframe_to_observations_drops_invalid_rows():
                 "observed_at": datetime(2026, 1, 1, tzinfo=UTC),
                 "latitude": -68.5,
                 "longitude": -52.3,
+                "source": "test",
             },
             {
                 "iceberg_name": "",
                 "observed_at": None,
                 "latitude": None,
                 "longitude": None,
+                "source": "test",
             },
         ]
     )

@@ -1,37 +1,21 @@
 import { DashboardCharts } from "@/components/dashboard/DashboardCharts";
-import {
-  computeDriftSpeedBuckets,
-  computeLatitudeBands,
-  computeSizeBuckets,
-  computeSourceSplit,
-  countTrackSegments,
-  toKm2,
-} from "@/lib/analytics";
-import { fetchIcebergs, fetchTracks } from "@/lib/api";
+import { computeLatitudeBands, computeSizeBuckets, toKm2 } from "@/lib/analytics";
+import { fetchIcebergs } from "@/lib/api";
 import { formatArea, formatDate } from "@/lib/format";
-import type { Iceberg, IcebergTrack } from "@/lib/types";
+import type { Iceberg } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-function SourceBadge({ name, source }: { name: string; source?: string | null }) {
-  const isMetno = source === "metno" || /^NA-\d{8}-/.test(name);
-  if (isMetno) {
-    return (
-      <span className="rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-widest bg-ocean-light text-ocean-dark">
-        SAR · met.no
-      </span>
-    );
-  }
+function SourceBadge() {
   return (
-    <span className="rounded border border-border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-widest text-ink-light">
-      USNIC
+    <span className="rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-widest bg-ocean-light text-ocean-dark">
+      SAR · Copernicus
     </span>
   );
 }
 
 export default async function DashboardPage() {
   let icebergs: Iceberg[] = [];
-  let tracks: IcebergTrack[] = [];
 
   try {
     const data = await fetchIcebergs();
@@ -40,18 +24,8 @@ export default async function DashboardPage() {
     // render with empty state
   }
 
-  try {
-    const tr = await fetchTracks();
-    tracks = tr.tracks;
-  } catch {
-    tracks = [];
-  }
-
   const { buckets: sizeBuckets, totalWithArea } = computeSizeBuckets(icebergs);
-  const driftSpeedBuckets = computeDriftSpeedBuckets(tracks);
   const latitudeBands = computeLatitudeBands(icebergs);
-  const sourceSplit = computeSourceSplit(icebergs);
-  const trackSegments = countTrackSegments(tracks);
 
   const footprintKmSq = icebergs
     .map((b) => b.latest_observation?.area_sqnm)
@@ -79,15 +53,13 @@ export default async function DashboardPage() {
       <div className="eyebrow">Dashboard</div>
       <h1 className="mt-2 font-serif text-4xl text-ink">Analytics</h1>
       <p className="mt-3 max-w-2xl text-ink-light">
-        Current season overview — <strong>{icebergs.length.toLocaleString()} </strong>
-        iceberg detections plus <strong>{tracks.length.toLocaleString()} </strong>
-        multi-point drift paths. Charts use the latest fetch from Mongo (same feed as the map).
+        <strong>{icebergs.length.toLocaleString()}</strong> iceberg detections in the latest
+        weekly scan. Charts use the latest fetch from Mongo (same feed as the map).
       </p>
 
-      <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
           { label: "Total detections", value: icebergs.length.toLocaleString() },
-          { label: "Drift tracks", value: tracks.length.toLocaleString() },
           {
             label: "Largest footprint",
             value: largestKmSq != null && largestKmSq > 0 ? `${largestKmSq.toFixed(1)} km²` : "—",
@@ -104,18 +76,14 @@ export default async function DashboardPage() {
       <section className="mt-14">
         <h2 className="border-b border-border pb-3 font-serif text-2xl text-ink">Visual breakdown</h2>
         <p className="mt-2 max-w-2xl text-sm text-ink-light">
-          Footprints use SAR-derived area buckets. Speeds extrapolate nautical miles travelled between
-          consecutive timestamps on drift polylines (weekly gaps included). Latitude bands summarise where
-          the current snapshot places ice.
+          Footprints use SAR-derived area buckets. Latitude bands summarise where the current snapshot
+          places ice.
         </p>
 
         <DashboardCharts
           sizeBuckets={sizeBuckets}
-          driftSpeedBuckets={driftSpeedBuckets}
           latitudeBands={latitudeBands}
-          sourceSplit={sourceSplit}
           totalWithArea={totalWithArea}
-          trackSegments={trackSegments}
         />
       </section>
 
@@ -146,7 +114,7 @@ export default async function DashboardPage() {
                       {formatDate(obs?.observed_at ?? null)}
                     </td>
                     <td className="py-2.5">
-                      <SourceBadge name={berg.name} source={obs?.source} />
+                      <SourceBadge />
                     </td>
                   </tr>
                 );
