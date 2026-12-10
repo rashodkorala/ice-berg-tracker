@@ -15,10 +15,8 @@ const BASE_RADIUS = 4;
 
 function radiusForArea(area: number | null | undefined): number {
   if (!area || area <= 0) return BASE_RADIUS;
-  // Log scaling because sources span 5+ orders of magnitude:
-  //   met.no (Copernicus SAR) detects bergs at ~10^-4 sq nm
-  //   USNIC tracks giants at ~10^3 sq nm (A23A ~1300)
-  // 3 px per decade, centred so the median met.no berg (~10^-3) is ~6 px.
+  // Log scaling because SAR footprints span several orders of magnitude (~10^-4 sq nm and up).
+  // 3 px per decade, centred so the median berg (~10^-3) is ~6 px.
   const r = 3 * Math.log10(area) + 15;
   return Math.max(3, Math.min(16, r));
 }
@@ -27,9 +25,6 @@ export function IcebergMarker({ iceberg, onInspect }: IcebergMarkerProps) {
   const obs = iceberg.latest_observation;
   if (!obs) return null;
   const stale = dataStaleWarning(obs.observed_at);
-  // Detect met.no bergs via source field (set after reseed) or the synthetic
-  // name pattern NA-YYYYMMDD-lat-lon (works with pre-existing DB records).
-  const isMetno = obs.source === "metno" || /^NA-\d{8}-/.test(iceberg.name);
 
   return (
     <CircleMarker
@@ -84,22 +79,18 @@ export function IcebergMarker({ iceberg, onInspect }: IcebergMarkerProps) {
             ) : null}
           </dl>
           {/* Data-quality notes */}
-          {(isMetno || obs.data_note) && (
-            <div className="mt-3 space-y-1 border-t border-border pt-2">
-              {isMetno && (
-                <p className="text-xs text-ink-light">
-                  <span className="font-medium text-ink">ⓘ Synthetic ID</span> — name encodes
-                  first-detected position; no persistent satellite identifier.
-                </p>
-              )}
-              {obs.data_note && (
-                <p className="text-xs text-ink-light">
-                  <span className="font-medium text-ink">↔ Linked</span> — {obs.data_note.toLowerCase()}.
-                  Drift track shown is inferred, not continuously tracked.
-                </p>
-              )}
-            </div>
-          )}
+          <div className="mt-3 space-y-1 border-t border-border pt-2">
+            <p className="text-xs text-ink-light">
+              <span className="font-medium text-ink">ⓘ Synthetic ID:</span> name encodes
+              first-detected position; no persistent satellite identifier.
+            </p>
+            {obs.data_note && (
+              <p className="text-xs text-ink-light">
+                <span className="font-medium text-ink">↔ Linked:</span> {obs.data_note}.
+                Drift track shown is inferred, not continuously tracked.
+              </p>
+            )}
+          </div>
 
           {onInspect ? (
             <button

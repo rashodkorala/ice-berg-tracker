@@ -177,7 +177,6 @@ export default function IcebergSizeModal({ iceberg, onClose }: IcebergSizeModalP
     obs.width_nm ?? null,
   );
   const stale = dataStaleWarning(obs.observed_at);
-  const isMetno = obs.source === "metno" || /^NA-\d{8}-/.test(iceberg.name);
 
   return (
     <div
@@ -249,26 +248,22 @@ export default function IcebergSizeModal({ iceberg, onClose }: IcebergSizeModalP
           </div>
         </dl>
 
-        {(isMetno || obs.data_note) && (
-          <div className="mt-4 space-y-2 rounded border border-border bg-ocean-light/40 p-3 text-xs text-ink-light">
-            <p className="font-medium text-ink">Data quality notes</p>
-            {isMetno && (
-              <p>
-                <span className="font-medium">Synthetic ID:</span> This berg&apos;s name is derived
-                from its first-detected position and date — met.no SAR data carries no persistent
-                iceberg identifier. The same physical berg may appear under a different name if
-                re-detected after drifting.
-              </p>
-            )}
-            {obs.data_note && (
-              <p>
-                <span className="font-medium">Linked track:</span> {obs.data_note}. Consecutive
-                weekly positions were matched by proximity (≤ 55 nm), not a continuous satellite
-                fix. Drift path is an estimate.
-              </p>
-            )}
-          </div>
-        )}
+        <div className="mt-4 space-y-2 rounded border border-border bg-ocean-light/40 p-3 text-xs text-ink-light">
+          <p className="font-medium text-ink">Data quality notes</p>
+          <p>
+            <span className="font-medium">Synthetic ID:</span> This berg&apos;s name is derived
+            from its first-detected position and date. Copernicus SAR detections carry no
+            persistent iceberg identifier, so the same physical berg may appear under a different
+            name if re-detected after drifting.
+          </p>
+          {obs.data_note && (
+            <p>
+              <span className="font-medium">Linked track:</span> {obs.data_note}. Consecutive
+              weekly positions were matched by proximity (≤&nbsp;30&nbsp;nm), not a continuous satellite
+              fix. Drift path is an estimate.
+            </p>
+          )}
+        </div>
 
         <BergPhotosSection icebergName={iceberg.name} />
       </div>

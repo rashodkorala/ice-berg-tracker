@@ -14,16 +14,17 @@ export default function AboutPage() {
         </p>
 
         <p>
-          Observations come from the{" "}
+          Observations come from the Copernicus Marine Service product{" "}
           <a
             className="text-ocean-dark underline decoration-border"
-            href="https://api.met.no/weatherapi/iceberg/0.1/documentation"
+            href="https://doi.org/10.48670/moi-00129"
             target="_blank"
             rel="noreferrer"
           >
-            Norwegian Meteorological Institute iceberg API
+            SAR Sea Ice Berg Concentration and Individual Icebergs Observed with
+            Sentinel-1 &amp; RCM
           </a>
-          , which ingests Copernicus{" "}
+          . The tracker uses its Sentinel-1 IW dataset, which detects icebergs in Copernicus{" "}
           <a
             className="text-ocean-dark underline decoration-border"
             href="https://sentiwiki.copernicus.eu/web/sentinel-1"
@@ -32,29 +33,20 @@ export default function AboutPage() {
           >
             Sentinel-1
           </a>{" "}
-          and{" "}
-          <a
-            className="text-ocean-dark underline decoration-border"
-            href="https://www.asc-csa.gc.ca/eng/satellites/radarsat/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            RADARSAT Constellation
-          </a>{" "}
-          SAR imagery and publishes a fresh GeoJSON scene every week. Synthetic
-          aperture radar sees through cloud and polar night, so detection works
-          year-round.
+          SAR imagery and publishes a 7-day mosaic of detections every day.
+          Synthetic aperture radar sees through cloud and polar night, so
+          detection works year-round.
         </p>
 
         <h2 className="mt-10 font-serif text-2xl text-ink">How it works</h2>
         <ol className="list-decimal space-y-2 pl-6">
           <li>
-            A scheduled job pulls the latest weekly FeatureCollection from
-            met.no.
+            Every Sunday a scheduled job downloads the mosaics that end on each
+            of the last four Saturdays, one per week.
           </li>
           <li>
-            Features within 2&nbsp;km of a known ship AIS track are dropped
-            &mdash; those are almost certainly vessels, not ice.
+            Detections within 2&nbsp;km of a known ship AIS track are dropped,
+            because those are almost certainly vessels, not ice.
           </li>
           <li>
             Area (m²) and max length (m) are converted to nautical units and
@@ -73,27 +65,19 @@ export default function AboutPage() {
         <h2 className="mt-10 font-serif text-2xl text-ink">Drift paths</h2>
         <p>
           From 2026 the tracker uses a greedy spatial nearest-neighbour
-          algorithm to link met.no observations across consecutive weekly scans.
+          algorithm to link SAR detections across consecutive weekly scans.
           For each pair of adjacent weeks, every berg in the later scan is
           matched to its closest candidate in the previous scan — provided the
           two detections are within <strong>30 nm</strong> of each other and
           their SAR footprint areas differ by less than 4&times;. Matched bergs
           in the later week inherit the earlier week&rsquo;s name so that
-          MongoDB upserts merge them into a single tracked entity.
+          MongoDB upserts merge them into a single tracked entity. Detections
+          within the same weekly scan are never linked to each other.
         </p>
         <p>
-          On the map, two line styles distinguish track quality:
+          On the map, drift paths are drawn as dashed lines: each path is
+          inferred from proximity matches, not a continuous satellite fix.
         </p>
-        <ul className="list-disc space-y-1 pl-6">
-          <li>
-            <strong>Solid lines</strong> — USNIC Antarctic icebergs with
-            stable analyst-assigned IDs. These are real continuous tracks.
-          </li>
-          <li>
-            <strong>Dashed lines</strong> — met.no SAR bergs linked by proximity
-            match. The path is inferred, not a continuous satellite fix.
-          </li>
-        </ul>
 
         <h2 className="mt-10 font-serif text-2xl text-ink">Community photos</h2>
         <p>
@@ -121,23 +105,22 @@ export default function AboutPage() {
         </p>
         <ul className="list-disc space-y-2 pl-6">
           <li>
-            <strong>Synthetic ID</strong> — met.no bergs have no persistent
+            <strong>Synthetic ID:</strong> SAR detections have no persistent
             satellite identifier. The name encodes the first-detected position
             and date; the same berg may appear under a different name if
             re-detected outside the 30&nbsp;nm matching radius.
           </li>
           <li>
-            <strong>Linked track</strong> — shown when the observation was
+            <strong>Linked track:</strong> shown when the observation was
             matched to a previous week&rsquo;s detection via spatial proximity.
             Drift path is an estimate, not a continuous fix.
           </li>
           <li>
-            <strong>Staleness warnings</strong> — amber for data older than
-            30&nbsp;days, red for data older than one year (common with USNIC
-            records, which can have multi-year publishing gaps).
+            <strong>Staleness warnings:</strong> amber for data older than
+            30&nbsp;days, red for data older than one year.
           </li>
           <li>
-            <strong>Thickness</strong> — not measured by SAR. The 3-D viewer
+            <strong>Thickness:</strong> not measured by SAR. The 3-D viewer
             uses a heuristic (≈ 32 % of the shorter footprint dimension, capped
             at 420&nbsp;m).
           </li>
@@ -217,15 +200,14 @@ export default function AboutPage() {
         </ul>
 
         <p className="mt-10 text-xs text-ink-light">
-          Data © Norwegian Meteorological Institute & Copernicus, licensed
-          under{" "}
+          Generated using E.U. Copernicus Marine Service Information;{" "}
           <a
             className="underline decoration-border"
-            href="https://creativecommons.org/licenses/by/4.0/"
+            href="https://doi.org/10.48670/moi-00129"
             target="_blank"
             rel="noreferrer"
           >
-            CC BY 4.0
+            https://doi.org/10.48670/moi-00129
           </a>
           . Site code MIT.
         </p>

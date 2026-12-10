@@ -22,10 +22,6 @@ function nmBetweenPoints(aLat: number, aLon: number, bLat: number, bLon: number)
   return haversineKm(aLat, aLon, bLat, bLon) / 1.852;
 }
 
-function isMetnoName(name: string, source: string | null | undefined): boolean {
-  return source === "metno" || /^NA-\d{8}-/.test(name);
-}
-
 export function toKm2(sqnm: number): number {
   return sqnm * SQ_NM_TO_KM2;
 }
@@ -46,16 +42,20 @@ export function computeSizeBuckets(icebergs: Iceberg[]): {
   const areas = withArea.map((b) => toKm2(b.latest_observation!.area_sqnm!));
   const totalWithArea = areas.length;
 
+  // Decades of SAR footprint area: the median detection is a few thousand m².
   const defs: { key: string; label: string; range: string; ok: (a: number) => boolean }[] = [
-    { key: "tiny", label: "Tiny", range: "< 1 km²", ok: (a) => a < 1 },
-    { key: "small", label: "Small", range: "1–10 km²", ok: (a) => a >= 1 && a < 10 },
-    { key: "medium", label: "Medium", range: "10–100 km²", ok: (a) => a >= 10 && a < 100 },
-    { key: "large", label: "Large", range: "> 100 km²", ok: (a) => a >= 100 },
+    { key: "tiny", label: "Tiny", range: "< 1,000 m²", ok: (a) => a < 0.001 },
+    { key: "small", label: "Small", range: "1,000–10,000 m²", ok: (a) => a >= 0.001 && a < 0.01 },
+    { key: "medium", label: "Medium", range: "10,000–100,000 m²", ok: (a) => a >= 0.01 && a < 0.1 },
+    { key: "large", label: "Large", range: "> 100,000 m²", ok: (a) => a >= 0.1 },
   ];
 
-  const buckets: SizeBucketRow[] = defs.map((d) => ({
-    ...d,
-    count: areas.filter((a) => d.ok(a)).length,
+  // Rows go to a client component, so they must not carry the `ok` function.
+  const buckets: SizeBucketRow[] = defs.map(({ key, label, range, ok }) => ({
+    key,
+    label,
+    range,
+    count: areas.filter(ok).length,
   }));
 
   return { buckets, totalWithArea };
@@ -129,23 +129,6 @@ export function computeLatitudeBands(icebergs: Iceberg[]): LatitudeBandBucket[] 
       label: bandLatitudeLabel(lo),
       count,
     }));
-}
-
-export type SourceDatum = { name: string; value: number };
-
-export function computeSourceSplit(icebergs: Iceberg[]): SourceDatum[] {
-  let metno = 0;
-  let other = 0;
-  for (const b of icebergs) {
-    const obs = b.latest_observation;
-    const src = obs?.source ?? null;
-    if (isMetnoName(b.name, src)) metno++;
-    else other++;
-  }
-  const out: SourceDatum[] = [];
-  if (metno > 0) out.push({ name: "met.no SAR", value: metno });
-  if (other > 0) out.push({ name: "USNIC / PolarWatch", value: other });
-  return out;
 }
 
 export function countTrackSegments(tracks: IcebergTrack[]): number {

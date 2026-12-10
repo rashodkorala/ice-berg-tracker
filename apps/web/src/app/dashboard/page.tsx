@@ -3,7 +3,6 @@ import {
   computeDriftSpeedBuckets,
   computeLatitudeBands,
   computeSizeBuckets,
-  computeSourceSplit,
   countTrackSegments,
   toKm2,
 } from "@/lib/analytics";
@@ -13,18 +12,10 @@ import type { Iceberg, IcebergTrack } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-function SourceBadge({ name, source }: { name: string; source?: string | null }) {
-  const isMetno = source === "metno" || /^NA-\d{8}-/.test(name);
-  if (isMetno) {
-    return (
-      <span className="rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-widest bg-ocean-light text-ocean-dark">
-        SAR · met.no
-      </span>
-    );
-  }
+function SourceBadge() {
   return (
-    <span className="rounded border border-border px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-widest text-ink-light">
-      USNIC
+    <span className="rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-widest bg-ocean-light text-ocean-dark">
+      SAR · Copernicus
     </span>
   );
 }
@@ -50,7 +41,6 @@ export default async function DashboardPage() {
   const { buckets: sizeBuckets, totalWithArea } = computeSizeBuckets(icebergs);
   const driftSpeedBuckets = computeDriftSpeedBuckets(tracks);
   const latitudeBands = computeLatitudeBands(icebergs);
-  const sourceSplit = computeSourceSplit(icebergs);
   const trackSegments = countTrackSegments(tracks);
 
   const footprintKmSq = icebergs
@@ -113,7 +103,6 @@ export default async function DashboardPage() {
           sizeBuckets={sizeBuckets}
           driftSpeedBuckets={driftSpeedBuckets}
           latitudeBands={latitudeBands}
-          sourceSplit={sourceSplit}
           totalWithArea={totalWithArea}
           trackSegments={trackSegments}
         />
@@ -146,7 +135,7 @@ export default async function DashboardPage() {
                       {formatDate(obs?.observed_at ?? null)}
                     </td>
                     <td className="py-2.5">
-                      <SourceBadge name={berg.name} source={obs?.source} />
+                      <SourceBadge />
                     </td>
                   </tr>
                 );
