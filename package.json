@@ -2,7 +2,7 @@
   "name": "iceberg-tracker",
   "version": "0.1.0",
   "private": true,
-  "description": "Full-stack iceberg tracker — Antarctic and North Atlantic iceberg locations, sizes, and drift analytics.",
+  "description": "Full-stack iceberg tracker - North Atlantic iceberg locations, sizes, and drift analytics.",
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",

@@ -1,0 +1,52 @@
+# Downloads the last ICEBERG_WEEKS weekly Copernicus Marine iceberg scans and upserts them
+# into MongoDB (same as `pnpm --filter api seed`).
+# Repository secrets: MONGODB_URI, COPERNICUSMARINE_SERVICE_USERNAME,
+# COPERNICUSMARINE_SERVICE_PASSWORD (see README).
+
+name: Seed Copernicus Marine -> MongoDB
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Sundays 06:00 UTC, so the mosaic whose window ends Saturday morning is out.
+    - cron: "0 6 * * 0"
+
+concurrency:
+  group: seed-copernicus-mongodb
+  cancel-in-progress: false
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync API Python environment
+        working-directory: apps/api
+        run: uv sync --frozen --no-dev --group ingest
+
+      - name: Validate secrets
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
+        run: |
+          if [ -z "$MONGODB_URI" ] || [ -z "$COPERNICUSMARINE_SERVICE_USERNAME" ] || [ -z "$COPERNICUSMARINE_SERVICE_PASSWORD" ]; then
+            echo "::error::Set repository secrets MONGODB_URI, COPERNICUSMARINE_SERVICE_USERNAME and COPERNICUSMARINE_SERVICE_PASSWORD (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+      - name: Seed MongoDB
+        working-directory: apps/api
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
+          COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
+        run: uv run --frozen --no-dev --group ingest python -m scripts.seed_db
