@@ -82,14 +82,8 @@ export function IcebergMarker({ iceberg, onInspect }: IcebergMarkerProps) {
           <div className="mt-3 space-y-1 border-t border-border pt-2">
             <p className="text-xs text-ink-light">
               <span className="font-medium text-ink">ⓘ Synthetic ID:</span> name encodes
-              first-detected position; no persistent satellite identifier.
+              the detection&apos;s date and position; no persistent satellite identifier.
             </p>
-            {obs.data_note && (
-              <p className="text-xs text-ink-light">
-                <span className="font-medium text-ink">↔ Linked:</span> {obs.data_note}.
-                Drift track shown is inferred, not continuously tracked.
-              </p>
-            )}
           </div>
 
           {onInspect ? (

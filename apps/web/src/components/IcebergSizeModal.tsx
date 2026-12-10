@@ -251,18 +251,11 @@ export default function IcebergSizeModal({ iceberg, onClose }: IcebergSizeModalP
         <div className="mt-4 space-y-2 rounded border border-border bg-ocean-light/40 p-3 text-xs text-ink-light">
           <p className="font-medium text-ink">Data quality notes</p>
           <p>
-            <span className="font-medium">Synthetic ID:</span> This berg&apos;s name is derived
-            from its first-detected position and date. Copernicus SAR detections carry no
-            persistent iceberg identifier, so the same physical berg may appear under a different
-            name if re-detected after drifting.
+            <span className="font-medium">Synthetic ID:</span> This detection&apos;s name is
+            derived from its date and position. Copernicus SAR detections carry no persistent
+            iceberg identifier, so each weekly detection is its own record, and the satellite
+            cannot tell whether two detections a week apart are the same berg.
           </p>
-          {obs.data_note && (
-            <p>
-              <span className="font-medium">Linked track:</span> {obs.data_note}. Consecutive
-              weekly positions were matched by proximity (≤&nbsp;30&nbsp;nm), not a continuous satellite
-              fix. Drift path is an estimate.
-            </p>
-          )}
         </div>
 
         <BergPhotosSection icebergName={iceberg.name} />

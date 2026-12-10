@@ -3,10 +3,10 @@
 import dynamic from "next/dynamic";
 import type { LatLngBoundsExpression, LatLngExpression } from "leaflet";
 import { useEffect, useMemo, useState } from "react";
-import { MapContainer, Polyline, TileLayer, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, useMap } from "react-leaflet";
 
 import { IcebergMarker } from "./IcebergMarker";
-import type { Iceberg, IcebergTrack } from "@/lib/types";
+import type { Iceberg } from "@/lib/types";
 
 const IcebergSizeModal = dynamic(() => import("./IcebergSizeModal"), {
   ssr: false,
@@ -14,7 +14,6 @@ const IcebergSizeModal = dynamic(() => import("./IcebergSizeModal"), {
 
 interface MapViewProps {
   icebergs: Iceberg[];
-  tracks: IcebergTrack[];
 }
 
 // Fallback view if the DB is empty: the NW Atlantic iceberg alley so an empty
@@ -22,19 +21,11 @@ interface MapViewProps {
 const FALLBACK_CENTER: LatLngExpression = [55, -52];
 const FALLBACK_ZOOM = 4;
 
-function computeBounds(
-  icebergs: Iceberg[],
-  tracks: IcebergTrack[],
-): LatLngBoundsExpression | null {
+function computeBounds(icebergs: Iceberg[]): LatLngBoundsExpression | null {
   const coords: [number, number][] = [];
   for (const b of icebergs) {
     const o = b.latest_observation;
     if (o) coords.push([o.latitude, o.longitude]);
-  }
-  for (const t of tracks) {
-    for (const p of t.points) {
-      coords.push([p.latitude, p.longitude]);
-    }
   }
   if (coords.length === 0) return null;
 
@@ -63,8 +54,8 @@ function FitToBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
   return null;
 }
 
-export default function MapView({ icebergs, tracks }: MapViewProps) {
-  const bounds = useMemo(() => computeBounds(icebergs, tracks), [icebergs, tracks]);
+export default function MapView({ icebergs }: MapViewProps) {
+  const bounds = useMemo(() => computeBounds(icebergs), [icebergs]);
   const [inspectTarget, setInspectTarget] = useState<Iceberg | null>(null);
 
   return (
@@ -86,22 +77,6 @@ export default function MapView({ icebergs, tracks }: MapViewProps) {
         maxZoom={19}
       />
       <FitToBounds bounds={bounds} />
-      {/* Drift paths are inferred by matching detections across weekly scans, not
-          continuously tracked, so they are drawn dashed and light. */}
-      {tracks.map((track) => (
-        <Polyline
-          key={`track-${track.iceberg_name}`}
-          positions={track.points.map((p) => [p.latitude, p.longitude])}
-          pathOptions={{
-            color: "#1B6B93",
-            weight: 1.5,
-            opacity: 0.35,
-            dashArray: "6 5",
-            lineCap: "round",
-            lineJoin: "round",
-          }}
-        />
-      ))}
       {icebergs.map((iceberg) => (
         <IcebergMarker key={iceberg.name} iceberg={iceberg} onInspect={setInspectTarget} />
       ))}

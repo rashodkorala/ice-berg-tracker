@@ -11,19 +11,17 @@ The dataset publishes one zipped point shapefile a day, each a 7-day rolling mos
 weekly scans do not overlap.
 
 Detections have no persistent ID, so each gets a name from its date and position, such as
-`NA-20260416-50.2134N-53.4217W`, and `link_scans` carries names from one scan to the next.
+`NA-20260416-50.2134N-53.4217W`.
 """
 from __future__ import annotations
 
 import logging
 import tempfile
 from datetime import UTC, date, datetime, timedelta
-from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 import copernicusmarine
-import numpy as np
 import pandas as pd
 import shapefile
 
@@ -34,19 +32,6 @@ SOURCE = "copernicus"
 
 M_PER_NM = 1852.0
 SQM_PER_SQNM = M_PER_NM * M_PER_NM
-
-# Maximum week-to-week travel (nm) for two detections to be the same physical iceberg.
-# Newfoundland's narrowest peninsulas are ~22-32 nm wide, so 30 nm avoids most
-# across-peninsula matches while still catching bergs drifting up to ~4 km/day.
-MAX_LINK_DIST_NM = 30.0
-# When both areas are known, a larger-to-smaller area ratio above this rejects the match:
-# a 4x change in seven days is implausible for any berg above MIN_AREA_FOR_RATIO_CHECK.
-MAX_AREA_RATIO = 4.0
-# Smaller detections are too noisy for the area comparison.
-MIN_AREA_FOR_RATIO_CHECK = 0.001  # sq nm, about 3,430 m²
-_EARTH_RADIUS_NM = 3440.065
-# Rows of the current scan compared against the whole previous scan at once.
-LINK_BLOCK_ROWS = 512
 
 
 class CopernicusFetchError(RuntimeError):
@@ -61,7 +46,7 @@ def fetch_observations(
     password: str,
     today: date | None = None,
 ) -> pd.DataFrame:
-    """Fetch the last `weeks` Saturday-ending scans, linked across weeks.
+    """Fetch the last `weeks` Saturday-ending scans, one row per detection.
 
     A week with no file is skipped with a warning. Raises `CopernicusFetchError` when the
     login is missing, when no week has a file, or when the files hold no detections.
@@ -97,7 +82,7 @@ def fetch_observations(
         len(unique),
         len(df) - len(unique),
     )
-    return link_scans(unique)
+    return unique
 
 
 def _last_saturdays(weeks: int, today: date) -> list[date]:
@@ -167,80 +152,3 @@ def _synth_name(observed_at: datetime, lat: float, lon: float) -> str:
     lat_s = f"{abs(lat):.4f}{'N' if lat >= 0 else 'S'}"
     lon_s = f"{abs(lon):.4f}{'E' if lon >= 0 else 'W'}"
     return f"NA-{observed_at:%Y%m%d}-{lat_s}-{lon_s}"
-
-
-def link_scans(df: pd.DataFrame, max_dist_nm: float = MAX_LINK_DIST_NM) -> pd.DataFrame:
-    """Link the same physical iceberg across consecutive weekly scans.
-
-    Scans are the `scan_week` groups. Each detection in a scan is matched to the nearest
-    unmatched detection of the scan before it (greedy, one-to-one) and inherits its name,
-    so MongoDB upserts merge them into one tracked berg with a drift path. Detections in
-    the same scan are never linked to each other.
-
-    Adds a boolean `_linked` column, which the parser turns into `Observation.data_note`.
-    """
-    df = df.copy()
-    df["_linked"] = False
-    scans = sorted(df["scan_week"].unique())
-
-    for prev_scan, curr_scan in pairwise(scans):
-        prev = df.index[df["scan_week"] == prev_scan]
-        curr = df.index[df["scan_week"] == curr_scan]
-        dist, c_pos, p_pos = _candidate_pairs(df.loc[curr], df.loc[prev], max_dist_nm)
-
-        used_prev: set[int] = set()
-        used_curr: set[int] = set()
-        for k in np.lexsort((p_pos, c_pos, dist)):
-            c_idx, p_idx = curr[c_pos[k]], prev[p_pos[k]]
-            if c_idx in used_curr or p_idx in used_prev:
-                continue
-            df.loc[c_idx, "iceberg_name"] = df.loc[p_idx, "iceberg_name"]
-            df.loc[c_idx, "_linked"] = True
-            used_curr.add(c_idx)
-            used_prev.add(p_idx)
-
-    logger.info("Linked %d detections to the previous scan", int(df["_linked"].sum()))
-    return df
-
-
-def _candidate_pairs(
-    curr: pd.DataFrame, prev: pd.DataFrame, max_dist_nm: float
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(distance, curr position, prev position) of every pair that may be the same berg.
-
-    Summer scans hold over 13,000 detections, so the full distance matrix would need
-    gigabytes; `curr` is compared in blocks of LINK_BLOCK_ROWS rows instead.
-    """
-    p_lat = prev["latitude"].to_numpy(float)[None, :]
-    p_lon = prev["longitude"].to_numpy(float)[None, :]
-    p_area = prev["area_sqnm"].to_numpy(float)[None, :]
-    c_lat = curr["latitude"].to_numpy(float)[:, None]
-    c_lon = curr["longitude"].to_numpy(float)[:, None]
-    c_area = curr["area_sqnm"].to_numpy(float)[:, None]
-
-    dists, c_parts, p_parts = [], [], []
-    for start in range(0, len(curr), LINK_BLOCK_ROWS):
-        rows = slice(start, start + LINK_BLOCK_ROWS)
-        dist = _great_circle_nm(c_lat[rows], c_lon[rows], p_lat, p_lon)
-        both_sized = (c_area[rows] > MIN_AREA_FOR_RATIO_CHECK) & (p_area > MIN_AREA_FOR_RATIO_CHECK)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            ratio = np.maximum(c_area[rows], p_area) / np.minimum(c_area[rows], p_area)
-        c_pos, p_pos = np.nonzero((dist <= max_dist_nm) & ~(both_sized & (ratio > MAX_AREA_RATIO)))
-        dists.append(dist[c_pos, p_pos])
-        c_parts.append(c_pos + start)
-        p_parts.append(p_pos)
-
-    if not dists:
-        empty = np.empty(0, dtype=int)
-        return np.empty(0), empty, empty
-    return np.concatenate(dists), np.concatenate(c_parts), np.concatenate(p_parts)
-
-
-def _great_circle_nm(
-    lat1: np.ndarray, lon1: np.ndarray, lat2: np.ndarray, lon2: np.ndarray
-) -> np.ndarray:
-    """Equirectangular approximation of great-circle distance in nautical miles."""
-    phi1, phi2 = np.radians(lat1), np.radians(lat2)
-    cos_mid = np.cos((phi1 + phi2) / 2.0)
-    dlam = np.radians(lon2 - lon1)
-    return _EARTH_RADIUS_NM * np.sqrt((phi2 - phi1) ** 2 + (cos_mid * dlam) ** 2)

@@ -23,5 +23,3 @@ cp ../../.env.example ../../.env   # fill MONGODB_URI and the Copernicus Marine 
 - `GET /health` — liveness probe
 - `GET /api/icebergs` — list all icebergs with latest observation
 - `GET /api/icebergs/{name}` — full observation history for one iceberg
-
-Later phases add drift tracks and analytics endpoints.

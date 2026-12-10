@@ -8,7 +8,7 @@ from typing import Any
 from pymongo import UpdateOne
 
 from app.db import icebergs_collection, observations_collection
-from app.models import Iceberg, IcebergTrack, LatestObservation, Observation, TrackPoint
+from app.models import Iceberg, LatestObservation, Observation
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +59,6 @@ async def upsert_observations(observations: list[Observation]) -> dict[str, int]
                         length_nm=obs.length_nm,
                         width_nm=obs.width_nm,
                         source=obs.source,
-                        data_note=obs.data_note,
                         scan_week=obs.scan_week,
                     ).model_dump(),
                     "updated_at": now,
@@ -132,41 +131,6 @@ async def get_observations(name: str) -> list[Observation]:
     async for doc in cursor:
         results.append(_doc_to_observation(doc))
     return results
-
-
-async def list_tracks(min_points: int = 2) -> list[IcebergTrack]:
-    """Drift paths of the icebergs `list_icebergs` returns, if they have `min_points`."""
-    names = [berg.name for berg in await list_icebergs()]
-    pipeline = [
-        {"$match": {"iceberg_name": {"$in": names}}},
-        {"$sort": {"observed_at": 1}},
-        {
-            "$group": {
-                "_id": "$iceberg_name",
-                "points": {
-                    "$push": {
-                        "latitude": {"$arrayElemAt": ["$location.coordinates", 1]},
-                        "longitude": {"$arrayElemAt": ["$location.coordinates", 0]},
-                        "observed_at": "$observed_at",
-                    }
-                },
-                "n": {"$sum": 1},
-            }
-        },
-        {"$match": {"n": {"$gte": min_points}}},
-        {"$sort": {"_id": 1}},
-    ]
-    cursor = observations_collection().aggregate(pipeline)
-    tracks: list[IcebergTrack] = []
-    async for doc in cursor:
-        raw_points = doc["points"]
-        tracks.append(
-            IcebergTrack(
-                iceberg_name=doc["_id"],
-                points=[TrackPoint.model_validate(p) for p in raw_points],
-            )
-        )
-    return tracks
 
 
 async def count_icebergs() -> int:

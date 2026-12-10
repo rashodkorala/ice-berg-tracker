@@ -8,7 +8,6 @@ export interface LatestObservation {
   length_nm?: number | null;
   width_nm?: number | null;
   source?: string | null;
-  data_note?: string | null;
 }
 
 export interface Iceberg {
@@ -40,22 +39,6 @@ export interface Observation {
   area_sqnm: number | null;
   source: string;
   raw_data?: Record<string, unknown> | null;
-}
-
-/** Vertex along an iceberg track (ordered oldest → newest on the wire). */
-export interface TrackPoint {
-  latitude: number;
-  longitude: number;
-  observed_at: string;
-}
-
-export interface IcebergTrack {
-  iceberg_name: string;
-  points: TrackPoint[];
-}
-
-export interface TracksResponse {
-  tracks: IcebergTrack[];
 }
 
 export interface IcebergPhoto {

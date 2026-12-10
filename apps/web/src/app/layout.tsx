@@ -20,7 +20,7 @@ const playfair = Playfair_Display({
 export const metadata: Metadata = {
   title: "Iceberg Tracker",
   description:
-    "Real-time locations, sizes, and drift patterns of North Atlantic icebergs, from Copernicus Sentinel-1 SAR detections published by the Copernicus Marine Service.",
+    "Real-time locations and sizes of North Atlantic icebergs, from Copernicus Sentinel-1 SAR detections published by the Copernicus Marine Service.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

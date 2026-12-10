@@ -29,7 +29,6 @@ class LatestObservation(BaseModel):
     length_nm: float | None = None
     width_nm: float | None = None
     source: str | None = None  # "copernicus" for current records
-    data_note: str | None = None  # human-readable data-quality caveat for the UI
     scan_week: datetime | None = None  # see Observation.scan_week
 
 
@@ -57,7 +56,6 @@ class Observation(BaseModel):
     width_nm: float | None = None
     area_sqnm: float | None = None
     source: str
-    data_note: str | None = None  # human-readable data-quality caveat for the UI
     # Midnight UTC of the Saturday the weekly scan ended; the map shows the latest scan.
     # None only on records stored before scans were tracked.
     scan_week: datetime | None = None
@@ -75,25 +73,6 @@ class Observation(BaseModel):
 class IcebergListResponse(BaseModel):
     count: int
     icebergs: list[Iceberg]
-
-
-class TrackPoint(BaseModel):
-    """Ordered vertex along an iceberg drift path."""
-
-    latitude: float
-    longitude: float
-    observed_at: datetime
-
-
-class IcebergTrack(BaseModel):
-    """Observations for one iceberg sorted oldest → newest (two or more points)."""
-
-    iceberg_name: str
-    points: list[TrackPoint]
-
-
-class TracksResponse(BaseModel):
-    tracks: list[IcebergTrack]
 
 
 class IcebergPhoto(BaseModel):

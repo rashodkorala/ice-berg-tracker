@@ -53,31 +53,10 @@ export default function AboutPage() {
             upserted into MongoDB.
           </li>
           <li>
-            A spatial nearest-neighbour algorithm links the same berg across
-            consecutive weekly scans (see below).
-          </li>
-          <li>
-            The Next.js front-end draws each berg as a marker and overlays drift
-            paths for icebergs with multiple linked observations.
+            The Next.js front-end draws each detection from the latest weekly
+            scan as a marker.
           </li>
         </ol>
-
-        <h2 className="mt-10 font-serif text-2xl text-ink">Drift paths</h2>
-        <p>
-          From 2026 the tracker uses a greedy spatial nearest-neighbour
-          algorithm to link SAR detections across consecutive weekly scans.
-          For each pair of adjacent weeks, every berg in the later scan is
-          matched to its closest candidate in the previous scan — provided the
-          two detections are within <strong>30 nm</strong> of each other and
-          their SAR footprint areas differ by less than 4&times;. Matched bergs
-          in the later week inherit the earlier week&rsquo;s name so that
-          MongoDB upserts merge them into a single tracked entity. Detections
-          within the same weekly scan are never linked to each other.
-        </p>
-        <p>
-          On the map, drift paths are drawn as dashed lines: each path is
-          inferred from proximity matches, not a continuous satellite fix.
-        </p>
 
         <h2 className="mt-10 font-serif text-2xl text-ink">Community photos</h2>
         <p>
@@ -90,13 +69,13 @@ export default function AboutPage() {
         <h2 className="mt-10 font-serif text-2xl text-ink">About the IDs</h2>
         <p>
           Unlike the named Antarctic giants (A23A, A68, &hellip;), SAR-detected
-          bergs off Newfoundland are anonymous — each weekly scan is a fresh
-          snapshot. The tracker synthesises stable identifiers from the
+          bergs off Newfoundland are anonymous: each weekly scan is a fresh
+          snapshot. Every detection is its own record, named from its
           observation date and coordinates, e.g.{" "}
           <code>NA-20260416-50.2134N-53.4217W</code>, so re-running the importer
-          never creates duplicates. From 2026, spatial proximity matching links
-          observations of the same physical berg across consecutive weekly scans,
-          allowing drift paths to accumulate automatically.
+          never creates duplicates. The satellite cannot tell whether two
+          detections a week apart are the same berg, so the tracker does not
+          guess.
         </p>
 
         <h2 className="mt-10 font-serif text-2xl text-ink">Data quality</h2>
@@ -106,14 +85,9 @@ export default function AboutPage() {
         <ul className="list-disc space-y-2 pl-6">
           <li>
             <strong>Synthetic ID:</strong> SAR detections have no persistent
-            satellite identifier. The name encodes the first-detected position
-            and date; the same berg may appear under a different name if
-            re-detected outside the 30&nbsp;nm matching radius.
-          </li>
-          <li>
-            <strong>Linked track:</strong> shown when the observation was
-            matched to a previous week&rsquo;s detection via spatial proximity.
-            Drift path is an estimate, not a continuous fix.
+            satellite identifier. The name encodes the detection&rsquo;s date
+            and position, so the same berg seen in two weekly scans appears
+            under two names.
           </li>
           <li>
             <strong>Staleness warnings:</strong> amber for data older than

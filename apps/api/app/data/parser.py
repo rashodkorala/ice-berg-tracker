@@ -37,14 +37,6 @@ def dataframe_to_observations(df: pd.DataFrame) -> list[Observation]:
 
     for record in _iter_rows(df):
         try:
-            # _linked is set by the week-to-week linker; translate to a
-            # human-readable note so the UI can surface it without parsing names.
-            linked: bool = bool(record.get("_linked"))
-            data_note: str | None = (
-                "Position matched to previous week's SAR scan via spatial proximity"
-                if linked
-                else None
-            )
             scan_week = record.get("scan_week")
             if isinstance(scan_week, date):
                 # BSON stores datetimes, not dates.
@@ -59,9 +51,8 @@ def dataframe_to_observations(df: pd.DataFrame) -> list[Observation]:
                 width_nm=_scrub(record.get("width_nm")),
                 area_sqnm=_scrub(record.get("area_sqnm")),
                 source=record.get("source"),
-                data_note=data_note,
                 scan_week=record.get("scan_week"),
-                raw_data={k: _scrub(v) for k, v in record.items() if not k.startswith("_")},
+                raw_data=record,
             )
             observations.append(obs)
         except (ValidationError, ValueError, TypeError) as exc:

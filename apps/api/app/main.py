@@ -49,7 +49,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title="Iceberg Tracker API",
         version="0.1.0",
-        description="Antarctic & North Atlantic iceberg tracking, drift, and analytics.",
+        description="Antarctic & North Atlantic iceberg tracking and analytics.",
         lifespan=lifespan,
     )
     app.state.limiter = limiter

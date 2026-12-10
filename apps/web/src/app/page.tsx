@@ -1,30 +1,18 @@
 import { Map } from "@/components/Map";
-import { fetchIcebergs, fetchTracks } from "@/lib/api";
+import { fetchIcebergs } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import type { Iceberg, IcebergListResponse, IcebergTrack } from "@/lib/types";
+import type { Iceberg, IcebergListResponse } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 const SQ_NM_TO_KM2 = 3.429904;
 
-async function loadPage(): Promise<{
-  data: IcebergListResponse | null;
-  tracks: IcebergTrack[];
-  error: string | null;
-}> {
+async function loadPage(): Promise<{ data: IcebergListResponse | null; error: string | null }> {
   try {
-    const data = await fetchIcebergs();
-    let tracks: IcebergTrack[] = [];
-    try {
-      const tr = await fetchTracks();
-      tracks = tr.tracks;
-    } catch {
-      tracks = [];
-    }
-    return { data, tracks, error: null };
+    return { data: await fetchIcebergs(), error: null };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return { data: null, tracks: [], error: message };
+    return { data: null, error: message };
   }
 }
 
@@ -38,7 +26,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
-function computeStats(icebergs: Iceberg[], tracksCount: number) {
+function computeStats(icebergs: Iceberg[]) {
   const withArea = icebergs
     .map((b) => b.latest_observation?.area_sqnm ?? null)
     .filter((a): a is number => a != null);
@@ -49,7 +37,7 @@ function computeStats(icebergs: Iceberg[], tracksCount: number) {
     .filter((t): t is string => !!t)
     .sort()
     .pop();
-  return { total: icebergs.length, tracksCount, largestKm2, mostRecent };
+  return { total: icebergs.length, largestKm2, mostRecent };
 }
 
 function SourceBadge() {
@@ -61,10 +49,9 @@ function SourceBadge() {
 }
 
 export default async function HomePage() {
-  const { data, tracks, error } = await loadPage();
+  const { data, error } = await loadPage();
   const icebergs = data?.icebergs ?? [];
-  const stats = computeStats(icebergs, tracks.length);
-  const trackedNames = new Set(tracks.map((t) => t.iceberg_name));
+  const stats = computeStats(icebergs);
 
   return (
     <div className="flex flex-col">
@@ -86,9 +73,8 @@ export default async function HomePage() {
             detection is continuous, year-round.
           </p>
 
-          <div className="mt-8 grid grid-cols-2 gap-6 border-t border-border pt-6 md:grid-cols-4">
+          <div className="mt-8 grid grid-cols-1 gap-6 border-t border-border pt-6 sm:grid-cols-3">
             <Stat label="Bergs in view" value={stats.total.toLocaleString()} sub="current detections" />
-            <Stat label="With drift path" value={stats.tracksCount.toLocaleString()} sub="linked across scans" />
             <Stat
               label="Largest"
               value={stats.largestKm2 != null ? `${stats.largestKm2.toFixed(1)} km²` : "—"}
@@ -112,26 +98,7 @@ export default async function HomePage() {
           </div>
         ) : (
           <div className="relative h-full w-full">
-            <Map icebergs={icebergs} tracks={tracks} />
-
-            {/* Legend + drift path note */}
-            {tracks.length > 0 && (
-              <div className="pointer-events-none absolute bottom-4 left-4 z-[1000] max-w-[220px] rounded border border-border bg-paper/95 px-3 py-2.5 text-xs text-ink-light shadow-sm backdrop-blur-sm">
-                <p className="mb-2 font-medium text-ink">
-                  {tracks.length.toLocaleString()} drift path{tracks.length === 1 ? "" : "s"}
-                </p>
-                <div className="flex items-center gap-2">
-                  <svg width="24" height="6" viewBox="0 0 24 6" fill="none" aria-hidden="true">
-                    <line x1="0" y1="3" x2="24" y2="3" stroke="#1B6B93" strokeWidth="1.5" strokeDasharray="5 4" strokeLinecap="round" opacity="0.45" />
-                  </svg>
-                  <span>Inferred (proximity match)</span>
-                </div>
-                <p className="mt-2 text-[10px] leading-snug text-ink-light/70">
-                  Lines connect older sightings to newer ones, matched by proximity between weekly
-                  scans, not continuously tracked.
-                </p>
-              </div>
-            )}
+            <Map icebergs={icebergs} />
           </div>
         )}
       </section>
@@ -159,7 +126,6 @@ export default async function HomePage() {
               .slice(0, 12)
               .map((iceberg) => {
                 const obs = iceberg.latest_observation;
-                const hasDrift = trackedNames.has(iceberg.name);
                 const areaKm2 = obs?.area_sqnm != null
                   ? (obs.area_sqnm * SQ_NM_TO_KM2).toFixed(2)
                   : null;
@@ -169,11 +135,8 @@ export default async function HomePage() {
                     {/* Header row: name + badges */}
                     <div className="flex items-start justify-between gap-2">
                       <h3 className="font-serif text-xl leading-tight text-ink">{iceberg.name}</h3>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
+                      <div className="shrink-0">
                         <SourceBadge />
-                        {hasDrift && (
-                          <span className="text-[10px] text-ocean-dark">↔ drift path</span>
-                        )}
                       </div>
                     </div>
 

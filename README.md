@@ -1,6 +1,6 @@
 # Iceberg Tracker
 
-Full-stack tracker for real-world icebergs in the North Atlantic (iceberg alley between Labrador and the Grand Banks): positions, sizes, and drift.
+Full-stack tracker for real-world icebergs in the North Atlantic (iceberg alley between Labrador and the Grand Banks): positions and sizes.
 The data are Sentinel-1 SAR iceberg detections from the Copernicus Marine Service, refreshed weekly.
 
 - **Backend** (`apps/api`): Python + FastAPI, MongoDB (Atlas), and a weekly seed from Copernicus Marine
@@ -85,11 +85,7 @@ Each day the dataset publishes a 7-day rolling mosaic; the seed takes the one wh
 It drops detections within `SHIP_FILTER_KM` (default 2 km) of a ship's AIS track, since those are most likely the ship.
 
 Detections have no persistent IDs, so synthetic names are derived from the observation date and coordinates (`NA-YYYYMMDD-LAT-LON`), keeping reseeds idempotent.
-
-**Drift paths:** `GET /api/icebergs/tracks` returns every iceberg with two or more stored observations, with points ordered in time.
-The map draws a polyline for each.
-The seed links each detection to the nearest similar detection in the previous week's scan, within 30 nm, and gives it that berg's name.
-Detections inside one weekly scan are never linked to each other.
+Each detection is its own record: the satellite cannot tell whether two detections a week apart are the same berg.
 
 ## Repo layout
 

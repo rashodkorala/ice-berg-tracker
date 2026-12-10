@@ -16,7 +16,7 @@ import pandas as pd
 import pytest
 
 from app.data import copernicus_fetcher
-from app.data.copernicus_fetcher import CopernicusFetchError, fetch_observations, link_scans
+from app.data.copernicus_fetcher import CopernicusFetchError, fetch_observations
 from app.data.parser import dataframe_to_observations
 
 FIXTURE = Path(__file__).parent / "fixtures" / (
@@ -155,39 +155,3 @@ def test_fails_before_downloading_when_the_login_is_missing(served, login):
 
     assert served == []
 
-
-def test_never_links_detections_within_one_scan(served):
-    # The fixture holds detections from Sunday 2026-04-19 and from 2026-04-24 within
-    # 30 nm of each other: one scan, two calendar weeks.
-    df = _fetch(today=date(2026, 4, 29))
-
-    assert not df["_linked"].any()
-    assert df["iceberg_name"].is_unique
-
-
-def _detection(name: str, scan_week: date, lat: float, lon: float, area: float) -> dict:
-    return {
-        "iceberg_name": name,
-        "observed_at": datetime.combine(scan_week, datetime.min.time(), tzinfo=UTC),
-        "latitude": lat,
-        "longitude": lon,
-        "area_sqnm": area,
-        "scan_week": scan_week,
-    }
-
-
-def test_links_a_detection_to_the_nearest_similar_berg_of_the_previous_scan():
-    first, second = date(2026, 4, 18), date(2026, 4, 25)
-    df = link_scans(
-        pd.DataFrame(
-            [
-                _detection("berg", first, 47.0, -52.0, 0.01),
-                _detection("too-big", second, 47.01, -52.0, 0.05),  # closest, 5x the area
-                _detection("drifted", second, 47.1, -52.1, 0.012),  # 7 nm away
-                _detection("elsewhere", second, 48.5, -52.0, 0.01),  # 90 nm away
-            ]
-        )
-    )
-
-    assert list(df["iceberg_name"]) == ["berg", "too-big", "berg", "elsewhere"]
-    assert list(df["_linked"]) == [False, False, True, False]
