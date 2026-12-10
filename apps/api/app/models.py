@@ -28,7 +28,7 @@ class LatestObservation(BaseModel):
     area_sqnm: float | None = None
     length_nm: float | None = None
     width_nm: float | None = None
-    source: str | None = None
+    source: str | None = None  # "copernicus" for current records
     data_note: str | None = None  # human-readable data-quality caveat for the UI
 
 

@@ -26,6 +26,26 @@ class Settings(BaseSettings):
     )
     mongodb_db: str = Field(default="iceberg_tracker", alias="MONGODB_DB")
 
+    # Copernicus Marine login for the seed (free at https://data.marine.copernicus.eu/register).
+    copernicusmarine_service_username: str = Field(
+        default="", alias="COPERNICUSMARINE_SERVICE_USERNAME"
+    )
+    copernicusmarine_service_password: str = Field(
+        default="", alias="COPERNICUSMARINE_SERVICE_PASSWORD"
+    )
+    iceberg_weeks: int = Field(
+        default=4,
+        ge=1,
+        alias="ICEBERG_WEEKS",
+        description="How many Saturday-ending weekly scans the seed fetches.",
+    )
+    ship_filter_km: float = Field(
+        default=2.0,
+        ge=0,
+        alias="SHIP_FILTER_KM",
+        description="Drop detections within this many km of a ship's AIS track.",
+    )
+
     api_host: str = Field(default="0.0.0.0", alias="API_HOST")
     api_port: int = Field(default=8000, alias="API_PORT")
     cors_origins: str = Field(default="http://localhost:3000", alias="CORS_ORIGINS")

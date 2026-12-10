@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, Mock
 import pandas as pd
 import pytest
 
-from app.data.fetcher import FetchError
+from app.data.copernicus_fetcher import CopernicusFetchError
 from scripts import seed_db
 
 
@@ -33,7 +33,7 @@ def _assert_nothing_written(db):
 
 async def test_seed_exits_nonzero_and_writes_nothing_when_fetch_fails(db, monkeypatch, caplog):
     def fail(**_kwargs):
-        raise FetchError("source is down")
+        raise CopernicusFetchError("source is down")
 
     monkeypatch.setattr(seed_db, "fetch_observations", fail)
 

@@ -1,0 +1,192 @@
+"""Copernicus fetcher behaviour, offline.
+
+The toolbox download is replaced by a fake server that lists real file names from the
+dataset and serves the fixture (cut from the real 2026-04-25 mosaic) under each name.
+"""
+from __future__ import annotations
+
+import fnmatch
+import logging
+import zipfile
+from datetime import UTC, date, datetime
+from pathlib import Path
+
+import bson
+import pandas as pd
+import pytest
+
+from app.data import copernicus_fetcher
+from app.data.copernicus_fetcher import CopernicusFetchError, fetch_observations, link_scans
+from app.data.parser import dataframe_to_observations
+
+FIXTURE = Path(__file__).parent / "fixtures" / (
+    "iceberg_point_iw_mosaic_202604180922-202604250917.zip"
+)
+FIXTURE_ROWS = 29
+SHIP_NAME = "NA-20260421-47.62N-57.73W"
+DATASET_ROOT = (
+    "s3://mdl-native-09/native/SEAICE_ARC_SEAICE_L4_NRT_OBSERVATIONS_011_007/"
+    "cmems_sat-si_arc_berg-point_nrt_iw_d_202007/"
+)
+# Real files, including Friday- and Sunday-ending neighbours of each Saturday file.
+# No file ends on 2026-10-24, 2026-10-31 or 2026-11-07.
+LISTING = [
+    "2026/04/iceberg_point_iw_mosaic_202604170930-202604240840.zip",
+    "2026/04/iceberg_point_iw_mosaic_202604180922-202604250917.zip",
+    "2026/04/iceberg_point_iw_mosaic_202604190906-202604260812.zip",
+    "2026/10/iceberg_point_iw_mosaic_202610091333-202610161055.zip",
+    "2026/10/iceberg_point_iw_mosaic_202610111136-202610172028.zip",
+    "2026/10/iceberg_point_iw_mosaic_202610111136-202610180814.zip",
+    "2026/11/iceberg_point_iw_mosaic_202611081819-202611131023.zip",
+    "2026/11/iceberg_point_iw_mosaic_202611081819-202611140933.zip",
+    "2026/11/iceberg_point_iw_mosaic_202611081819-202611150922.zip",
+    "2026/11/iceberg_point_iw_mosaic_202611141015-202611211014.zip",
+    "2026/11/iceberg_point_iw_mosaic_202611221854-202611282028.zip",
+    "2026/12/iceberg_point_iw_mosaic_202611271008-202612041005.zip",
+    "2026/12/iceberg_point_iw_mosaic_202611281001-202612050955.zip",
+]
+LOGIN = {"username": "user", "password": "secret"}
+
+
+@pytest.fixture()
+def served(monkeypatch) -> list[str]:
+    """Replace the toolbox download; returns the names of the files it served."""
+    names: list[str] = []
+
+    def fake_download(filter: str, out_dir: Path, username: str, password: str) -> list[Path]:
+        assert (username, password) == (LOGIN["username"], LOGIN["password"])
+        paths = []
+        for key in LISTING:
+            if fnmatch.fnmatchcase(DATASET_ROOT + key, filter):
+                name = Path(key).name
+                names.append(name)
+                paths.append(_serve_fixture_as(out_dir / name))
+        return paths
+
+    monkeypatch.setattr(copernicus_fetcher, "_download", fake_download)
+    return names
+
+
+def _serve_fixture_as(path: Path) -> Path:
+    window = FIXTURE.stem.removeprefix("iceberg_point_iw_mosaic_")
+    new_window = path.stem.removeprefix("iceberg_point_iw_mosaic_")
+    with zipfile.ZipFile(FIXTURE) as src, zipfile.ZipFile(path, "w") as dst:
+        for member in src.namelist():
+            dst.writestr(member.replace(window, new_window), src.read(member))
+    return path
+
+
+def _fetch(today: date, weeks: int = 1, ship_filter_km: float = 2.0) -> pd.DataFrame:
+    return fetch_observations(weeks=weeks, ship_filter_km=ship_filter_km, today=today, **LOGIN)
+
+
+def test_maps_a_detection_to_nautical_units_and_a_synthetic_name(served):
+    df = _fetch(today=date(2026, 4, 29))
+
+    row = df[df["observed_at"] == datetime(2026, 4, 25, 9, 17, 17, tzinfo=UTC)].iloc[0]
+    assert row["iceberg_name"] == "NA-20260425-47.95N-47.44W"
+    assert row["latitude"] == 47.947049429937145
+    assert row["longitude"] == -47.440977130978645
+    assert row["length_nm"] == pytest.approx(56.71322938869296 / 1852)
+    assert row["area_sqnm"] == pytest.approx(1978.46958190137 / 1852**2)
+    assert row["width_nm"] is None
+    assert row["source"] == "copernicus"
+
+
+def test_observations_can_be_written_to_mongodb(served):
+    observations = dataframe_to_observations(_fetch(today=date(2026, 4, 29)))
+
+    assert len(observations) == FIXTURE_ROWS - 1
+    for obs in observations:
+        bson.encode(obs.model_dump())
+
+
+@pytest.mark.parametrize(
+    ("ship_filter_km", "kept"),
+    [(2.0, FIXTURE_ROWS - 1), (0.0, FIXTURE_ROWS)],
+)
+def test_drops_detections_within_the_ship_filter_distance(served, ship_filter_km, kept):
+    df = _fetch(today=date(2026, 4, 29), ship_filter_km=ship_filter_km)
+
+    assert len(df) == kept
+    assert (SHIP_NAME in set(df["iceberg_name"])) == (kept == FIXTURE_ROWS)
+    assert "NA-20260425-47.95N-47.44W" in set(df["iceberg_name"])  # ais_chk 122.7 km
+
+
+def test_picks_the_file_ending_on_each_of_the_last_saturdays(served):
+    _fetch(today=date(2026, 12, 10), weeks=4)
+
+    assert served == [
+        "iceberg_point_iw_mosaic_202611281001-202612050955.zip",
+        "iceberg_point_iw_mosaic_202611221854-202611282028.zip",
+        "iceberg_point_iw_mosaic_202611141015-202611211014.zip",
+        "iceberg_point_iw_mosaic_202611081819-202611140933.zip",
+    ]
+
+
+def test_on_a_saturday_picks_that_days_file(served):
+    _fetch(today=date(2026, 4, 25))
+
+    assert served == ["iceberg_point_iw_mosaic_202604180922-202604250917.zip"]
+
+
+def test_skips_weeks_without_a_file_when_another_week_has_one(served, caplog):
+    with caplog.at_level(logging.WARNING):
+        df = _fetch(today=date(2026, 11, 10), weeks=4)
+
+    assert served == ["iceberg_point_iw_mosaic_202610111136-202610172028.zip"]
+    assert len(df) == FIXTURE_ROWS - 1
+    for missing in ("2026-11-07", "2026-10-31", "2026-10-24"):
+        assert missing in caplog.text
+
+
+def test_fails_when_no_week_has_a_file(served):
+    with pytest.raises(CopernicusFetchError):
+        _fetch(today=date(2026, 11, 10), weeks=3)
+
+
+@pytest.mark.parametrize("login", [{"username": ""}, {"password": ""}])
+def test_fails_before_downloading_when_the_login_is_missing(served, login):
+    with pytest.raises(CopernicusFetchError, match="COPERNICUSMARINE_SERVICE_"):
+        fetch_observations(
+            weeks=1, ship_filter_km=2.0, today=date(2026, 4, 29), **{**LOGIN, **login}
+        )
+
+    assert served == []
+
+
+def test_never_links_detections_within_one_scan(served):
+    # The fixture holds detections from Sunday 2026-04-19 and from 2026-04-24 within
+    # 30 nm of each other: one scan, two calendar weeks.
+    df = _fetch(today=date(2026, 4, 29))
+
+    assert not df["_linked"].any()
+    assert df["iceberg_name"].is_unique
+
+
+def _detection(name: str, scan_week: date, lat: float, lon: float, area: float) -> dict:
+    return {
+        "iceberg_name": name,
+        "observed_at": datetime.combine(scan_week, datetime.min.time(), tzinfo=UTC),
+        "latitude": lat,
+        "longitude": lon,
+        "area_sqnm": area,
+        "scan_week": scan_week,
+    }
+
+
+def test_links_a_detection_to_the_nearest_similar_berg_of_the_previous_scan():
+    first, second = date(2026, 4, 18), date(2026, 4, 25)
+    df = link_scans(
+        pd.DataFrame(
+            [
+                _detection("berg", first, 47.0, -52.0, 0.01),
+                _detection("too-big", second, 47.01, -52.0, 0.05),  # closest, 5x the area
+                _detection("drifted", second, 47.1, -52.1, 0.012),  # 7 nm away
+                _detection("elsewhere", second, 48.5, -52.0, 0.01),  # 90 nm away
+            ]
+        )
+    )
+
+    assert list(df["iceberg_name"]) == ["berg", "too-big", "berg", "elsewhere"]
+    assert list(df["_linked"]) == [False, False, True, False]

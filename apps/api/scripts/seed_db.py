@@ -1,4 +1,4 @@
-"""Fetch iceberg observations and upsert them into MongoDB.
+"""Fetch Copernicus Marine iceberg detections and upsert them into MongoDB.
 
 Usage:
     pnpm --filter api seed                     # incremental - adds new observations
@@ -18,7 +18,7 @@ import logging
 import sys
 
 from app.config import get_settings
-from app.data.fetcher import FetchError, fetch_observations
+from app.data.copernicus_fetcher import CopernicusFetchError, fetch_observations
 from app.data.parser import dataframe_to_observations
 from app.db import close_client, ensure_indexes, icebergs_collection, observations_collection
 from app.logging_config import configure_logging
@@ -43,11 +43,16 @@ def _parse_args() -> argparse.Namespace:
 async def seed(args: argparse.Namespace) -> int:
     settings = get_settings()
     configure_logging(settings.log_level)
-    logger.info("Starting seed run (wipe=%s)", args.wipe)
+    logger.info("Starting seed run (weeks=%d, wipe=%s)", settings.iceberg_weeks, args.wipe)
 
     try:
-        df = fetch_observations()
-    except FetchError as exc:
+        df = fetch_observations(
+            weeks=settings.iceberg_weeks,
+            ship_filter_km=settings.ship_filter_km,
+            username=settings.copernicusmarine_service_username,
+            password=settings.copernicusmarine_service_password,
+        )
+    except CopernicusFetchError as exc:
         logger.error("Fetch failed, nothing written: %s", exc)
         return 1
 
