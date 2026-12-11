@@ -5,9 +5,9 @@ These live in a single module for Phase 1; we'll split later if they grow.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
+from pydantic import BaseModel, ConfigDict, Field
 
 IcebergStatus = Literal["tracked", "grounded", "disintegrated"]
 
@@ -102,6 +102,9 @@ class HealthResponse(BaseModel):
 # --- Iceberg-or-ship classifier -------------------------------------------------------
 
 CHIP_PIXELS = 75 * 75
+# Backscatter in decibels. The training chips span about -46 to 35; this rejects nonsense, such as
+# values that overflow float32, without second-guessing real radar.
+Decibels = Annotated[float, Field(ge=-100, le=100)]
 
 
 class ClassifyRequest(BaseModel):
@@ -112,8 +115,8 @@ class ClassifyRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    band_1: list[FiniteFloat] = Field(min_length=CHIP_PIXELS, max_length=CHIP_PIXELS)
-    band_2: list[FiniteFloat] = Field(min_length=CHIP_PIXELS, max_length=CHIP_PIXELS)
+    band_1: list[Decibels] = Field(min_length=CHIP_PIXELS, max_length=CHIP_PIXELS)
+    band_2: list[Decibels] = Field(min_length=CHIP_PIXELS, max_length=CHIP_PIXELS)
 
 
 class ClassifyResponse(BaseModel):

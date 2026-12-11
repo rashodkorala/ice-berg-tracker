@@ -12,8 +12,15 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config import get_settings
 from app.main import create_app
-from app.services.classifier_service import MODEL_DIR, MODEL_NAME, load_classifier
+from app.rate_limit import limiter
+from app.services.classifier_service import (
+    MODEL_DIR,
+    MODEL_NAME,
+    Classifier,
+    load_classifier,
+)
 
 CARD = MODEL_DIR / f"{MODEL_NAME}.json"
 ONNX = MODEL_DIR / f"{MODEL_NAME}.onnx"
@@ -26,6 +33,13 @@ def synthetic_chip() -> dict[str, list[float]]:
     hh = (-24 + 16 * blob).astype(np.float32)
     hv = (-30 + 10 * blob).astype(np.float32)
     return {"band_1": hh.ravel().tolist(), "band_2": hv.ravel().tolist()}
+
+
+@pytest.fixture(autouse=True)
+def fresh_limits():
+    limiter.reset()
+    yield
+    limiter.reset()
 
 
 def make_client(monkeypatch, classifier=None):
@@ -73,11 +87,67 @@ def test_synthetic_chip_matches_training_export(monkeypatch):
 
 def test_classify_is_503_without_the_model_file(monkeypatch, tmp_path):
     shutil.copy(CARD, tmp_path / CARD.name)
-    with make_client(monkeypatch, load_classifier(tmp_path)) as client:
+    classifier = load_classifier(tmp_path)
+    assert classifier.card is not None
+    assert classifier.session is None
+    with make_client(monkeypatch, classifier) as client:
+        assert client.app.state.classifier is classifier
         r = client.post("/api/classify", json=synthetic_chip())
         card = client.get("/api/classify/model")
     assert r.status_code == 503
     assert card.status_code == 200
+
+
+class RecordingSession:
+    """Stands in for onnxruntime: records the array it is given and answers a fixed probability."""
+
+    def __init__(self, probability: float):
+        self.probability = probability
+        self.inputs: dict[str, np.ndarray] = {}
+
+    def run(self, _outputs, inputs):
+        self.inputs = inputs
+        return [np.array([self.probability], dtype=np.float32)]
+
+
+def test_bands_reach_the_model_as_hh_hv_row_major(monkeypatch):
+    session = RecordingSession(0.25)
+    card = load_classifier(MODEL_DIR).card
+    chip = {
+        "band_1": [float(i % 75) for i in range(5625)],
+        "band_2": [-float(i // 75) for i in range(5625)],
+    }
+    with make_client(monkeypatch, Classifier(card=card, session=session)) as client:
+        r = client.post("/api/classify", json=chip)
+    assert r.json() == {
+        "iceberg_probability": 0.25,
+        "label": "ship",
+        "model_version": card.model_version,
+    }
+    x = session.inputs["chips"]
+    assert x.shape == (1, 2, 75, 75)
+    assert x.dtype == np.float32
+    assert x[0, 0, 3, 7] == 7  # HH: the flat list runs along each row
+    assert x[0, 1, 3, 7] == -3  # HV: the row index
+
+
+def test_out_of_range_values_are_422(monkeypatch):
+    chip = synthetic_chip()
+    chip["band_1"][100] = 1e39
+    with make_client(monkeypatch) as client:
+        r = client.post("/api/classify", json=chip)
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["loc"] == ["body", "band_1", 100]
+
+
+def test_oversized_body_is_413(monkeypatch):
+    with make_client(monkeypatch) as client:
+        r = client.post(
+            "/api/classify",
+            content=b"[" + b"0," * 400_000 + b"0]",
+            headers={"content-type": "application/json"},
+        )
+    assert r.status_code == 413
 
 
 def test_model_not_loaded_when_it_does_not_match_its_card(tmp_path):
@@ -86,3 +156,23 @@ def test_model_not_loaded_when_it_does_not_match_its_card(tmp_path):
     classifier = load_classifier(tmp_path)
     assert classifier.card is not None
     assert classifier.session is None
+
+
+def test_invalid_requests_count_toward_the_rate_limit(monkeypatch):
+    allowed = int(get_settings().classify_rate_limit.split("/")[0])
+    with make_client(monkeypatch) as client:
+        codes = [
+            client.post("/api/classify", json={"band_1": [1.0], "band_2": [1.0]}).status_code
+            for _ in range(allowed + 1)
+        ]
+    assert codes[:allowed] == [422] * allowed
+    assert codes[-1] == 429
+
+
+def test_422_does_not_echo_the_input(monkeypatch):
+    chip = synthetic_chip()
+    chip["band_1"] = chip["band_1"] * 2
+    with make_client(monkeypatch) as client:
+        r = client.post("/api/classify", json=chip)
+    assert r.status_code == 422
+    assert len(r.content) < 1_000
