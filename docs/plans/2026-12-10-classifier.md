@@ -1,6 +1,6 @@
 # Iceberg or ship? classifier: build guide
 
-Status: planned, Rashod builds it.
+Status: steps 2 to 6 built on branch `claude/classifier-build-536762` (2026-12-11), alongside Rashod's own notebook; step 7 (ship) and committing the `.onnx` file wait for Rashod.
 This is a route map, not code: what to build, in what order, where it goes in this repo, and how to know each step works.
 
 ## Goal
@@ -85,7 +85,9 @@ Where it goes in `apps/api`:
 - **Model file:** commit the `.onnx` file (it should be a few MB at most) under something like `apps/api/models/`, and record its validation score and training date next to it.
 - **Loading:** load the model once at startup, in the lifespan in `app/main.py`, not on every request.
 - **Route:** a new router file next to `app/api/icebergs.py`, included in `app/main.py` the same way (`app.include_router`).
-  A contract that works: `POST /api/classify` takes `band_1` and `band_2` (5,625 numbers each) and an optional `inc_angle`, and returns the iceberg probability, the label and a model version.
+  A contract that works: `POST /api/classify` takes `band_1` and `band_2` (5,625 numbers each) and returns the iceberg probability, the label and a model version.
+  As built, it rejects `inc_angle` with a 422, because the model does not use it (open decision 2).
+  `GET /api/classify/model` serves the model card: version, training date and the cross-validation results the page shows.
   Reject wrong lengths with a 422, and rate-limit it with the shared `limiter` from `app/rate_limit.py`, as the photo upload route does.
 - **Models:** request and response models in `app/models.py`.
 - **No sample chips from the competition data** (rule 7B).
@@ -110,18 +112,29 @@ Where it goes in `apps/web/src`:
 A branch `f/classifier`, a PR into `main`, then a Render deploy.
 Update the README's "What's next" once it is live.
 
-## Open decisions
+## Decisions
 
 1. **Where inference runs.**
-   Recommended: the FastAPI endpoint above, because serving a model from a backend is the point of the exercise.
-   The alternative is `onnxruntime-web` in the browser: no server cost and no cold starts, but nothing to show on the backend.
+   Decided 2026-12-10: in the FastAPI endpoint, with `onnxruntime`, because serving a model from a backend is the point of the exercise.
+   The alternative was `onnxruntime-web` in the browser: no server cost and no cold starts, but nothing to show on the backend.
 2. **The incidence angle.**
-   Use it with grouped folds, or drop it.
-   Either is defensible if the write-up says why.
+   Decided 2026-12-10: drop it entirely, from training and from the API contract.
+   Rashod measured it in his notebook: adding it raised validation accuracy from 0.70 to 0.76, but on chips with a real angle the gain was only 0.73 to 0.743 (about 4 chips of 300).
+   So the jump was the "na" leak: all 133 "na" chips are ships.
+   Sentinel-1 demo chips will always have a real angle, so the leak could never help there.
+   With the angle gone, plain stratified folds are enough; grouping folds by angle is not needed.
 3. **An interactive demo, without competition chips.**
    Decided 2026-12-10: the training chips are never shown; the demo runs on Sentinel-1 chips from Copernicus.
-   Order, as planned:
-   - Ship the write-up page first, with results only and no demo.
-   - Later, cut chips from Copernicus Sentinel-1 scenes, which are free to redistribute, around detections the tracker already has (icebergs) and around AIS ship positions (ships).
+   The write-up page ships first, with results only, no demo and no chips of any kind.
+   Later, as planned:
+   - Cut chips from Copernicus Sentinel-1 scenes, which are free to redistribute, around detections the tracker already has (icebergs) and around AIS ship positions (ships).
      That makes a demo anyone can use and honestly tests whether the model works on newer data; expect a drop in accuracy if the imaging mode or processing differs from the competition chips.
    - An upload box alone is not a demo: visitors have no chips to upload.
+
+## Open decisions
+
+1. **Commit the trained `.onnx` file?**
+   Rashod's call, for the reasons in "Before you start": the model is derived from the competition data but is not the data, and rule 7B does not clearly cover it.
+   Until he says yes, `apps/api/models/*.onnx` is git-ignored and only the model card (`iceberg_cnn.json`, aggregate numbers only) is committed.
+   Without the file, the deployed API serves the model card, the page works, and `POST /api/classify` answers 503.
+   The API test that runs the model skips itself when the file is absent.
