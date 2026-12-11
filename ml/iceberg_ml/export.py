@@ -31,6 +31,7 @@ PARITY_TOL = 1e-5
 
 
 def rounded(value, digits: int = 4):
+    """Cross-validation numbers, rounded so the card stays readable."""
     if isinstance(value, float):
         return round(value, digits)
     if isinstance(value, list):
@@ -95,6 +96,21 @@ def main() -> None:
 
     (synthetic_p,) = session.run(None, {"chips": synthetic_chip()})[0]
     trained_at = datetime.now(UTC).date().isoformat()
+    results = rounded(
+        {
+            "baselines": {
+                name: {k: v for k, v in b.items() if k != "folds"}
+                for name, b in cv["baselines"].items()
+            },
+            "variants": [
+                {k: v for k, v in variant.items() if k not in ("learning_curves", "folds")}
+                for variant in cv["variants"]
+            ],
+            "chosen_folds": chosen_cv["folds"],
+            "confusion": chosen_cv["confusion"],
+            "learning_curves": chosen_cv["learning_curves"],
+        }
+    )
     card = {
         "model_version": f"{chosen}-{trained_at}",
         "trained_at": trained_at,
@@ -112,20 +128,10 @@ def main() -> None:
         "n_chips": cv["n_chips"],
         "n_icebergs": cv["n_icebergs"],
         "n_folds": cv["n_folds"],
-        "baselines": {
-            name: {k: v for k, v in b.items() if k != "folds"}
-            for name, b in cv["baselines"].items()
-        },
-        "variants": [
-            {k: v for k, v in variant.items() if k not in ("learning_curves", "folds")}
-            for variant in cv["variants"]
-        ],
-        "chosen_folds": chosen_cv["folds"],
-        "confusion": chosen_cv["confusion"],
-        "learning_curves": chosen_cv["learning_curves"],
+        **results,
     }
     card_path = args.model_dir / f"{MODEL_NAME}.json"
-    card_path.write_text(json.dumps(rounded(card), indent=2) + "\n")
+    card_path.write_text(json.dumps(card, indent=2) + "\n")
     print(f"wrote {onnx_path} ({card['onnx_bytes']} bytes) and {card_path}")
 
 
