@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { LearningCurves } from "@/components/classify/LearningCurves";
 import { fetchModelCard } from "@/lib/api";
-import type { Confusion, CvScore, ModelCard } from "@/lib/types";
+import type { Confusion, CvScore, ModelCard, VariantResult } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -91,8 +91,7 @@ function ConfusionTable({ confusion }: { confusion: Confusion }) {
   );
 }
 
-function Results({ card }: { card: ModelCard }) {
-  const chosen = card.variants.find((v) => v.name === card.chosen_variant)!;
+function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
   const ships = card.n_chips - card.n_icebergs;
   const mistakes = card.confusion.ship_as_iceberg + card.confusion.iceberg_as_ship;
   return (
@@ -111,7 +110,8 @@ function Results({ card }: { card: ModelCard }) {
       </div>
       <p className="mt-3 text-xs text-ink-light">
         Mean ± standard deviation over {card.n_folds} cross-validation folds, for the chosen
-        model. Every score on this page comes from chips the model did not train on.
+        model. Every score on this page comes from chips the model did not train on. The chosen
+        model was picked by these same scores, so its numbers are a little optimistic.
       </p>
 
       <Section title="The data">
@@ -139,8 +139,9 @@ function Results({ card }: { card: ModelCard }) {
       <Section title="How it was scored">
         <p>
           The chips are split into {card.n_folds} groups with the same share of icebergs. Each
-          model trains on four groups and is scored on the fifth, {card.n_folds} times over, so
-          every chip is scored exactly once by a model that never saw it.
+          model trains on {card.n_folds - 1} groups and is scored on the one left out,{" "}
+          {card.n_folds} times over, so every chip is scored exactly once by a model that never
+          saw it.
         </p>
         <p>
           <strong className="text-ink">Log loss</strong> rewards being right and confident and
@@ -187,7 +188,7 @@ function Results({ card }: { card: ModelCard }) {
         <p>
           The model is a small convolutional neural network: {chosen.blocks} blocks that each
           look at 3 by 3 pixel patches and halve the image, then two dense layers. Every variant
-          was scored on the same five folds.
+          was scored on the same {card.n_folds} folds.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm tabular-nums">
@@ -243,7 +244,9 @@ function Results({ card }: { card: ModelCard }) {
         <p>
           Loss after each pass over the training chips, for each fold. Training stops once the
           held-back chips have not improved for 12 epochs, and the weights from the best epoch
-          are kept.
+          are kept. The training loss is measured while dropout and the random flips are
+          switched on, which makes the task harder on purpose, so it can sit above the
+          held-back loss.
         </p>
         <LearningCurves curves={card.learning_curves} bestEpochs={chosen.best_epochs} />
       </Section>
@@ -321,6 +324,7 @@ export default async function ClassifyPage() {
   } catch {
     // render the write-up without results
   }
+  const chosen = card?.variants.find((v) => v.name === card.chosen_variant);
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-16">
@@ -345,8 +349,8 @@ export default async function ClassifyPage() {
         </p>
       </aside>
 
-      {card ? (
-        <Results card={card} />
+      {card && chosen ? (
+        <Results card={card} chosen={chosen} />
       ) : (
         <p className="card mt-10 p-5 text-sm text-ink-light">
           The results could not be loaded: the API did not answer. Try again in a minute; the
