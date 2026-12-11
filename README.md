@@ -14,6 +14,8 @@ Radar sees through cloud and polar night, so detection works year-round.
 - **3D size viewer:** click a berg to see a block scaled to its length and width from the radar, with an estimated thickness (radar only sees the surface, so thickness is a labelled guess).
 - **Dashboard:** how many bergs, how big, and how far south, for the latest scan.
 - **Community photos:** visitors can attach a photo to a berg, stored in S3-compatible storage.
+- **Iceberg or ship classifier:** a small CNN that looks at a 75 by 75 pixel radar chip and says which one it is, with a [write-up page](https://iceberg-tracker-web.onrender.com/classify) on how far to trust it.
+  It does not classify the bergs on the map: Copernicus gives points, not images.
 
 ## How it works
 
@@ -86,12 +88,38 @@ The production switch was rehearsed on a copy of the live database first:
 
 The live map was never empty during the switch.
 
+### Teaching a CNN to tell icebergs from ships
+
+On radar, an iceberg and a ship are both a bright speck.
+The classifier is a 4-block CNN trained in PyTorch on the 1,604 labelled chips of the Statoil/C-CORE Kaggle challenge (HH and HV bands, 75 by 75 pixels each).
+Every score comes from 5-fold cross-validation, so each chip is scored by a model that never trained on it:
+
+| Model | Log loss | Accuracy |
+| --- | --- | --- |
+| Always guess the iceberg share | 0.691 | 53.1% |
+| Logistic regression on 6 numbers per chip | 0.582 | 69.7% |
+| CNN with flips, an HH minus HV channel and 8-view averaging | 0.233 ± 0.029 | 90.5 ± 1.4% |
+
+- **A leaky feature was dropped.**
+  Each chip also comes with the radar's incidence angle, and all 133 chips with no angle recorded are ships.
+  Adding the angle raised accuracy from 70% to 76%, but on chips with a real angle the gain shrank to about 1 point, so most of it was the model noticing the missing value.
+- **Only some gains are real.**
+  Averaging each prediction over 8 flipped and rotated views lowered the log loss on 9 of 10 folds.
+  The other variants differ by less than the spread between folds, and the write-up page says so.
+- **Serving it on a small server.**
+  The model is exported to ONNX (1.9 MB), with the brightness scaling inside the file so training and serving cannot drift apart, and runs with ONNX Runtime instead of PyTorch.
+  The API checks the file's hash against its model card at startup and uses about 160 MB with the model loaded.
+- **The training data stays private.**
+  The competition rules forbid publishing the chips, so none are in this repo, the tests (they use a generated chip) or the site.
+
+Training code is in [`ml/`](ml/README.md); the build guide is [docs/plans/2026-12-10-classifier.md](docs/plans/2026-12-10-classifier.md).
+
 ## What's next
 
 - **Drift forecast:** where each berg is likely to be over the next 7 days, from ocean current and wind forecasts.
   Satellite revisits are too sparse to serve as ground truth, so the plan is to measure a physics model against GPS-tracked icebergs from Carleton's [Iceberg Beacon Track Database](https://wirl.carleton.ca/research/ice/ice-islands/ibtd/) before anything ships.
   See [docs/plans/2026-12-10-drift-forecast.md](docs/plans/2026-12-10-drift-forecast.md).
-- **Iceberg or ship classifier:** a small CNN trained on radar image chips, served from the API.
+- **A classifier demo on open data:** cut Sentinel-1 chips, which are free to redistribute, around detections the tracker already has and around ship positions, so visitors can try the classifier and it gets tested on newer radar data.
 
 ## Stack
 
@@ -101,6 +129,7 @@ The live map was never empty during the switch.
 | Ingest | `copernicusmarine` toolbox, pyshp, GitHub Actions |
 | Database | MongoDB Atlas (M0 free tier) |
 | Frontend (`apps/web`) | Next.js 15, Tailwind, React-Leaflet, React Three Fiber, Recharts |
+| Classifier | PyTorch for training (`ml/`), ONNX Runtime for serving |
 | Basemap | Esri World Light Gray Canvas |
 | Hosting | Render (API and web), Turborepo + pnpm monorepo |
 
