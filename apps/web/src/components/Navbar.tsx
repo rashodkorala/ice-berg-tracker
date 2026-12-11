@@ -3,6 +3,7 @@ import Link from "next/link";
 const NAV_LINKS = [
   { href: "/", label: "Map", live: true },
   { href: "/dashboard", label: "Dashboard", live: false },
+  { href: "/classify", label: "Classifier", live: false },
   { href: "/about", label: "About", live: false },
 ];
 
