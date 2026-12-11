@@ -66,6 +66,7 @@ class Settings(BaseSettings):
     photo_max_bytes: int = Field(default=5_242_880, alias="PHOTO_MAX_BYTES")
     photo_list_limit_max: int = Field(default=50, ge=1, le=200, alias="PHOTO_LIST_LIMIT_MAX")
     photo_rate_limit: str = Field(default="8/minute", alias="PHOTO_RATE_LIMIT")
+    classify_rate_limit: str = Field(default="30/minute", alias="CLASSIFY_RATE_LIMIT")
 
     @property
     def cors_origin_list(self) -> list[str]:

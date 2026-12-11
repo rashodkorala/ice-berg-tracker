@@ -7,7 +7,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, FiniteFloat
 
 IcebergStatus = Literal["tracked", "grounded", "disintegrated"]
 
@@ -97,3 +97,102 @@ class PhotosListResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: Literal["ok"] = "ok"
     db: Literal["connected", "disconnected", "unknown"] = "unknown"
+
+
+# --- Iceberg-or-ship classifier -------------------------------------------------------
+
+CHIP_PIXELS = 75 * 75
+
+
+class ClassifyRequest(BaseModel):
+    """One 75 by 75 radar chip in decibels, flattened row by row.
+
+    The incidence angle is not accepted: the model was trained without it (see the model card).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    band_1: list[FiniteFloat] = Field(min_length=CHIP_PIXELS, max_length=CHIP_PIXELS)
+    band_2: list[FiniteFloat] = Field(min_length=CHIP_PIXELS, max_length=CHIP_PIXELS)
+
+
+class ClassifyResponse(BaseModel):
+    iceberg_probability: float
+    label: Literal["iceberg", "ship"]
+    model_version: str
+
+
+class CvScore(BaseModel):
+    """Cross-validation log loss and accuracy: mean and standard deviation across folds."""
+
+    log_loss_mean: float
+    log_loss_std: float
+    accuracy_mean: float
+    accuracy_std: float
+
+
+class FoldScore(BaseModel):
+    log_loss: float
+    accuracy: float
+
+
+class Baselines(BaseModel):
+    prior: CvScore
+    logistic: CvScore
+
+
+class Confusion(BaseModel):
+    """Out-of-fold predictions at a 0.5 threshold, summed over the folds."""
+
+    ship_as_ship: int
+    ship_as_iceberg: int
+    iceberg_as_ship: int
+    iceberg_as_iceberg: int
+
+
+class VariantResult(CvScore):
+    name: str
+    label: str
+    blocks: int
+    dropout: float
+    augment: bool
+    diff_channel: bool
+    tta: bool
+    best_epochs: list[int]
+    seconds: float
+    confusion: Confusion
+
+
+class LearningCurve(BaseModel):
+    """Per-epoch loss for one fold: training chips, and the slice held back for early stopping."""
+
+    train_loss: list[float]
+    stop_loss: list[float]
+
+
+class FinalTraining(BaseModel):
+    chips: int
+    epochs: int
+    parity_max_abs_diff: float
+
+
+class ModelCard(BaseModel):
+    """What the served model is and how well it did, written by ml/iceberg_ml/export.py."""
+
+    model_version: str
+    trained_at: str
+    onnx_sha256: str
+    onnx_bytes: int
+    input: str
+    output: str
+    final_training: FinalTraining
+    synthetic_check_probability: float
+    chosen_variant: str
+    n_chips: int
+    n_icebergs: int
+    n_folds: int
+    baselines: Baselines
+    variants: list[VariantResult]
+    chosen_folds: list[FoldScore]
+    confusion: Confusion
+    learning_curves: list[LearningCurve]

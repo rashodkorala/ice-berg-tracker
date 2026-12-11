@@ -11,12 +11,14 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
+from app.api import classify as classify_router
 from app.api import icebergs as icebergs_router
 from app.config import get_settings
 from app.db import close_client, ensure_indexes, get_client
 from app.logging_config import configure_logging
 from app.models import HealthResponse
 from app.rate_limit import limiter
+from app.services.classifier_service import load_classifier
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +28,7 @@ async def lifespan(app: FastAPI):
     settings = get_settings()
     configure_logging(settings.log_level)
     logger.info("Iceberg Tracker API starting")
+    app.state.classifier = load_classifier()
 
     async def _ensure_indexes_bg():
         try:
@@ -63,6 +66,7 @@ def create_app() -> FastAPI:
     )
     app.add_middleware(SlowAPIMiddleware)
     app.include_router(icebergs_router.router)
+    app.include_router(classify_router.router)
 
     @app.get("/health", response_model=HealthResponse, tags=["meta"])
     async def health() -> HealthResponse:

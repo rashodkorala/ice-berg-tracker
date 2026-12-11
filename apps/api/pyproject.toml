@@ -19,6 +19,7 @@ dependencies = [
     "python-multipart>=0.0.9",
     "pillow>=11.0.0",
     "slowapi>=0.1.9",
+    "onnxruntime>=1.32.0",
 ]
 
 [dependency-groups]
