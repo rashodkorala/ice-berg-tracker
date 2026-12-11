@@ -1,6 +1,6 @@
 # Iceberg or ship? classifier: build guide
 
-Status: steps 2 to 6 built on branch `claude/classifier-build-536762` (2026-12-11), alongside Rashod's own notebook; step 7 (ship) and committing the `.onnx` file wait for Rashod.
+Status: steps 2 to 6 built on branch `claude/classifier-build-536762` (2026-12-11), alongside Rashod's own notebook; the `.onnx` file is committed (Rashod's decision, 2026-12-11); step 7 (ship) waits for Rashod.
 This is a route map, not code: what to build, in what order, where it goes in this repo, and how to know each step works.
 
 ## Goal
@@ -134,7 +134,6 @@ Update the README's "What's next" once it is live.
 ## Open decisions
 
 1. **Commit the trained `.onnx` file?**
-   Rashod's call, for the reasons in "Before you start": the model is derived from the competition data but is not the data, and rule 7B does not clearly cover it.
-   Until he says yes, `apps/api/models/*.onnx` is git-ignored and only the model card (`iceberg_cnn.json`, aggregate numbers only) is committed.
-   Without the file, the deployed API serves the model card, the page works, and `POST /api/classify` answers 503.
-   The API test that runs the model skips itself when the file is absent.
+   Decided 2026-12-11: yes, Rashod's call, made knowingly for the reasons in "Before you start": the model is derived from the competition data but is not the data, and rule 7B does not clearly cover it.
+   `apps/api/models/iceberg_cnn.onnx` is committed next to its model card, and its sha256 matches the card's `onnx_sha256`.
+   If the file is ever removed, the deployed API still serves the model card, the page works, and `POST /api/classify` answers 503.
