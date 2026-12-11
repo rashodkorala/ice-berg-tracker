@@ -2,6 +2,7 @@ import type {
   Iceberg,
   IcebergListResponse,
   IcebergPhoto,
+  ModelCard,
   Observation,
   PhotosListResponse,
 } from "./types";
@@ -57,6 +58,10 @@ export async function fetchIcebergPhotos(
   return request<PhotosListResponse>(
     `/api/icebergs/${encodeURIComponent(name)}/photos${q}`,
   );
+}
+
+export async function fetchModelCard(): Promise<ModelCard> {
+  return request<ModelCard>("/api/classify/model");
 }
 
 async function apiErrorDetail(response: Response): Promise<string> {
