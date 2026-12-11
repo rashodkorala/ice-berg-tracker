@@ -28,6 +28,9 @@ services:
         sync: false
       - key: S3_BUCKET
         sync: false
+      # The web service's /api/* proxy sends this with each visitor's IP, for the rate limits.
+      - key: API_PROXY_SECRET
+        generateValue: true
 
   - type: web
     name: iceberg-tracker-web
@@ -48,3 +51,8 @@ services:
           name: iceberg-tracker-api
           type: web
           envVarKey: RENDER_EXTERNAL_URL
+      - key: API_PROXY_SECRET
+        fromService:
+          name: iceberg-tracker-api
+          type: web
+          envVarKey: API_PROXY_SECRET
