@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
-from pymongo import UpdateOne
+from pymongo import DeleteOne, UpdateOne
 
 from app.db import icebergs_collection, observations_collection
 from app.models import Iceberg, LatestObservation, Observation
@@ -37,7 +38,7 @@ async def upsert_observations(observations: list[Observation]) -> dict[str, int]
         )
         for obs in observations
     ]
-    obs_written = await _bulk_write(observations_collection(), obs_ops)
+    obs_written = await bulk_write(observations_collection(), obs_ops)
 
     latest_by_name: dict[str, Observation] = {}
     for obs in observations:
@@ -50,19 +51,7 @@ async def upsert_observations(observations: list[Observation]) -> dict[str, int]
         UpdateOne(
             {"name": name},
             {
-                "$set": {
-                    "latest_observation": LatestObservation(
-                        latitude=obs.latitude,
-                        longitude=obs.longitude,
-                        observed_at=obs.observed_at,
-                        area_sqnm=obs.area_sqnm,
-                        length_nm=obs.length_nm,
-                        width_nm=obs.width_nm,
-                        source=obs.source,
-                        scan_week=obs.scan_week,
-                    ).model_dump(),
-                    "updated_at": now,
-                },
+                "$set": latest_observation_fields(obs, now),
                 "$setOnInsert": {
                     "name": name,
                     "status": "tracked",
@@ -75,18 +64,39 @@ async def upsert_observations(observations: list[Observation]) -> dict[str, int]
     ]
     counts = {
         "observations_upserted": obs_written,
-        "icebergs_upserted": await _bulk_write(icebergs_collection(), iceberg_ops),
+        "icebergs_upserted": await bulk_write(icebergs_collection(), iceberg_ops),
     }
     logger.info("Upsert complete: %s", counts)
     return counts
 
 
-async def _bulk_write(collection: Any, ops: list[UpdateOne]) -> int:
-    """Run `ops` in batches; returns how many documents were inserted or changed."""
+def latest_observation_fields(obs: Observation, now: datetime) -> dict[str, Any]:
+    """The fields that make `obs` an iceberg record's latest observation."""
+    return {
+        "latest_observation": LatestObservation(
+            latitude=obs.latitude,
+            longitude=obs.longitude,
+            observed_at=obs.observed_at,
+            area_sqnm=obs.area_sqnm,
+            length_nm=obs.length_nm,
+            width_nm=obs.width_nm,
+            source=obs.source,
+            scan_week=obs.scan_week,
+        ).model_dump(),
+        "updated_at": now,
+    }
+
+
+async def bulk_write(collection: Any, ops: Sequence[UpdateOne | DeleteOne]) -> int:
+    """Run `ops` in batches; returns how many documents were inserted, changed or deleted."""
     written = 0
     for start in range(0, len(ops), WRITE_BATCH_OPS):
         result = await collection.bulk_write(ops[start : start + WRITE_BATCH_OPS], ordered=False)
-        written += (result.upserted_count or 0) + (result.modified_count or 0)
+        written += (
+            (result.upserted_count or 0)
+            + (result.modified_count or 0)
+            + (result.deleted_count or 0)
+        )
     return written
 
 
