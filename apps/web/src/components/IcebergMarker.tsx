@@ -2,6 +2,7 @@
 
 import { CircleMarker, Popup } from "react-leaflet";
 
+import { Arrow } from "@/components/Arrow";
 import { dataStaleWarning, formatArea, formatDateTime, formatFeed, formatLatLon } from "@/lib/format";
 import { bergSize, formatHeightRange, formatLength } from "@/lib/iceberg-size";
 import type { Iceberg, LatestObservation } from "@/lib/types";
@@ -15,6 +16,8 @@ interface IcebergMarkerProps {
 }
 
 const BASE_RADIUS = 4;
+// Field journal ink (tailwind.config.ts); Leaflet takes colours as values, not classes.
+const INK = "#1F3A9E";
 
 function radiusForArea(area: number | null | undefined): number {
   if (!area || area <= 0) return BASE_RADIUS;
@@ -30,6 +33,15 @@ interface BergPopupProps {
   onInspect: (iceberg: Iceberg) => void;
 }
 
+function PopupFact({ label, children, wide = false }: { label: string; children: React.ReactNode; wide?: boolean }) {
+  return (
+    <div className={wide ? "col-span-2" : undefined}>
+      <dt className="mono-label text-[10px] text-muted">{label}</dt>
+      <dd className="mt-0.5 tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
 function BergPopup({ iceberg, obs, onInspect }: BergPopupProps) {
   const stale = dataStaleWarning(obs.observed_at);
   const size = bergSize(obs);
@@ -37,58 +49,37 @@ function BergPopup({ iceberg, obs, onInspect }: BergPopupProps) {
   return (
     <Popup maxWidth={288} minWidth={0} autoPanPadding={[16, 16]}>
       <div className="p-4">
-        <h3 className="pr-6 text-base font-semibold leading-snug text-ink">
-          {size.sizeClass?.name ?? "Iceberg"}
-        </h3>
+        <h3 className="display pr-6 text-[28px] leading-[0.9] text-char">{size.sizeClass?.name ?? "Iceberg"}</h3>
         {size.sizeClass && (
-          <p className="mt-0.5 text-xs text-ink-light">
+          <p className="mt-1.5 text-xs text-muted">
             {formatHeightRange(size.sizeClass)} above water, estimated from length
           </p>
         )}
 
-        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
-          <div>
-            <dt className="text-xs text-ink-light">Length</dt>
-            <dd className="font-medium tabular-nums">
-              {size.lengthM != null ? formatLength(size.lengthM) : "Not measured"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-ink-light">Footprint</dt>
-            <dd className="font-medium tabular-nums">{formatArea(obs.area_sqnm)}</dd>
-          </div>
-          <div className="col-span-2">
-            <dt className="text-xs text-ink-light">Seen</dt>
-            <dd className="tabular-nums">{formatDateTime(obs.observed_at)}</dd>
-          </div>
-          <div className="col-span-2">
-            <dt className="text-xs text-ink-light">Satellite</dt>
-            <dd>{formatFeed(obs.feed)}</dd>
-          </div>
-          <div className="col-span-2">
-            <dt className="text-xs text-ink-light">Position</dt>
-            <dd className="tabular-nums">{formatLatLon(obs.latitude, obs.longitude)}</dd>
-          </div>
+        <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-rule pt-3">
+          <PopupFact label="Length">
+            <span className="font-semibold">{size.lengthM != null ? formatLength(size.lengthM) : "Not measured"}</span>
+          </PopupFact>
+          <PopupFact label="Footprint">
+            <span className="font-semibold">{formatArea(obs.area_sqnm)}</span>
+          </PopupFact>
+          <PopupFact label="Seen" wide>
+            {formatDateTime(obs.observed_at)}
+          </PopupFact>
+          <PopupFact label="Satellite" wide>
+            {formatFeed(obs.feed)}
+          </PopupFact>
+          <PopupFact label="Position" wide>
+            {formatLatLon(obs.latitude, obs.longitude)}
+          </PopupFact>
         </dl>
 
-        {stale && (
-          <p
-            className={`mt-3 rounded-md px-2.5 py-1.5 text-xs ${
-              stale.level === "danger" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"
-            }`}
-          >
-            {stale.text}
-          </p>
-        )}
+        {stale && <p className="mono-label mt-3 rounded-[4px] border-[1.5px] border-char px-2.5 py-1.5 text-[10px]">{stale.text}</p>}
 
-        <button
-          type="button"
-          className="button-primary mt-4 w-full"
-          onClick={() => onInspect(iceberg)}
-        >
-          Size in 3D and photos
+        <button type="button" className="pill-dark mt-4 w-full justify-center" onClick={() => onInspect(iceberg)}>
+          Size in 3D and photos <Arrow />
         </button>
-        <p className="mt-2 break-words font-mono text-xs leading-snug text-ink-light">{iceberg.name}</p>
+        <p className="mono-label mt-2 break-words text-[10px] leading-snug text-muted">{iceberg.name}</p>
       </div>
     </Popup>
   );
@@ -103,10 +94,10 @@ export function IcebergMarker({ iceberg, onInspect, withPopup }: IcebergMarkerPr
       center={[obs.latitude, obs.longitude]}
       radius={radiusForArea(obs.area_sqnm)}
       pathOptions={{
-        color: "#134B66",
+        color: INK,
         weight: 1,
-        fillColor: "#1B6B93",
-        fillOpacity: 0.45,
+        fillColor: INK,
+        fillOpacity: 0.4,
       }}
       eventHandlers={withPopup ? undefined : { click: () => onInspect(iceberg) }}
     >

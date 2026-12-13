@@ -6,7 +6,10 @@
  * land on the coastline they were drawn against.
  */
 import chart from "./alley-chart.json";
+import { distanceKm, type Position } from "./geo";
 import type { Iceberg } from "./types";
+
+export type { Position } from "./geo";
 
 type Place = [x: number, y: number, lat: number, lon: number];
 
@@ -63,11 +66,6 @@ export function projectToChart(lat: number, lon: number): [number, number] | nul
   return [x, y];
 }
 
-export interface Position {
-  lat: number;
-  lon: number;
-}
-
 export function positionsOf(icebergs: Iceberg[]): Position[] {
   const out: Position[] = [];
   for (const b of icebergs) {
@@ -79,14 +77,6 @@ export function positionsOf(icebergs: Iceberg[]): Position[] {
 
 export function inFrame(positions: Position[]): Position[] {
   return positions.filter((p) => projectToChart(p.lat, p.lon) !== null);
-}
-
-/** Great-circle distance in km. */
-export function distanceKm(a: Position, b: Position): number {
-  const h =
-    Math.sin(((b.lat - a.lat) * RAD) / 2) ** 2 +
-    Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(((b.lon - a.lon) * RAD) / 2) ** 2;
-  return 2 * 6371 * Math.asin(Math.sqrt(h));
 }
 
 // Latitude of Cape Norman, the northern tip of the island of Newfoundland.

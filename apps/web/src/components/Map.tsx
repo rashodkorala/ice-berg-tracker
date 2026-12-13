@@ -7,8 +7,10 @@ import type { Iceberg } from "@/lib/types";
 const MapView = dynamic(() => import("./MapView"), {
   ssr: false,
   loading: () => (
-    <div className="flex h-full w-full items-center justify-center bg-[#e8e8e8]">
-      <p className="text-sm text-ink-light">Loading the map</p>
+    <div className="flex h-full w-full items-center justify-center bg-paper-2">
+      <p role="status" className="mono-label text-muted">
+        Loading the map
+      </p>
     </div>
   ),
 });
