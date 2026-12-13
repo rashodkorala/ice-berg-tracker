@@ -5,7 +5,10 @@ OpenStreetMap coastline, offshore distance rings at 10, 30, 60 and 100 km, the t
 names and the Labrador Current. This week's bergs are not baked in: the website projects them from
 the live API with the same projection, whose constants are written into the asset.
 
-Projection: Lambert azimuthal equal-area centred on 55.0° W 51.2° N, in km, framed 1600 by 1100 km.
+Projection: Lambert azimuthal equal-area centred on 55.0° W 51.2° N, in km.
+The surveyed stretch (the focus) is 1600 by 1100 km around the centre: the front page counts and
+describes only the bergs inside it, and centres the chart on it. The geometry is drawn over a larger
+frame, 3000 by 1900 km, so wide screens can show more coast around the focus.
 Chart coordinates put the origin at the frame's top-left corner with y pointing down, as in SVG.
 
 usage (from apps/api):
@@ -23,16 +26,14 @@ import numpy as np
 import pyarrow.parquet as pq
 import shapely
 from shapely import wkb
-from shapely.geometry import Point, box
-from shapely.ops import nearest_points
+from shapely.geometry import box
 
 CENTRE_LON, CENTRE_LAT = -55.0, 51.2
-FRAME_W_KM, FRAME_H_KM = 1600, 1100
+FOCUS_W_KM, FOCUS_H_KM = 1600, 1100
+FRAME_W_KM, FRAME_H_KM = 3000, 1900
 EARTH_RADIUS_KM = 6371.0
 RING_KM = (10, 30, 60, 100)
-# Open sea east of Newfoundland: each ring's "+N km" tick sits at its point nearest to here.
-RING_LABEL_ANCHOR = (-55.6, 54.6)
-# Towns where people go to see icebergs, and the chart's three place names: (name, lon, lat).
+# Towns where people go to see icebergs, and the chart's place names: (name, lon, lat).
 PLACES = [
     ("HOPEDALE", -60.2089, 55.4572),
     ("BATTLE HARBOUR", -55.5833, 52.2667),
@@ -43,6 +44,10 @@ PLACES = [
     ("LABRADOR", -62.0, 53.4),
     ("NEWFOUNDLAND", -56.9, 48.6),
     ("LABRADOR SEA", -50.0, 55.0),
+    # The name of the surveyed water itself, set in the open sea east of the current. Charts under
+    # 760 px wide have no room for it there, so they set it on two lines further north.
+    ("ICEBERG ALLEY", -49.2, 50.2),
+    ("ICEBERG ALLEY (NARROW)", -51.9, 54.9),
 ]
 # A schematic of the Labrador Current's inshore branch, north to south: (lon, lat).
 CURRENT = [(-58.6, 56.2), (-57.0, 54.9), (-55.3, 53.6), (-54.0, 52.4),
@@ -104,7 +109,8 @@ def outline_path(geom, min_length_km=8):
 def load_land(parquet_path):
     table = pq.read_table(parquet_path, columns=["geometry"])
     geoms = wkb.loads(np.array(table.column("geometry").to_pylist(), dtype=object))
-    lonlat_box = box(-72, 44.5, -38, 58)  # generously larger than the frame
+    # A little larger than the frame, which spans 80.5° to 29.4° W and 41.0° to 59.7° N.
+    lonlat_box = box(-83, 40, -27, 61)
     near = geoms[shapely.STRtree(geoms).query(lonlat_box, predicate="intersects")]
     near = shapely.simplify(shapely.intersection(near, lonlat_box), 0.004)
     near = near[shapely.area(near) > 0.0003]  # islets too small to see at this scale
@@ -116,12 +122,10 @@ def load_land(parquet_path):
 
 def build(parquet_path):
     land = load_land(parquet_path)
-    anchor = Point(*project(*RING_LABEL_ANCHOR))
     rings = []
     for km in RING_KM:
         ring = land.buffer(km, quad_segs=4).intersection(FRAME).simplify(2)
-        tick = nearest_points(ring.boundary.difference(FRAME_EDGE), anchor)[0]
-        rings.append({"km": km, "d": outline_path(ring), "tick": list(to_chart(tick.x, tick.y))})
+        rings.append({"km": km, "d": outline_path(ring)})
     places = {}
     for name, lon, lat in PLACES:
         places[name] = [*to_chart(*project(lon, lat)), lat, lon]
@@ -134,6 +138,7 @@ def build(parquet_path):
         },
         "w": FRAME_W_KM,
         "h": FRAME_H_KM,
+        "focus": {"w": FOCUS_W_KM, "h": FOCUS_H_KM},
         "land": outline_path(land),
         "rings": rings,
         "places": places,

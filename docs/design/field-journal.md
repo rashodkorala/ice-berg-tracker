@@ -28,7 +28,7 @@ The mockup's card greys (`#8C93A0`) failed that on `sheet`, so the card uses `mu
 
 | Role | Face | Setting |
 |---|---|---|
-| Big titles only | Big Shoulders (optical size 72, the Display cut), 800 | Uppercase, line height 0.86 to 0.9. Landing title 128px desktop and 84px phone; page titles 64px desktop and 48px phone (`.page-title`); the atlas title is 48px desktop and 40px phone, to leave the map its height; the berg card title is 64px and 48px; status messages are 40px. |
+| Big titles only | Big Shoulders (optical size 72, the Display cut), 800 | Uppercase, line height 0.86 to 0.9. Landing title 80px desktop (it must fit OBSERVATORY in the 380px column), 112px tablet and `min(18.5vw, 84px)` phone; page titles 64px desktop and 48px phone (`.page-title`); the atlas title is 48px desktop and 40px phone, to leave the map its height; the berg card title is 64px and 48px; status messages are 40px. |
 | Text | Google Sans, 400 to 600 | 15 to 22px, line height 1.4 to 1.6. |
 | Labels | Google Sans Code, 400 to 600 | Uppercase, letter-spacing 0.14em, 10 to 11px. Figures are 15 to 18px with letter-spacing 0.1em. |
 
@@ -58,7 +58,8 @@ When data is missing or the API is down, say so plainly and offer a retry.
 ## Names and routes
 
 The brand is **Iceberg Observatory**: nav, footer, `<title>` and metadata.
-The landing headline stays **ICEBERG ALLEY**.
+The landing headline is the brand, **ICEBERG OBSERVATORY**, on two lines.
+"ICEBERG ALLEY" is a place label on the landing chart, the name of the water being surveyed, and the one place name shown at every width.
 
 | Label (nav and footer) | Route | Page title |
 |---|---|---|
@@ -71,12 +72,24 @@ The landing headline stays **ICEBERG ALLEY**.
 
 - Static geometry (coastline, distance rings, towns, place names, the current) comes from `apps/api/scripts/build_alley_chart.py`, which writes `apps/web/src/lib/alley-chart.json`.
   Rerun it with the OSM land-mask parquet when the frame or the places change.
-- The projection is Lambert azimuthal equal-area centred on 55.0° W 51.2° N, framed 1600 by 1100 km; its constants live in the asset, and `apps/web/src/lib/alley.ts` reads them.
+- The projection is Lambert azimuthal equal-area centred on 55.0° W 51.2° N; its constants live in the asset, and `apps/web/src/lib/alley.ts` reads them.
+- The surveyed stretch (the focus) is 1600 by 1100 km; the coast is drawn over a 3000 by 1900 km frame around it.
+- The chart fills the screen with the focus up to 0.9 CSS px per km (a 1440 px wide screen), then stops growing, so wider screens show more coast instead of a bigger one.
 - Berg dots come from the live API and are projected in the browser.
+- Berg dots are solid `ink` circles of 6px radius with a 2px `paper` outline, and they are the chart's last layer, so nothing is drawn over them.
+- Town labels move to keep the dots clear: each tries its usual spot, one step (32px, 18px on phones) above, one below and mirrored to the left, then two steps above and below, and takes the first spot whose words and leader cover no dot, town or other label.
+  If every leader crosses a dot, the first spot whose words are clear wins; if none is clear, the label keeps its usual spot.
+  On screens of 1200px and wider the words also stay inside the free middle column, clear of the page text.
+  ICEBERG ALLEY, the Labrador Current label and the other place names never move.
 - Chart labels are sized in CSS pixels and redrawn when the chart's on-screen scale changes.
 - Rings alternate solid and dotted from the coast out: 10 km solid, 30 km dotted, 60 km solid, 100 km dotted.
-- Place names, ring ticks and town coordinates are hidden on phones (chart narrower than 700px).
-- The count is the detections inside the chart frame, zero-padded.
+- Place names and town coordinates are hidden on phones (chart narrower than 760px).
+- ICEBERG ALLEY is set like the other place names (13px mono, 0.5em letter-spacing, `ink`) but at 0.85 opacity instead of 0.4, in the open sea east of the current between St. Anthony and Twillingate.
+  It is never hidden: on charts narrower than 760px it moves north of the Labrador Current label and breaks onto two lines.
+- The rings are explained in a line under the scale bar, not labelled on the chart, so their labels never crowd the towns.
+- A one-line key names the marks: a dot sample with "Iceberg this week" and a dashed orange sample with "Labrador Current", both drawn with the chart's own classes.
+  On screens of 1200px and wider it is the first line of the scale bar block; below that it sits under the chart and above the intro, at the page padding.
+- The count is the detections inside the focus, zero-padded. Only those bergs are drawn, so the dots always match the count.
   The observation names the southernmost detection, the nearest to one of the six towns, and adds "north of the island of Newfoundland" only when every detection is north of 51.65° N (Cape Norman).
 
 ## The berg card
@@ -96,4 +109,3 @@ The icon rows are one component (`apps/web/src/components/berg-card/BergCardIcon
 - The Atlas basemap: Esri's light grey canvas, tinted toward paper with a CSS filter.
 - The places the berg card measures distance from, listed in `apps/web/src/lib/places.ts`.
 - The phone Menu button, which the mockup did not have (it hid the nav links on phones).
-- The landing page samples (`public/img/s1.png` to `s3.png`), dithered from screenshots of the new pages; remake them with `dither_print.py` when the pages change.
