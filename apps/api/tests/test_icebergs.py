@@ -26,7 +26,12 @@ LATEST_SCAN = datetime(2026, 4, 25, tzinfo=UTC)
 
 
 def _stored(
-    name: str, day: int, scan_week: datetime | None, lat: float = 55.0, lon: float = -50.0
+    name: str,
+    day: int,
+    scan_week: datetime | None,
+    lat: float = 55.0,
+    lon: float = -50.0,
+    feed: str = "iw",
 ) -> dict[str, Any]:
     return {
         "_id": ObjectId(),
@@ -37,7 +42,7 @@ def _stored(
         "width_nm": 0.2,
         "area_sqnm": 0.07,
         "source": "copernicus",
-        "feed": "iw",
+        "feed": feed,
         "scan_week": scan_week,
     }
 
@@ -95,6 +100,30 @@ async def test_lists_icebergs_seen_at_the_same_moment_by_name(observations):
     observations.docs.extend(same_pass)
     listed = [iceberg.name for iceberg in await iceberg_service.list_icebergs()]
     assert listed == ["E", "K", "Q", "C", "B"]
+
+
+async def test_the_map_lists_only_the_iw_feed(observations):
+    # RCM and EW detections of the same bergs are not merged with IW ones yet.
+    newer_scan = datetime(2026, 5, 2, tzinfo=UTC)
+    observations.docs.extend(
+        [
+            _stored("RCM-NEWER-SCAN", 29, newer_scan, feed="rcm"),
+            _stored("EW-LATEST-SCAN", 24, LATEST_SCAN, feed="ew"),
+            _stored("RCM-LATEST-SCAN", 23, LATEST_SCAN, feed="rcm"),
+        ]
+    )
+
+    listed = [iceberg.name for iceberg in await iceberg_service.list_icebergs()]
+
+    assert listed == ["C", "B"]
+
+
+async def test_other_feeds_are_still_served_by_name(observations):
+    rcm = _stored("RCM", 29, datetime(2026, 5, 2, tzinfo=UTC), feed="rcm")
+    observations.docs.append(rcm)
+
+    assert await iceberg_service.get_iceberg("RCM") == _as_iceberg(rcm)
+    assert [obs.feed for obs in await iceberg_service.get_observations("RCM")] == ["rcm"]
 
 
 async def test_every_stored_detection_is_tracked(observations):
