@@ -16,7 +16,7 @@ export interface TownMark {
   x: number;
   y: number;
   name: string;
-  /** The smaller second line (coordinates, or Torbay's note), or null on small charts. */
+  /** The smaller second line (only Torbay's note), or null. */
   sub: string | null;
   /** Spots to try, nearest tier first. The very first is the town's usual spot and the fallback. */
   spots: LabelSpot[][];
@@ -29,7 +29,7 @@ export interface Box {
   bottom: number;
 }
 
-// Measured on the chart's mono face: 12px names and 10px coordinates, both with 0.1em tracking.
+// Measured on the chart's mono face: 12px names and 10px second lines, both with 0.1em tracking.
 const NAME_PX_PER_CHAR = 8.4;
 const SUB_PX_PER_CHAR = 7;
 // The gap between the leader's end and the text, and the paper halo drawn around the text.
@@ -41,9 +41,9 @@ const TOWN_HALF_PX = 3.5;
  * Spots to try around a town in two tiers: its usual spot, one step above, one below and mirrored to
  * the left; then, further out, two steps above and below.
  */
-export function spotsAround(usual: { dx: number; dy: number }, small: boolean): LabelSpot[][] {
-  // A full label (name and coordinates) is about 30px tall; a small chart's label is one 15px line.
-  const step = small ? 18 : 32;
+export function spotsAround(usual: { dx: number; dy: number }, twoLines: boolean): LabelSpot[][] {
+  // A two-line label (Torbay's name and note) is about 30px tall; a one-line label is about 15px.
+  const step = twoLines ? 32 : 18;
   return [
     [
       { ...usual, side: "right" },

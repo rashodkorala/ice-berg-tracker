@@ -36,7 +36,7 @@ const PLACE_NAMES = ["LABRADOR", "NEWFOUNDLAND", "LABRADOR SEA"];
 // have no room for it beside the island, so they set it on two lines at a point further north.
 const ALLEY_NAME = ALLEY.places["ICEBERG ALLEY"];
 const ALLEY_NAME_SMALL = ALLEY.places["ICEBERG ALLEY (NARROW)"];
-// Below this width the chart drops the scenery place names and the coordinates.
+// Below this width the chart drops the scenery place names and Torbay's second line.
 const SMALL_CHART_PX = 760;
 const CURRENT_PATH = "M" + ALLEY.current.map(([x, y]) => `${x},${y}`).join("L");
 // The current's label sits beside its third point, off the Labrador coast.
@@ -45,9 +45,12 @@ const [CURRENT_LABEL_X, CURRENT_LABEL_Y] = ALLEY.current[2];
 // Past this scale (CSS pixels per km, what a 1440 px wide screen gets) the chart stops growing,
 // so wider screens show more coast around the focus instead of a bigger picture of the same coast.
 const MAX_PX_PER_KM = 0.9;
-// Room the subject needs around it, in CSS pixels: town labels and coordinates run to the right,
+// Room the subject needs around it, in CSS pixels: town labels run to the right,
 // and Torbay's second line and the current's arrow sit below.
 const SUBJECT_PAD = { left: 24, right: 210, top: 32, bottom: 48 };
+// With text laid over the chart, the subject sits this far right of centre in the free column: the
+// right column is empty below its tagline, so the chart leans that way and leaves the left column air.
+const SUBJECT_SHIFT_RIGHT_PX = 64;
 
 /** The chart's scale (CSS px per km) and the chart point at the svg's top-left corner. */
 interface View {
@@ -85,15 +88,15 @@ function coverView(width: number, height: number): View {
 }
 
 /** Fit the subject into the free space between the text columns, so no text covers it. */
-function fitView(width: number, height: number, free: Rect): View {
+function fitView(width: number, height: number, free: Rect, shiftRightPx = 0): View {
   const [left, top, right, bottom] = SUBJECT_BOX;
   const availW = free.w - SUBJECT_PAD.left - SUBJECT_PAD.right;
   const availH = free.h - SUBJECT_PAD.top - SUBJECT_PAD.bottom;
   if (availW <= 0 || availH <= 0) return coverView(width, height);
   const fit = Math.min(availW / (right - left), availH / (bottom - top), MAX_PX_PER_KM);
   const k = Math.max(fit, frameFloor(width, height));
-  // Where the subject's top-left corner lands, in pixels: centred in the free space.
-  const px = free.x + SUBJECT_PAD.left + (availW - (right - left) * k) / 2;
+  // Where the subject's top-left corner lands, in pixels: centred in the free space, then shifted right.
+  const px = free.x + SUBJECT_PAD.left + (availW - (right - left) * k) / 2 + shiftRightPx;
   const py = free.y + SUBJECT_PAD.top + (availH - (bottom - top) * k) / 2;
   return clampToFrame(width, height, k, left - px / k, top - py / k);
 }
@@ -127,13 +130,13 @@ function Towns({ bergs, frame }: { bergs: [number, number][]; frame: ChartFrame 
   const u = 1 / view.k;
   const toPx = (x: number, y: number) => ({ x: (x - view.x0) * view.k, y: (y - view.y0) * view.k });
   const marks = TOWNS.map((town) => {
-    const [x, y, lat, lon] = ALLEY.places[town];
+    const [x, y] = ALLEY.places[town];
     const label = TOWN_LABELS[town];
     return {
       ...toPx(x, y),
       name: town,
-      sub: small ? null : (label.sub ?? `${lat.toFixed(2)}° N ${Math.abs(lon).toFixed(2)}° W`),
-      spots: spotsAround(small ? { dx: 12, dy: 0 } : label, small),
+      sub: small ? null : (label.sub ?? null),
+      spots: spotsAround(small ? { dx: 12, dy: 0 } : label, !small && label.sub !== undefined),
     };
   });
   const keepClear = BERG_R_PX + BERG_OUTLINE_PX / 2 + 1;
@@ -226,7 +229,7 @@ export function AlleyChart({ positions }: { positions: Promise<Position[] | null
       // block of its own, fit the subject to the whole block, so no town is cut off at its edges.
       // Phones drop the labels, so there the coast fills the block instead.
       const view = free
-        ? fitView(width, height, free)
+        ? fitView(width, height, free, SUBJECT_SHIFT_RIGHT_PX)
         : width >= SMALL_CHART_PX
           ? fitView(width, height, { x: 0, y: 0, w: width, h: height })
           : coverView(width, height);
@@ -353,7 +356,6 @@ export function ScaleBar() {
         ))}
       </div>
       <div className="mono-label" aria-hidden="true">0 · 100 · 200 km</div>
-      <div className={`mono-label ${styles.ringKey}`} aria-hidden="true">Rings · {ALLEY.rings.map((r) => r.km).join(" · ")} km from shore</div>
     </div>
   );
 }

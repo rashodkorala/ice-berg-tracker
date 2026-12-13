@@ -5,9 +5,9 @@ import { Arrow } from "@/components/Arrow";
 import { AlleyChart, ChartKey, ChartScaleProvider, ScaleBar } from "@/components/landing/AlleyChart";
 import styles from "@/components/landing/landing.module.css";
 import { TAGLINE } from "@/components/site";
-import { inFocus, observe, observationSentence, positionsOf, townName, type Position } from "@/lib/alley";
+import { inFocus, observe, observationSentence, positionsOf, type Position } from "@/lib/alley";
 import { loadIcebergs, type IcebergsResult } from "@/lib/api";
-import { formatDate } from "@/lib/format";
+import { formatCount, formatDate } from "@/lib/format";
 import { summarizeScan } from "@/lib/scan";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ function chartCandidates(result: IcebergsResult): Position[] | null {
   return inFocus(positionsOf(result.data.icebergs));
 }
 
-/** The survey's date, count and observation; streams in so a slow API never holds the page. */
+/** This week's survey: its date, count and observation; streams in so a slow API never holds the page. */
 async function SurveyFigures({ survey }: { survey: Promise<IcebergsResult> }) {
   const result = await survey;
   if (result.status === "error") {
@@ -49,25 +49,18 @@ async function SurveyFigures({ survey }: { survey: Promise<IcebergsResult> }) {
     <>
       <div className={styles.status}>
         <div className="tag">Latest survey · {scanDate ? formatDate(scanDate) : "no date"}</div>
-        <div className={styles.count}>
-          {String(count).padStart(2, "0")} {count === 1 ? "iceberg" : "icebergs"} detected
-        </div>
+        <p className={styles.count}>
+          <span className={styles.countFigure}>{count}</span>{" "}
+          <span className="mono-label">{count === 1 ? "Iceberg" : "Icebergs"} off this coast</span>
+        </p>
+        {/* The other pages lead with the whole survey's count, so the front page names it too. */}
+        <Link href="/map" className={`mono-label link ${styles.whole}`}>
+          {formatCount(result.data.count)} across the whole survey
+        </Link>
       </div>
       <div className={styles.obs}>
         <div className="mono-label">This week&rsquo;s observation</div>
         <p>{observationSentence(obs)}</p>
-        {obs.kind === "detections" && (
-          <dl className={styles.metrics}>
-            <div>
-              <dt>{obs.southernmostLat.toFixed(2)}° N</dt>
-              <dd>Southernmost detection</dd>
-            </div>
-            <div>
-              <dt>{Math.round(obs.nearest.km)} km</dt>
-              <dd>Nearest to a town · {townName(obs.nearest.town)}</dd>
-            </div>
-          </dl>
-        )}
       </div>
     </>
   );
@@ -102,14 +95,14 @@ export default function HomePage() {
         {/* Stacked pages show the key under the chart; wide ones show it in the scale bar block. */}
         <ChartKey className={styles.keyStacked} />
         <div className={styles.grid}>
+          {/* Left: this week. Right: what the site is. */}
           <div className={styles.left}>
-            <p className={styles.intro}>
-              Every year, icebergs drift south from Greenland on the Labrador Current. Each week,
-              satellite radar maps where they are along the coast of Newfoundland and Labrador.
-            </p>
+            <Suspense fallback={<SurveyPending />}>
+              <SurveyFigures survey={survey} />
+            </Suspense>
             <div className={styles.ctas}>
-              <Link className="pill-dark" href="/map">
-                Explore the atlas <Arrow />
+              <Link href="/map" className="pill-dark">
+                Explore the map <Arrow />
               </Link>
               <Link className="pill-line" href="/dashboard">
                 View this week&rsquo;s report <Arrow />
@@ -120,14 +113,14 @@ export default function HomePage() {
           <div className={styles.free} data-chart-free aria-hidden="true" />
           <div className={styles.right}>
             <h1 className={`display ${styles.title}`}>
-              Iceberg
+              Iceberg{" "}
               <br />
               Observatory
             </h1>
             <p className={styles.sub}>{TAGLINE}</p>
-            <Suspense fallback={<SurveyPending />}>
-              <SurveyFigures survey={survey} />
-            </Suspense>
+            <p className={styles.background}>
+              Every year, icebergs drift south from Greenland on the Labrador Current.
+            </p>
             <ScaleBar />
           </div>
         </div>

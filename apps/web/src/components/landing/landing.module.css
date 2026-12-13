@@ -93,7 +93,7 @@
 .lblDark {
   fill: #1c1f24;
 }
-/* Ring distances and town coordinates: reference detail, read last. */
+/* Torbay's note: reference detail, read last. */
 .lblMinor {
   font-weight: 400;
   font-size: calc(10px * var(--u));
@@ -133,69 +133,40 @@
   pointer-events: none;
 }
 
-/* Left column */
+/* Left column, this week: the survey's date and count, what it saw, and where to go next.
+   Groups are told apart by space rather than rules: 12-16px inside a group, 44-48px between. */
 .left {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   padding-top: 40px;
 }
-.intro {
-  font-size: 22px;
-  line-height: 1.4;
-  max-width: 320px;
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
   background: #f1ece1;
   box-shadow: 0 0 0 10px #f1ece1;
 }
-.ctas {
+.count {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: flex-start;
-  margin-top: 28px;
-}
-
-/* Right column: three groups, told apart by space rather than rules.
-   Inside a group items sit 10-16px apart; between groups there is 44-48px. */
-.right {
-  grid-column: 3;
-  text-align: right;
-  padding-top: 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-/* 1. What this is: the title and its tagline. */
-.title {
-  /* OBSERVATORY is 4.69 times the font size wide, and must fit the 380px column. */
-  font-size: 80px;
-  line-height: 0.86;
-  letter-spacing: -0.01em;
-  color: #1c1f24;
-}
-.sub {
-  margin-top: 16px;
-  font-size: 16px;
-  line-height: 1.45;
-  max-width: 330px;
-}
-/* 2. This week's survey: its date and its count. */
-.status {
-  margin-top: 72px;
-  display: flex;
-  flex-direction: column;
-  align-items: inherit;
+  align-items: baseline;
   gap: 12px;
 }
-.count {
-  font: 500 15px var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+/* The page's one big number, second only to the title. */
+.countFigure {
+  font: 600 60px var(--font-mono), ui-monospace, monospace;
+  line-height: 1;
+  color: #1f3a9e;
 }
-/* 3. What the survey saw. */
+.whole {
+  margin-top: -4px;
+}
+/* What the survey saw. */
 .obs {
   margin-top: 48px;
   width: 330px;
-  text-align: left;
   background: #f1ece1;
   box-shadow: 0 0 0 12px #f1ece1;
   border-top: 1.5px solid #1c1f24;
@@ -206,39 +177,58 @@
   font-size: 16px;
   line-height: 1.5;
 }
-.metrics {
-  margin: 20px 0 0;
-  display: grid;
-  gap: 8px;
+.ctas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 44px;
 }
-.metrics div {
-  display: grid;
-  grid-template-columns: 96px 1fr;
-  gap: 12px;
-  align-items: baseline;
+/* The outlined button sits over the coast on wide screens; paper behind it keeps the coastline out of its words. */
+.ctas :global(.pill-line) {
+  background-color: #f1ece1;
 }
-.metrics dt {
-  font: 600 18px var(--font-mono), ui-monospace, monospace;
-  color: #1f3a9e;
-  white-space: nowrap;
-}
-.metrics dd {
-  margin: 0;
-  font: 400 11px var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #62666d;
-}
-.scalebar {
-  margin-top: auto;
+
+/* Right column, what this is: the title, its tagline and the one line of background,
+   then the key and scale bar at the foot. */
+.right {
+  grid-column: 3;
+  text-align: right;
   padding-top: 24px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
 }
-.ringKey {
+.title {
+  /* OBSERVATORY is 4.69 times the font size wide, and must fit the 380px column. */
+  font-size: 80px;
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+  color: #1c1f24;
+}
+.sub {
+  margin-top: 16px;
+  font-size: 22px;
+  line-height: 1.3;
+  max-width: 380px;
+  text-wrap: balance;
+}
+.background {
+  margin-top: 16px;
+  font-size: 16px;
+  line-height: 1.45;
   color: #62666d;
+  max-width: 330px;
+  text-wrap: pretty;
+}
+.scalebar {
+  margin-top: auto;
+  /* Keeps the key above the fold of an 800px tall screen, where the poster runs 900px. */
+  padding: 24px 0 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
 }
 /* The chart key: a berg dot and a stretch of the current, each with the words for it. */
 .key {
@@ -274,88 +264,94 @@
   background: #1c1f24;
 }
 
-/* Phones and tablets: no text over the chart. The title and observation come first, then the
-   chart as a block, then the introduction. Below 1200px the side columns leave the chart too little room. */
+/* Phones and tablets: no text over the chart. Both columns dissolve into one sequence: the title
+   and tagline, the chart as early as possible, this week's survey, and the background last.
+   Below 1200px the side columns leave the chart too little room. */
 @media (max-width: 1199px) {
   .poster {
+    --pad: 18px;
     display: flex;
     flex-direction: column;
     min-height: 0;
     margin-top: 0;
   }
-  .grid {
+  .grid,
+  .left,
+  .right {
     display: contents;
   }
   .free {
     display: none;
   }
   .right {
-    order: 1;
-    grid-column: auto;
-    padding: 4px 18px 0;
-    align-items: flex-start;
     text-align: left;
   }
-  .status {
-    margin-top: 48px;
-  }
-  .chartWrap {
-    order: 2;
-    position: relative;
-    inset: auto;
-    height: 460px;
-    margin-top: 32px;
-  }
-  .left {
-    order: 3;
-    padding: 24px 18px 40px;
-  }
   .title {
+    order: 1;
+    margin: 4px var(--pad) 0;
     /* Fits OBSERVATORY in the column down to a 320px phone. */
     font-size: min(18.5vw, 84px);
   }
-  .obs {
-    margin-top: 36px;
-    width: auto;
-    max-width: 560px;
-    align-self: stretch;
+  .sub {
+    order: 2;
+    margin: 14px var(--pad) 0;
+    font-size: 19px;
+  }
+  .chartWrap {
+    order: 3;
+    position: relative;
+    inset: auto;
+    height: 460px;
+    margin-top: 20px;
+  }
+  .keyStacked {
+    display: flex;
+    order: 4;
+    padding: 14px var(--pad) 0;
+  }
+  .status {
+    order: 5;
+    margin: 40px var(--pad) 0;
     box-shadow: none;
   }
-  .intro {
-    font-size: 19px;
+  .obs {
+    order: 6;
+    margin: 44px var(--pad) 0;
+    width: auto;
+    max-width: 560px;
+    box-shadow: none;
+  }
+  .ctas {
+    order: 7;
+    margin: 32px var(--pad) 0;
+  }
+  .background {
+    order: 8;
+    margin: 44px var(--pad) 40px;
     max-width: 560px;
   }
   .scalebar,
   .foldV {
     display: none;
   }
-  .keyStacked {
-    display: flex;
-    order: 2;
-    padding: 14px 18px 0;
-  }
 }
 /* Tablets: the same order with more room. */
 @media (min-width: 761px) and (max-width: 1199px) {
-  .right {
-    padding: 24px 40px 0;
-  }
-  .left {
-    padding: 32px 40px 56px;
-  }
-  .keyStacked {
-    padding: 16px 40px 0;
+  .poster {
+    --pad: 40px;
   }
   .title {
+    margin-top: 24px;
     font-size: 112px;
   }
   .sub {
+    font-size: 22px;
     max-width: 480px;
   }
   .chartWrap {
     height: min(72vw, 720px);
   }
-  .intro {
-    font-size: 22px;
+  .background {
+    margin-bottom: 56px;
   }
 }
