@@ -8,6 +8,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+API_ROOT = Path(__file__).resolve().parents[1]
 
 
 class Settings(BaseSettings):
@@ -44,6 +45,12 @@ class Settings(BaseSettings):
         ge=0,
         alias="SHIP_FILTER_KM",
         description="Drop detections within this many km of a ship's AIS track.",
+    )
+    land_mask_path: Path = Field(
+        default=API_ROOT / "data" / "land_mask.parquet",
+        alias="LAND_MASK_PATH",
+        description="Land mask from scripts/build_land_mask.py; the seed needs it to drop "
+        "detections on land.",
     )
 
     api_host: str = Field(default="0.0.0.0", alias="API_HOST")

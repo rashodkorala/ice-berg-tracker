@@ -28,6 +28,9 @@ out/
 # Turborepo
 .turbo/
 
+# Land mask built by `pnpm --filter api land-mask`
+apps/api/data/
+
 # Environment
 .env
 .env.local
