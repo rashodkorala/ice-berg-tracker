@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { HeroBackdrop } from "@/components/landing/HeroBackdrop";
 import { ProductId } from "@/components/ProductId";
@@ -31,9 +32,28 @@ const STEPS = [
   },
 ];
 
-export default async function HomePage() {
+// Streams in after the rest of the page, so a slow API never holds back the headline.
+async function LiveFigures() {
   const result = await loadIcebergs();
+  if (result.status === "error") {
+    return (
+      <p role="status" className="mt-5 text-base text-ink-light">
+        This week&rsquo;s figures are unavailable: the data server did not answer. It can take a
+        minute to wake up.{" "}
+        <Link href="/" className="link">
+          Try again
+        </Link>
+      </p>
+    );
+  }
+  return (
+    <p className="mt-5 text-base text-ink-light">
+      {describeScan(summarizeScan(result.data))}, from Copernicus Marine.
+    </p>
+  );
+}
 
+export default function HomePage() {
   return (
     <>
       <HeroBackdrop />
@@ -54,19 +74,15 @@ export default async function HomePage() {
             the ones found in the Arctic and the northwest Atlantic in the latest weekly scan.
           </p>
 
-          {result.status === "ok" ? (
-            <p className="mt-5 text-base text-ink-light">
-              {describeScan(summarizeScan(result.data))}, from Copernicus Marine.
-            </p>
-          ) : (
-            <p role="status" className="mt-5 text-base text-ink-light">
-              This week&rsquo;s figures are unavailable: the data server did not answer. It can
-              take a minute to wake up.{" "}
-              <Link href="/" className="link">
-                Try again
-              </Link>
-            </p>
-          )}
+          <Suspense
+            fallback={
+              <p role="status" className="mt-5 text-base text-ink-light">
+                Loading this week&rsquo;s figures
+              </p>
+            }
+          >
+            <LiveFigures />
+          </Suspense>
 
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href="/map" className="button-primary">
