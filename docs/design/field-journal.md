@@ -49,6 +49,16 @@ The mockup's surfaces (landing poster, berg card, footer) keep the browser's `no
 - A faint paper grain covers every page.
 - The current page is marked in the nav with a small orange dot. On phones the nav links sit behind a Menu button.
 
+## Motion
+
+Pages stand still; the only animations are colour changes on hover, the map flying between the coast and the whole survey, and one transition.
+The transition plays when "Explore the map" or the whole-survey line on the front page is clicked: it turns the coast chart into the map page, like turning to a larger plate of the same chart.
+In the first half the front page's words fade out while the chart moves and resizes into the map page's place below the nav; in the second half the chart cross-fades into the map page.
+It lasts 550ms on one ease, `cubic-bezier(0.4, 0, 0.2, 1)`, set as `--turn-duration` and `--turn-easing` in `apps/web/src/styles/globals.css`, with no bounce, blur or overshoot.
+It applies to those two links only; the nav, the footer, other pages and the browser's Back button navigate plainly.
+Browsers without view transitions, and visitors who ask for reduced motion, get the plain navigation.
+A transition the browser skips still navigates once, and a second click while it plays does nothing.
+
 ## Voice
 
 Observational, restrained, geographically specific, quietly technical.

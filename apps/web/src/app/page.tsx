@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Arrow } from "@/components/Arrow";
 import { AlleyChart, ChartKey, ChartScaleProvider, ScaleBar } from "@/components/landing/AlleyChart";
 import styles from "@/components/landing/landing.module.css";
+import { ToMapLink } from "@/components/landing/ToMapLink";
 import { TAGLINE } from "@/components/site";
 import { inFocus, observe, observationSentence, positionsOf, type Position } from "@/lib/alley";
 import { loadIcebergs, type IcebergsResult } from "@/lib/api";
@@ -54,9 +55,9 @@ async function SurveyFigures({ survey }: { survey: Promise<IcebergsResult> }) {
           <span className="mono-label">{count === 1 ? "Iceberg" : "Icebergs"} off this coast</span>
         </p>
         {/* The other pages lead with the whole survey's count, so the front page names it too. */}
-        <Link href="/map" className={`mono-label link ${styles.whole}`}>
+        <ToMapLink className={`mono-label link ${styles.whole}`}>
           {formatCount(result.data.count)} across the whole survey
-        </Link>
+        </ToMapLink>
       </div>
       <div className={styles.obs}>
         <div className="mono-label">This week&rsquo;s observation</div>
@@ -86,10 +87,10 @@ export default function HomePage() {
 
   return (
     <ChartScaleProvider>
-      <div className={styles.poster} data-chart-poster>
+      <div className={styles.poster} data-chart-poster data-front-text>
         <i className={styles.foldV} />
         <i className={styles.foldH} />
-        <div className={styles.chartWrap}>
+        <div className={styles.chartWrap} data-chart-plate>
           <AlleyChart positions={positions} />
         </div>
         {/* Stacked pages show the key under the chart; wide ones show it in the scale bar block. */}
@@ -101,9 +102,9 @@ export default function HomePage() {
               <SurveyFigures survey={survey} />
             </Suspense>
             <div className={styles.ctas}>
-              <Link href="/map" className="pill-dark">
+              <ToMapLink className="pill-dark">
                 Explore the map <Arrow />
-              </Link>
+              </ToMapLink>
               <Link className="pill-line" href="/dashboard">
                 View this week&rsquo;s report <Arrow />
               </Link>

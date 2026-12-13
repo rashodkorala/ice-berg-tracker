@@ -28,6 +28,7 @@ export function MapArea({ id, children }: { id?: string; children?: ReactNode })
       id={id}
       className="relative isolate h-[72dvh] min-h-[420px] w-full bg-paper-2 min-[640px]:h-auto min-[640px]:flex-1"
       aria-label="Map"
+      data-map-area
     >
       {children}
     </section>

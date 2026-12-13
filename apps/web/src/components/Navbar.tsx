@@ -21,7 +21,7 @@ export function Navbar() {
 
   return (
     // Transparent and above the page, so the landing chart can run underneath it.
-    <header className="relative z-20">
+    <header className="relative z-20" data-site-nav>
       <a
         href="#content"
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-30 focus:rounded-full focus:bg-char focus:px-4 focus:py-2 focus:text-sm focus:text-white"
