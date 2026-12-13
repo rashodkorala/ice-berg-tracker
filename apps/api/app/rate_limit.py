@@ -4,8 +4,11 @@ Every request to the API on Render passes Cloudflare, which sets CF-Connecting-I
 that connected to it and refuses requests that bring their own. X-Forwarded-For is no use: Render
 keeps whatever the caller sent at its left.
 
-Requests through the site's /api/* proxy connect to Cloudflare from the web service, so the web
-service names the visitor in CLIENT_IP_HEADER and proves it is the web service with the secret.
+Requests through the site's /api/* proxy reach the API from the website's address, so the website
+names the visitor in CLIENT_IP_HEADER and proves it is the website with the secret. The website runs
+on Render and on Vercel, and reads the visitor from the header its host guarantees
+(apps/web/src/visitor-ip.ts): CF-Connecting-IP on Render, for the reason above, and X-Forwarded-For
+on Vercel, which overwrites any value the client sent. On any other host it names no visitor.
 """
 
 from __future__ import annotations
