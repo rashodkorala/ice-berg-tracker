@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import logging
 import shutil
+from collections import Counter
+from dataclasses import dataclass, field
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock
 
@@ -12,14 +14,22 @@ import pytest
 
 from app.config import get_settings
 from app.data import copernicus_fetcher
-from app.data.copernicus_fetcher import CopernicusFetchError
+from app.data.copernicus_fetcher import CopernicusFetchError, FetchResult
 from scripts import seed_db
 from tests.land import ISLAND_DETECTION, ISLAND_LAT, ISLAND_LON, square, write_mask
 
-FIXTURE = Path(__file__).parent / "fixtures" / (
-    "iceberg_point_iw_mosaic_202604180922-202604250917.zip"
-)
-FIXTURE_ROWS = 29
+FIXTURES = Path(__file__).parent / "fixtures"
+# Each feed's real 2026-04-25 mosaic fixture, by dataset id.
+FIXTURE_BY_DATASET = {
+    "cmems_sat-si_arc_berg-point_nrt_iw_d": FIXTURES
+    / "iceberg_point_iw_mosaic_202604180922-202604250917.zip",
+    "cmems_sat-si_arc_berg-point_nrt_ew_d": FIXTURES
+    / "iceberg_point_ew_mosaic_202604210444-202604250415.zip",
+    "cmems_obs-si_arc_phy_berg-point-mos-rcmln_nrt_l3_P1D_irr": FIXTURES
+    / "iceberg_point_rcmln_mosaic_202604210717-202604250231.zip",
+}
+# Rows each fixture keeps: the IW one also holds a ship and the island.
+KEPT = {"iw": 29 - 2, "ew": 6, "rcm": 6}
 
 
 @pytest.fixture()
@@ -60,7 +70,11 @@ async def test_seed_exits_nonzero_and_writes_nothing_when_fetch_fails(
 async def test_seed_exits_nonzero_and_writes_nothing_when_fetch_is_empty(
     db, environment, monkeypatch
 ):
-    monkeypatch.setattr(seed_db, "fetch_observations", lambda **_kwargs: pd.DataFrame())
+    monkeypatch.setattr(
+        seed_db,
+        "fetch_observations",
+        lambda **_kwargs: FetchResult(observations=pd.DataFrame(), missing_feeds=()),
+    )
 
     assert await seed_db.seed(argparse.Namespace(wipe=True)) == 1
     _assert_nothing_written(db)
@@ -87,22 +101,30 @@ def environment(monkeypatch, tmp_path):
     get_settings.cache_clear()
 
 
-@pytest.fixture()
-def copernicus(monkeypatch) -> list[str]:
-    """Serve the real 2026-04-25 mosaic fixture for whichever week the seed asks for.
+@dataclass
+class FakeCopernicus:
+    # What it serves for whichever week the seed asks for, by dataset id. A dataset left
+    # out has no file for any week.
+    fixtures: dict[str, Path]
+    served: list[str] = field(default_factory=list)
 
-    Returns the names of the files it served.
-    """
-    served: list[str] = []
+
+@pytest.fixture()
+def copernicus(monkeypatch) -> FakeCopernicus:
+    """Serve each feed's real 2026-04-25 mosaic fixture for whichever week the seed asks for."""
+    fake = FakeCopernicus(fixtures=dict(FIXTURE_BY_DATASET))
 
     def download(
         dataset_id: str, filter: str, out_dir: Path, username: str, password: str
     ) -> list[Path]:
-        served.append(FIXTURE.name)
-        return [Path(shutil.copy(FIXTURE, out_dir / FIXTURE.name))]
+        fixture = fake.fixtures.get(dataset_id)
+        if fixture is None:
+            return []
+        fake.served.append(fixture.name)
+        return [Path(shutil.copy(fixture, out_dir / fixture.name))]
 
     monkeypatch.setattr(copernicus_fetcher, "_download", download)
-    return served
+    return fake
 
 
 def _use_land_mask(monkeypatch, path: Path) -> None:
@@ -110,13 +132,33 @@ def _use_land_mask(monkeypatch, path: Path) -> None:
     get_settings.cache_clear()
 
 
-async def test_seed_drops_a_detection_on_an_island(db, environment, copernicus):
+def _written_per_feed(db) -> dict[str, int]:
+    (observations,) = db["upsert_observations"].call_args.args
+    return dict(Counter(obs.feed for obs in observations))
+
+
+async def test_seed_writes_every_feed_and_drops_a_detection_on_an_island(
+    db, environment, copernicus
+):
     assert await seed_db.seed(argparse.Namespace(wipe=False)) == 0
 
     (observations,) = db["upsert_observations"].call_args.args
-    names = {obs.iceberg_name for obs in observations}
-    assert ISLAND_DETECTION not in names
-    assert len(names) == FIXTURE_ROWS - 2  # the ship and the island
+    assert ISLAND_DETECTION not in {obs.iceberg_name for obs in observations}
+    assert _written_per_feed(db) == KEPT
+
+
+async def test_seed_writes_the_other_feeds_then_exits_nonzero_when_one_feed_has_no_file(
+    db, environment, copernicus, caplog
+):
+    del copernicus.fixtures["cmems_obs-si_arc_phy_berg-point-mos-rcmln_nrt_l3_P1D_irr"]
+
+    with caplog.at_level(logging.ERROR):
+        code = await seed_db.seed(argparse.Namespace(wipe=False))
+
+    assert code == 1
+    assert _written_per_feed(db) == {"iw": KEPT["iw"], "ew": KEPT["ew"]}
+    assert "RADARSAT Constellation" in caplog.text
+    assert "cmems_obs-si_arc_phy_berg-point-mos-rcmln_nrt_l3_P1D_irr" in caplog.text
 
 
 async def test_seed_exits_nonzero_before_downloading_when_the_land_mask_is_missing(
@@ -129,7 +171,7 @@ async def test_seed_exits_nonzero_before_downloading_when_the_land_mask_is_missi
 
     assert code == 1
     assert "missing.parquet" in caplog.text
-    assert copernicus == []
+    assert copernicus.served == []
     _assert_nothing_written(db)
 
 

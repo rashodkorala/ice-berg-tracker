@@ -10,6 +10,9 @@ Usage:
 
 Exits non-zero, before touching the database, when the land mask (LAND_MASK_PATH) is
 missing or does not cover a detection, or when the fetch fails or yields no rows.
+
+Exits non-zero after writing when a feed delivered no file for any of the weeks: the
+other feeds' detections are stored, and the run still shows as failed.
 """
 from __future__ import annotations
 
@@ -48,7 +51,7 @@ async def seed(args: argparse.Namespace) -> int:
     logger.info("Starting seed run (weeks=%d, wipe=%s)", settings.iceberg_weeks, args.wipe)
 
     try:
-        df = fetch_observations(
+        fetched = fetch_observations(
             weeks=settings.iceberg_weeks,
             ship_filter_km=settings.ship_filter_km,
             land_mask=LandMask.open(settings.land_mask_path),
@@ -59,7 +62,7 @@ async def seed(args: argparse.Namespace) -> int:
         logger.error("Fetch failed, nothing written: %s", exc)
         return 1
 
-    observations = dataframe_to_observations(df)
+    observations = dataframe_to_observations(fetched.observations)
     if not observations:
         logger.error("Fetch returned no valid observations, nothing written.")
         return 1
@@ -75,7 +78,15 @@ async def seed(args: argparse.Namespace) -> int:
         logger.info(
             "Seed complete: %d observations inserted or changed, %d total in DB", written, total
         )
-        return 0
+        for feed in fetched.missing_feeds:
+            logger.error(
+                "%s (%s) delivered no mosaic for any of the last %d Saturdays; "
+                "the other feeds were written.",
+                feed.label,
+                feed.dataset_id,
+                settings.iceberg_weeks,
+            )
+        return 1 if fetched.missing_feeds else 0
     finally:
         await close_client()
 
