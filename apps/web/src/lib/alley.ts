@@ -15,12 +15,15 @@ type Place = [x: number, y: number, lat: number, lon: number];
 
 export interface AlleyChart {
   projection: { centreLon: number; centreLat: number; earthRadiusKm: number };
-  /** Frame size in km, which is also the chart's viewBox. */
+  /** Size in km of the drawn frame, centred on the projection's centre. */
   w: number;
   h: number;
+  /** The surveyed stretch, in km, centred in the frame: the chart centres on it, and only bergs inside it count. */
+  focus: { w: number; h: number };
   /** SVG path of the coastline. */
   land: string;
-  rings: { km: number; d: string; tick: [number, number] }[];
+  /** Distance-from-shore rings, explained by the legend under the scale bar. */
+  rings: { km: number; d: string }[];
   places: Record<string, Place>;
   /** The Labrador Current, north to south, as chart points. */
   current: [number, number][];
@@ -34,7 +37,6 @@ function pair(values: number[]): [number, number] {
 // JSON imports type arrays loosely; give the generated asset its tuple shapes once, here.
 export const ALLEY: AlleyChart = {
   ...chart,
-  rings: chart.rings.map((r) => ({ ...r, tick: pair(r.tick) })),
   places: Object.fromEntries(
     Object.entries(chart.places).map(([name, [x, y, lat, lon]]) => [name, [x, y, lat, lon] as Place]),
   ),
@@ -75,8 +77,62 @@ export function positionsOf(icebergs: Iceberg[]): Position[] {
   return out;
 }
 
-export function inFrame(positions: Position[]): Position[] {
-  return positions.filter((p) => projectToChart(p.lat, p.lon) !== null);
+/** The focus box in chart coordinates: [left, top, width, height]. */
+export const FOCUS_BOX = [
+  (ALLEY.w - ALLEY.focus.w) / 2,
+  (ALLEY.h - ALLEY.focus.h) / 2,
+  ALLEY.focus.w,
+  ALLEY.focus.h,
+] as const;
+
+/**
+ * What the chart is about, in chart coordinates [left, top, right, bottom]: the six towns and the
+ * Labrador Current. On wide screens the chart fits this box into the space between the text columns.
+ */
+export const SUBJECT_BOX = (() => {
+  const points = [...TOWNS.map((t) => ALLEY.places[t]), ...ALLEY.current].map(([x, y]) => [x, y]);
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const;
+})();
+
+/** Chart coordinates of a position inside the surveyed stretch, or null outside it. */
+export function projectToFocus(lat: number, lon: number): [number, number] | null {
+  const at = projectToChart(lat, lon);
+  if (!at) return null;
+  const [left, top, w, h] = FOCUS_BOX;
+  const [x, y] = at;
+  return x >= left && x <= left + w && y >= top && y <= top + h ? at : null;
+}
+
+export function inFocus(positions: Position[]): Position[] {
+  return positions.filter((p) => projectToFocus(p.lat, p.lon) !== null);
+}
+
+/** How many of these icebergs are off the coast of Newfoundland and Labrador: the count the front page shows. */
+export function countOffCoast(icebergs: Iceberg[]): number {
+  return inFocus(positionsOf(icebergs)).length;
+}
+
+/**
+ * What the map's coast view frames, as [[south, west], [north, east]]: the six towns and this week's
+ * bergs off the coast (the ones `countOffCoast` counts), so the view shows the subject rather than the
+ * whole focus box.
+ */
+export function coastSubjectBounds(icebergs: Iceberg[]): [[number, number], [number, number]] {
+  const points = [
+    ...TOWNS.map((t) => {
+      const [, , lat, lon] = townPlace(t);
+      return { lat, lon };
+    }),
+    ...inFocus(positionsOf(icebergs)),
+  ];
+  const lats = points.map((p) => p.lat);
+  const lons = points.map((p) => p.lon);
+  return [
+    [Math.min(...lats), Math.min(...lons)],
+    [Math.max(...lats), Math.max(...lons)],
+  ];
 }
 
 // Latitude of Cape Norman, the northern tip of the island of Newfoundland.
@@ -111,7 +167,7 @@ function nearestTown(positions: Position[]): NearestTown | null {
 
 /** What this week's detections on the chart say. `all` is every detection in the survey. */
 export function observe(all: Position[]): Observation {
-  const here = inFrame(all);
+  const here = inFocus(all);
   const nearest = nearestTown(here);
   if (!nearest) return { kind: "empty", nearestElsewhere: nearestTown(all) };
   const southernmostLat = Math.min(...here.map((p) => p.lat));

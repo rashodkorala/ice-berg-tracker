@@ -1,7 +1,8 @@
 /* The landing poster, ported from the approved mockup's landing view. */
 .poster {
   position: relative;
-  min-height: 900px;
+  /* At least the whole first screen on tall displays, so the chart never stops short above the fold. */
+  min-height: max(900px, 100svh);
   line-height: normal;
   overflow: hidden;
   /* The chart runs up under the transparent navbar. */
@@ -32,7 +33,8 @@
   grid-template-columns: 360px 1fr 380px;
   gap: 24px;
   padding: calc(var(--nav-h) + 8px) 40px 40px;
-  min-height: calc(var(--nav-h) + 820px);
+  /* As tall as the poster, so the free middle column spans the whole chart. */
+  min-height: max(calc(var(--nav-h) + 820px), 100svh);
   position: relative;
   z-index: 1;
   pointer-events: none;
@@ -55,6 +57,8 @@
 .chart path {
   vector-effect: non-scaling-stroke;
 }
+/* Layers, back to front: distance rings, coastline, the current, towns, icebergs.
+   Each later layer is darker or heavier than the one under it. */
 .land {
   fill: none;
   stroke: #1f3a9e;
@@ -65,20 +69,17 @@
   fill: none;
   stroke: #1f3a9e;
   stroke-width: 1px;
-  opacity: 0.6;
+  opacity: 0.3;
 }
 .ringDotted {
   stroke-dasharray: 1.5 4;
   stroke-linecap: round;
-  opacity: 0.8;
-}
-.tick {
-  fill: #f1ece1;
-  stroke: #1f3a9e;
-  stroke-width: calc(1.5px * var(--u));
+  opacity: 0.45;
 }
 .berg {
   fill: #1f3a9e;
+  stroke: #f1ece1;
+  stroke-width: calc(2px * var(--u));
 }
 .lbl {
   font: 600 calc(12px * var(--u)) var(--font-mono), ui-monospace, monospace;
@@ -86,11 +87,20 @@
   fill: #1f3a9e;
   paint-order: stroke;
   stroke: #f1ece1;
-  stroke-width: calc(5px * var(--u));
+  stroke-width: calc(4px * var(--u));
   stroke-linejoin: round;
 }
 .lblDark {
   fill: #1c1f24;
+}
+/* Torbay's note: reference detail, read last. */
+.lblMinor {
+  font-weight: 400;
+  font-size: calc(10px * var(--u));
+  fill: #62666d;
+}
+.lblCurrent {
+  fill: #c2441f;
 }
 .current {
   fill: none;
@@ -99,10 +109,14 @@
   stroke-dasharray: 8 6;
 }
 .place {
-  font: 500 calc(11px * var(--u)) var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.45em;
+  font: 500 calc(13px * var(--u)) var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.5em;
   fill: #1f3a9e;
-  opacity: 0.5;
+  opacity: 0.4;
+}
+/* Iceberg Alley names the subject, so it reads before the scenery names but after the towns. */
+.placeSubject {
+  opacity: 0.85;
 }
 .town {
   fill: #1c1f24;
@@ -112,83 +126,71 @@
   stroke-width: 1px;
   stroke-dasharray: 2 4;
   fill: none;
+  opacity: 0.5;
 }
 
-/* Left column */
+.free {
+  pointer-events: none;
+}
+
+/* Left column, this week: the survey's date and count, what it saw, and where to go next.
+   Groups are told apart by space rather than rules: 12-16px inside a group, 44-48px between. */
 .left {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   padding-top: 40px;
 }
-.intro {
-  font-size: 22px;
-  line-height: 1.4;
-  max-width: 320px;
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
   background: #f1ece1;
   box-shadow: 0 0 0 10px #f1ece1;
+}
+.count {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+/* The page's one big number, second only to the title. */
+.countFigure {
+  font: 600 60px var(--font-mono), ui-monospace, monospace;
+  line-height: 1;
+  color: #1f3a9e;
+}
+.whole {
+  margin-top: -4px;
+}
+/* What the survey saw. */
+.obs {
+  margin-top: 48px;
+  width: 330px;
+  background: #f1ece1;
+  box-shadow: 0 0 0 12px #f1ece1;
+  border-top: 1.5px solid #1c1f24;
+  padding-top: 14px;
+}
+.obs p {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
 }
 .ctas {
   display: flex;
   flex-direction: column;
   gap: 10px;
   align-items: flex-start;
-  margin-top: 28px;
+  margin-top: 44px;
 }
-.instrument {
-  margin: 44px 0 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px 20px;
-  max-width: 340px;
-  background: #f1ece1;
-  box-shadow: 0 0 0 10px #f1ece1;
-}
-.instrument dt {
-  color: #62666d;
-  font-size: 10px;
-}
-.instrument dd {
-  margin: 4px 0 0;
-  color: #1f3a9e;
-  line-height: 1.4;
-}
-.samples {
-  margin-top: auto;
-  padding-top: 32px;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
-}
-.sample {
-  display: block;
-  border: 1.5px solid #1c1f24;
-  padding: 6px;
-  background: #f1ece1;
-  color: #1c1f24;
-  text-decoration: none;
-}
-.sample:hover {
-  border-color: #1f3a9e;
-  color: #1f3a9e;
-}
-.sample img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 3 / 2;
-  object-fit: cover;
-  image-rendering: pixelated;
-}
-.sample div {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin-top: 6px;
-  font-size: 9px;
-  letter-spacing: 0.1em;
+/* The outlined button sits over the coast on wide screens; paper behind it keeps the coastline out of its words. */
+.ctas :global(.pill-line) {
+  background-color: #f1ece1;
 }
 
-/* Right column */
+/* Right column, what this is: the title, its tagline and the one line of background,
+   then the key and scale bar at the foot. */
 .right {
   grid-column: 3;
   text-align: right;
@@ -198,73 +200,56 @@
   align-items: flex-end;
 }
 .title {
-  font-size: 128px;
+  /* OBSERVATORY is 4.69 times the font size wide, and must fit the 380px column. */
+  font-size: 80px;
   line-height: 0.86;
   letter-spacing: -0.01em;
   color: #1c1f24;
 }
 .sub {
-  margin-top: 18px;
+  margin-top: 16px;
+  font-size: 22px;
+  line-height: 1.3;
+  max-width: 380px;
+  text-wrap: balance;
+}
+.background {
+  margin-top: 16px;
   font-size: 16px;
   line-height: 1.45;
-  max-width: 330px;
-}
-.figures {
-  display: contents;
-}
-.right .surveyTag {
-  margin-top: 16px;
-}
-.count {
-  margin-top: 18px;
-  font: 500 15px var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.obs {
-  margin-top: 30px;
-  width: 330px;
-  text-align: left;
-  background: #f1ece1;
-  box-shadow: 0 0 0 12px #f1ece1;
-  border-top: 1.5px solid #1c1f24;
-  padding-top: 14px;
-}
-.obs p {
-  margin: 10px 0 0;
-  font-size: 16px;
-  line-height: 1.5;
-}
-.metrics {
-  margin: 16px 0 0;
-  display: grid;
-  gap: 10px;
-}
-.metrics div {
-  display: grid;
-  grid-template-columns: 96px 1fr;
-  gap: 12px;
-  align-items: baseline;
-}
-.metrics dt {
-  font: 600 18px var(--font-mono), ui-monospace, monospace;
-  color: #1f3a9e;
-  white-space: nowrap;
-}
-.metrics dd {
-  margin: 0;
-  font: 400 11px var(--font-mono), ui-monospace, monospace;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: #62666d;
+  max-width: 330px;
+  text-wrap: pretty;
 }
 .scalebar {
   margin-top: auto;
-  padding-top: 24px;
+  /* Keeps the key above the fold of an 800px tall screen, where the poster runs 900px. */
+  padding: 24px 0 18px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+}
+/* The chart key: a berg dot and a stretch of the current, each with the words for it. */
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.key svg {
+  overflow: visible;
+}
+.keyWide {
+  margin-bottom: 6px;
+}
+.keyStacked {
+  display: none;
 }
 .bar {
   height: 6px;
@@ -279,55 +264,94 @@
   background: #1c1f24;
 }
 
-/* Phone: title and observation first, then the chart as a block, then the rest. */
-@media (max-width: 760px) {
+/* Phones and tablets: no text over the chart. Both columns dissolve into one sequence: the title
+   and tagline, the chart as early as possible, this week's survey, and the background last.
+   Below 1200px the side columns leave the chart too little room. */
+@media (max-width: 1199px) {
   .poster {
+    --pad: 18px;
     display: flex;
     flex-direction: column;
     min-height: 0;
     margin-top: 0;
   }
-  .grid {
+  .grid,
+  .left,
+  .right {
     display: contents;
   }
+  .free {
+    display: none;
+  }
   .right {
-    order: 1;
-    grid-column: auto;
-    padding: 4px 18px 0;
-    align-items: flex-start;
     text-align: left;
   }
-  .chartWrap {
+  .title {
+    order: 1;
+    margin: 4px var(--pad) 0;
+    /* Fits OBSERVATORY in the column down to a 320px phone. */
+    font-size: min(18.5vw, 84px);
+  }
+  .sub {
     order: 2;
+    margin: 14px var(--pad) 0;
+    font-size: 19px;
+  }
+  .chartWrap {
+    order: 3;
     position: relative;
     inset: auto;
     height: 460px;
-    margin-top: 12px;
+    margin-top: 20px;
   }
-  .left {
-    order: 3;
-    padding: 8px 18px 40px;
+  .keyStacked {
+    display: flex;
+    order: 4;
+    padding: 14px var(--pad) 0;
   }
-  .title {
-    font-size: 84px;
+  .status {
+    order: 5;
+    margin: 40px var(--pad) 0;
+    box-shadow: none;
   }
   .obs {
+    order: 6;
+    margin: 44px var(--pad) 0;
     width: auto;
-    align-self: stretch;
+    max-width: 560px;
     box-shadow: none;
   }
-  .instrument {
-    box-shadow: none;
+  .ctas {
+    order: 7;
+    margin: 32px var(--pad) 0;
   }
-  .intro {
-    font-size: 19px;
+  .background {
+    order: 8;
+    margin: 44px var(--pad) 40px;
+    max-width: 560px;
   }
   .scalebar,
   .foldV {
     display: none;
   }
-  .samples {
-    margin-top: 28px;
-    padding-top: 0;
+}
+/* Tablets: the same order with more room. */
+@media (min-width: 761px) and (max-width: 1199px) {
+  .poster {
+    --pad: 40px;
+  }
+  .title {
+    margin-top: 24px;
+    font-size: 112px;
+  }
+  .sub {
+    font-size: 22px;
+    max-width: 480px;
+  }
+  .chartWrap {
+    height: min(72vw, 720px);
+  }
+  .background {
+    margin-bottom: 56px;
   }
 }

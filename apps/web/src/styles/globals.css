@@ -8,7 +8,7 @@
 
 :root {
   color-scheme: light;
-  /* The navbar's height, so the landing chart can run under it and the atlas can fill the rest. */
+  /* The navbar's height, so the landing chart can run under it and the map page can fill the rest. */
   --nav-h: 58px;
 }
 
@@ -140,4 +140,74 @@ body::before {
 .leaflet-control-zoom a:hover {
   background: #e8e1d2 !important;
   color: #1f3a9e !important;
+}
+
+/* The one transition: "Explore the map" turns the front page's coast chart into the map, like turning
+   to a larger plate of the same chart. ToMapLink sets data-transition on <html> while it plays, so these
+   names exist only then. See "Motion" in docs/design/field-journal.md. */
+:root {
+  --turn-duration: 550ms;
+  --turn-easing: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The map area is one element from the map page's first frame on (Map.tsx), which the name needs:
+     a named element leaving mid-transition would cut the transition short. */
+  :root[data-transition="to-map"] [data-chart-plate],
+  :root[data-transition="to-map"] [data-map-area] {
+    view-transition-name: map-plate;
+  }
+  /* Named so they paint above the chart: as the root they would vanish under it at the first frame,
+     and the map page's header would lie under the chart as it moves into the map area. */
+  :root[data-transition="to-map"] [data-site-nav] {
+    view-transition-name: site-nav;
+  }
+  :root[data-transition="to-map"] [data-map-header] {
+    view-transition-name: map-header;
+  }
+  :root[data-transition="to-map"] [data-front-text] {
+    view-transition-name: front-text;
+  }
+  /* The grain stays over everything, or the paper behind the front page's words would lighten at once. */
+  :root[data-transition="to-map"] body::before {
+    view-transition-name: paper-grain;
+  }
+
+  :root[data-transition="to-map"]::view-transition-group(*),
+  :root[data-transition="to-map"]::view-transition-old(*),
+  :root[data-transition="to-map"]::view-transition-new(*) {
+    animation-duration: var(--turn-duration);
+    animation-timing-function: var(--turn-easing);
+  }
+  /* In the first half the front page's words leave while the chart moves; in the second the chart
+     cross-fades into the map, so the two pages' words never lie over each other. The words stay
+     above the chart, as they sit on wide screens, rather than the chart sliding over them on phones. */
+  :root[data-transition="to-map"]::view-transition-group(front-text),
+  :root[data-transition="to-map"]::view-transition-group(map-header) {
+    z-index: 1;
+  }
+  :root[data-transition="to-map"]::view-transition-group(site-nav) {
+    z-index: 2;
+  }
+  :root[data-transition="to-map"]::view-transition-group(paper-grain) {
+    z-index: 3;
+  }
+  :root[data-transition="to-map"]::view-transition-old(front-text) {
+    animation-duration: calc(var(--turn-duration) / 2);
+  }
+  :root[data-transition="to-map"]::view-transition-old(map-plate),
+  :root[data-transition="to-map"]::view-transition-new(map-plate) {
+    animation-delay: calc(var(--turn-duration) / 2);
+    animation-duration: calc(var(--turn-duration) / 2);
+  }
+  /* The chart and the map area differ in shape: crop both to the moving box instead of stretching them. */
+  :root[data-transition="to-map"]::view-transition-group(map-plate) {
+    overflow: clip;
+  }
+  :root[data-transition="to-map"]::view-transition-old(map-plate),
+  :root[data-transition="to-map"]::view-transition-new(map-plate) {
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+  }
 }

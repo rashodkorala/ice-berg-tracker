@@ -72,31 +72,55 @@ function iconRows(obs: LatestObservation, size: BergSize): IconRow[] {
   ];
 }
 
+/** Stepping through a list of bergs from inside the card: the berg's place in it and the moves. */
+export interface BergCardNav {
+  /** 1-based position of the shown berg in the list. */
+  position: number;
+  total: number;
+  onPrevious: () => void;
+  onNext: () => void;
+}
+
 interface BergCardProps {
   iceberg: Iceberg | null;
   onClose: () => void;
+  nav?: BergCardNav;
 }
 
 /** The berg's specimen sheet: a dialog on desktop, a bottom sheet on phones. */
-export default function BergCard({ iceberg, onClose }: BergCardProps) {
+export default function BergCard({ iceberg, onClose, nav }: BergCardProps) {
   const closeButton = useRef<HTMLButtonElement>(null);
+  const sheet = useRef<HTMLElement>(null);
+  const isOpen = iceberg != null;
 
+  // Opening and closing, not each berg shown: stepping to the next berg keeps focus where it is.
   useEffect(() => {
-    if (!iceberg) return;
+    if (!isOpen) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", onKey);
     closeButton.current?.focus();
     return () => {
-      window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
       opener?.focus();
     };
-  }, [iceberg, onClose]);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (nav && e.key === "ArrowLeft" && nav.position > 1) nav.onPrevious();
+      else if (nav && e.key === "ArrowRight" && nav.position < nav.total) nav.onNext();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose, nav]);
+
+  // A new berg starts at the top of the sheet, not wherever the last one was scrolled to.
+  useEffect(() => {
+    sheet.current?.scrollTo({ top: 0 });
+  }, [iceberg?.name]);
 
   if (!iceberg?.latest_observation) return null;
 
@@ -108,6 +132,7 @@ export default function BergCard({ iceberg, onClose }: BergCardProps) {
   return createPortal(
     <div className={styles.backdrop} onClick={onClose}>
       <article
+        ref={sheet}
         className={styles.sheet}
         role="dialog"
         aria-modal="true"
@@ -120,6 +145,26 @@ export default function BergCard({ iceberg, onClose }: BergCardProps) {
             <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
         </button>
+
+        {nav && (
+          <nav className={`${styles.stepper} mono-label`} aria-label="Step through the list">
+            <button type="button" onClick={nav.onPrevious} disabled={nav.position <= 1} aria-label="Previous iceberg">
+              <svg viewBox="0 0 14 10" width="13" height="10" aria-hidden="true">
+                <path d="M13 5H2M6 1.5 2.5 5 6 8.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <span className={styles.stepWord}>Previous</span>
+            </button>
+            <span className={styles.stepCount} aria-live="polite">
+              {nav.position} of {nav.total}
+            </span>
+            <button type="button" onClick={nav.onNext} disabled={nav.position >= nav.total} aria-label="Next iceberg">
+              <span className={styles.stepWord}>Next</span>
+              <svg viewBox="0 0 14 10" width="13" height="10" aria-hidden="true">
+                <path d="M1 5h11M8 1.5 11.5 5 8 8.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          </nav>
+        )}
 
         <div>
           <h2 id="berg-title" className={`display ${styles.title}`}>
