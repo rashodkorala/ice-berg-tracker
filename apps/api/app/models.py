@@ -10,6 +10,8 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 IcebergStatus = Literal["tracked", "grounded", "disintegrated"]
+# Which Copernicus detection feed saw a berg; app/data/copernicus_fetcher.py lists them.
+FeedKey = Literal["iw", "ew", "rcm"]
 
 
 class GeoPoint(BaseModel):
@@ -29,6 +31,7 @@ class LatestObservation(BaseModel):
     length_nm: float | None = None
     width_nm: float | None = None
     source: str | None = None  # "copernicus" for current records
+    feed: FeedKey
     scan_week: datetime | None = None  # see Observation.scan_week
 
 
@@ -55,7 +58,8 @@ class Observation(BaseModel):
     length_nm: float | None = None
     width_nm: float | None = None
     area_sqnm: float | None = None
-    source: str
+    source: str  # the provider, "copernicus"
+    feed: FeedKey
     # Midnight UTC of the Saturday the weekly scan ended; the map shows the latest scan.
     # None only on records stored before scans were tracked.
     scan_week: datetime | None = None

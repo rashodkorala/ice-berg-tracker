@@ -30,6 +30,7 @@ from app.config import get_settings
 from app.db import close_client, get_db
 from app.logging_config import configure_logging
 from app.services.iceberg_service import WRITE_BATCH_OPS
+from scripts.batched_update import update_in_batches
 
 logger = logging.getLogger("slim_database")
 
@@ -113,23 +114,14 @@ async def slim_database(db: Any, *, apply: bool) -> SlimPlan:
 
 
 async def _unset_raw_data(observations: Any, total: int) -> None:
-    # Atlas closed the connection on one 221,024-operation bulk write, so this walks the
-    # collection in _id order and updates one bounded batch of documents at a time.
     removed = 0
-    after_id = None
-    while True:
-        query: dict[str, Any] = {"raw_data": {"$exists": True}}
-        if after_id is not None:
-            query["_id"] = {"$gt": after_id}
-        cursor = observations.find(query, {"_id": 1}).sort("_id", 1).limit(WRITE_BATCH_OPS)
-        ids = [doc["_id"] async for doc in cursor]
-        if not ids:
-            return
-        result = await observations.update_many(
-            {"_id": {"$in": ids}}, {"$unset": {"raw_data": ""}}
-        )
-        removed += result.modified_count
-        after_id = ids[-1]
+    async for modified in update_in_batches(
+        observations,
+        {"raw_data": {"$exists": True}},
+        {"$unset": {"raw_data": ""}},
+        batch_size=WRITE_BATCH_OPS,
+    ):
+        removed += modified
         logger.info("Removed raw_data from %d of %d observations", removed, total)
 
 

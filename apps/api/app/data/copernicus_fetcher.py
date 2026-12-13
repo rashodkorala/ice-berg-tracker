@@ -1,14 +1,16 @@
 """Iceberg detections from Copernicus Marine, downloaded with the official toolbox.
 
-Product SEAICE_ARC_SEAICE_L4_NRT_OBSERVATIONS_011_007, dataset
-cmems_sat-si_arc_berg-point_nrt_iw_d (DOI 10.48670/moi-00129): Sentinel-1 IW SAR
-detections over the Arctic and the NW Atlantic, including Newfoundland's iceberg alley.
-The toolbox needs a free Copernicus Marine login.
+Product SEAICE_ARC_SEAICE_L4_NRT_OBSERVATIONS_011_007 (DOI 10.48670/moi-00129) has three
+point-detection datasets, the feeds in FEEDS: Sentinel-1 IW, Sentinel-1 EW and the
+RADARSAT Constellation. They cover the Arctic and the NW Atlantic, including
+Newfoundland's iceberg alley; EW and RADARSAT see only the bigger bergs. The toolbox needs
+a free Copernicus Marine login.
 
-The dataset publishes one zipped point shapefile a day, each a 7-day rolling mosaic named
-`iceberg_point_iw_mosaic_<start YYYYMMDDHHMM>-<end YYYYMMDDHHMM>.zip` and stored under
-`YYYY/MM/` of its end date. We take the file whose window ends on each Saturday, so the
-weekly scans do not overlap.
+Each dataset publishes one zipped point shapefile a day, a mosaic of the latest look at
+each area over the last few days (7 for IW, about 4 for the others), named
+`<file prefix>_<start YYYYMMDDHHMM>-<end YYYYMMDDHHMM>.zip` and stored under `YYYY/MM/`
+of its end date. We take each feed's file whose window ends on each Saturday: one file
+holds each detection once, so that is one snapshot per feed per week.
 
 Detections have no persistent ID, so each gets a name from its date and position, such as
 `NA-20260416-50.2134N-53.4217W`.
@@ -19,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import tempfile
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -28,11 +31,44 @@ import pandas as pd
 import shapefile
 
 from app.data.land_mask import LandMask
+from app.models import FeedKey
 
 logger = logging.getLogger(__name__)
 
-DATASET_ID = "cmems_sat-si_arc_berg-point_nrt_iw_d"
 SOURCE = "copernicus"
+
+
+@dataclass(frozen=True)
+class Feed:
+    """One Copernicus point-detection dataset the seed fetches."""
+
+    key: FeedKey
+    dataset_id: str
+    # Files are named `<file_prefix>_<start YYYYMMDDHHMM>-<end YYYYMMDDHHMM>.zip`.
+    file_prefix: str
+    label: str
+
+
+FEEDS: tuple[Feed, ...] = (
+    Feed(
+        key="iw",
+        dataset_id="cmems_sat-si_arc_berg-point_nrt_iw_d",
+        file_prefix="iceberg_point_iw_mosaic",
+        label="Sentinel-1 IW",
+    ),
+    Feed(
+        key="ew",
+        dataset_id="cmems_sat-si_arc_berg-point_nrt_ew_d",
+        file_prefix="iceberg_point_ew_mosaic",
+        label="Sentinel-1 EW",
+    ),
+    Feed(
+        key="rcm",
+        dataset_id="cmems_obs-si_arc_phy_berg-point-mos-rcmln_nrt_l3_P1D_irr",
+        file_prefix="iceberg_point_rcmln_mosaic",
+        label="RADARSAT Constellation",
+    ),
+)
 
 M_PER_NM = 1852.0
 SQM_PER_SQNM = M_PER_NM * M_PER_NM
@@ -40,6 +76,15 @@ SQM_PER_SQNM = M_PER_NM * M_PER_NM
 
 class CopernicusFetchError(RuntimeError):
     """Raised when Copernicus Marine cannot deliver any iceberg detections."""
+
+
+@dataclass(frozen=True)
+class FetchResult:
+    """The detections fetched, one row each, and the feeds that delivered no file at all."""
+
+    observations: pd.DataFrame
+    # Feeds with no file for any of the weeks asked for. The others' rows are still good.
+    missing_feeds: tuple[Feed, ...]
 
 
 def fetch_observations(
@@ -50,12 +95,13 @@ def fetch_observations(
     username: str,
     password: str,
     today: date | None = None,
-) -> pd.DataFrame:
-    """Fetch the last `weeks` Saturday-ending scans, one row per detection.
+) -> FetchResult:
+    """Fetch every feed's last `weeks` Saturday-ending scans, one row per detection.
 
-    A week with no file is skipped with a warning. Raises `CopernicusFetchError` when the
-    login is missing, when no week has a file, or when the files hold no detections, and
-    `LandMaskError` when a detection lies outside the land mask.
+    A feed's week with no file is skipped with a warning, and a feed with no file for any
+    week is reported in `missing_feeds`. Raises `CopernicusFetchError` when the login is
+    missing, when no feed has a file for any week, or when the files hold no detections,
+    and `LandMaskError` when a detection lies outside the land mask.
     """
     if not username or not password:
         raise CopernicusFetchError(
@@ -65,23 +111,34 @@ def fetch_observations(
 
     saturdays = _last_saturdays(weeks, today or datetime.now(UTC).date())
     frames: list[pd.DataFrame] = []
+    missing_feeds: list[Feed] = []
     with tempfile.TemporaryDirectory() as tmp:
-        for saturday in saturdays:
-            paths = _download(_mosaic_filter(saturday), Path(tmp), username, password)
-            if not paths:
-                logger.warning("No IW mosaic ends on %s; skipping that week", saturday)
-            frames.extend(
-                _read_mosaic(path, saturday, ship_filter_km, land_mask) for path in paths
-            )
+        for feed in FEEDS:
+            feed_frames: list[pd.DataFrame] = []
+            for saturday in saturdays:
+                paths = _download(
+                    feed.dataset_id, _mosaic_filter(feed, saturday), Path(tmp), username, password
+                )
+                if not paths:
+                    logger.warning(
+                        "No %s mosaic ends on %s; skipping that week", feed.label, saturday
+                    )
+                feed_frames.extend(
+                    _read_mosaic(path, feed, saturday, ship_filter_km, land_mask)
+                    for path in paths
+                )
+            if not feed_frames:
+                missing_feeds.append(feed)
+            frames.extend(feed_frames)
 
     if not frames:
         raise CopernicusFetchError(
-            f"No IW mosaic ends on any of {', '.join(map(str, saturdays))}."
+            f"No feed has a mosaic ending on any of {', '.join(map(str, saturdays))}."
         )
     df = pd.concat(frames, ignore_index=True)
     if df.empty:
         raise CopernicusFetchError(
-            "The IW mosaics hold no detections after the ship and land filters."
+            "The mosaics hold no detections after the ship and land filters."
         )
 
     # MongoDB keys observations on (name, time). Names carry 4 decimals (~11 m), so two
@@ -92,7 +149,7 @@ def fetch_observations(
         len(unique),
         len(df) - len(unique),
     )
-    return unique
+    return FetchResult(observations=unique, missing_feeds=tuple(missing_feeds))
 
 
 def _last_saturdays(weeks: int, today: date) -> list[date]:
@@ -101,13 +158,15 @@ def _last_saturdays(weeks: int, today: date) -> list[date]:
     return [last - timedelta(weeks=i) for i in range(weeks)]
 
 
-def _mosaic_filter(window_end: date) -> str:
-    return f"*{window_end:%Y/%m}/iceberg_point_iw_mosaic_*-{window_end:%Y%m%d}*"
+def _mosaic_filter(feed: Feed, window_end: date) -> str:
+    return f"*{window_end:%Y/%m}/{feed.file_prefix}_*-{window_end:%Y%m%d}*"
 
 
-def _download(filter: str, out_dir: Path, username: str, password: str) -> list[Path]:
+def _download(
+    dataset_id: str, filter: str, out_dir: Path, username: str, password: str
+) -> list[Path]:
     response = copernicusmarine.get(
-        dataset_id=DATASET_ID,
+        dataset_id=dataset_id,
         username=username,
         password=password,
         filter=filter,
@@ -119,7 +178,7 @@ def _download(filter: str, out_dir: Path, username: str, password: str) -> list[
 
 
 def _read_mosaic(
-    zip_path: Path, scan_week: date, ship_filter_km: float, land_mask: LandMask
+    zip_path: Path, feed: Feed, scan_week: date, ship_filter_km: float, land_mask: LandMask
 ) -> pd.DataFrame:
     """One row per detection, dropping those within `ship_filter_km` of a ship's AIS track
     and those whose point lies on land.
@@ -141,12 +200,13 @@ def _read_mosaic(
         [float(record["lon"]) for record in off_ships],
     )
     rows = [
-        _record_to_row(record, scan_week)
+        _record_to_row(record, feed, scan_week)
         for record, land in zip(off_ships, on_land, strict=True)
         if not land
     ]
     logger.info(
-        "Scan ending %s: %d detections, %d dropped as ships, %d dropped as land",
+        "%s scan ending %s: %d detections kept, %d dropped as ships, %d dropped as land",
+        feed.label,
         scan_week,
         len(rows),
         len(records) - len(off_ships),
@@ -155,7 +215,7 @@ def _read_mosaic(
     return pd.DataFrame(rows)
 
 
-def _record_to_row(record: dict[str, Any], scan_week: date) -> dict[str, Any]:
+def _record_to_row(record: dict[str, Any], feed: Feed, scan_week: date) -> dict[str, Any]:
     observed_at = datetime.strptime(record["RECDAT"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
     lat, lon = float(record["lat"]), float(record["lon"])
     return {
@@ -167,6 +227,7 @@ def _record_to_row(record: dict[str, Any], scan_week: date) -> dict[str, Any]:
         "width_nm": None,
         "area_sqnm": float(record["BRGARE"]) / SQM_PER_SQNM,
         "source": SOURCE,
+        "feed": feed.key,
         "scan_week": scan_week,
     }
 

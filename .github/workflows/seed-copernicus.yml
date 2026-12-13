@@ -1,5 +1,7 @@
-# Downloads the last ICEBERG_WEEKS weekly Copernicus Marine iceberg scans and upserts them
-# into MongoDB (same as `pnpm --filter api seed`), dropping detections on land.
+# Downloads the last ICEBERG_WEEKS weekly Copernicus Marine iceberg scans of each feed
+# (Sentinel-1 IW and EW, RADARSAT) and upserts them into MongoDB (same as
+# `pnpm --filter api seed`), dropping detections on land. A feed with no file for any of
+# those weeks fails the run after the other feeds are written.
 # Repository secrets: MONGODB_URI, COPERNICUSMARINE_SERVICE_USERNAME,
 # COPERNICUSMARINE_SERVICE_PASSWORD (see README).
 
@@ -18,7 +20,8 @@ concurrency:
 jobs:
   seed:
     runs-on: ubuntu-latest
-    # A cache miss downloads 930 MB of OpenStreetMap land polygons before seeding.
+    # A cache miss downloads 930 MB of OpenStreetMap land polygons before seeding. The seed
+    # itself downloads 3 feeds x ICEBERG_WEEKS mosaics of roughly 10 to 25 MB each.
     timeout-minutes: 30
     permissions:
       contents: read
