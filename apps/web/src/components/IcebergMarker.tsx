@@ -2,13 +2,14 @@
 
 import { CircleMarker, Popup } from "react-leaflet";
 
-import { dataStaleWarning, formatArea, formatDate, formatLatLon, formatSource } from "@/lib/format";
+import { dataStaleWarning, formatArea, formatDateTime, formatFeed, formatLatLon } from "@/lib/format";
+import { bergSize, formatHeightRange, formatLength } from "@/lib/iceberg-size";
 import type { Iceberg } from "@/lib/types";
 
 interface IcebergMarkerProps {
   iceberg: Iceberg;
-  /** Opens the Three.js scale viewer (wired from `MapView`). */
-  onInspect?: (iceberg: Iceberg) => void;
+  /** Opens the berg's detail view (wired from `MapView`). */
+  onInspect: (iceberg: Iceberg) => void;
 }
 
 const BASE_RADIUS = 4;
@@ -25,76 +26,73 @@ export function IcebergMarker({ iceberg, onInspect }: IcebergMarkerProps) {
   const obs = iceberg.latest_observation;
   if (!obs) return null;
   const stale = dataStaleWarning(obs.observed_at);
+  const size = bergSize(obs);
 
   return (
     <CircleMarker
       center={[obs.latitude, obs.longitude]}
       radius={radiusForArea(obs.area_sqnm)}
       pathOptions={{
-        color: "#1B6B93",
-        weight: 1.5,
+        color: "#134B66",
+        weight: 1,
         fillColor: "#1B6B93",
-        fillOpacity: 0.35,
+        fillOpacity: 0.45,
       }}
     >
-      <Popup
-        maxWidth={320}
-        minWidth={220}
-        autoPanPadding={[20, 56]}
-      >
-        <div className="max-w-[min(280px,85vw)] min-w-[200px]">
-          <div className="small-label mb-1">{iceberg.status}</div>
-          <div className="break-words font-medium text-lg leading-snug text-ink">
-            {iceberg.name}
-          </div>
-          <dl className="mt-3 space-y-1 text-xs text-ink-light">
-            <div className="flex justify-between gap-3">
-              <dt className="shrink-0">Position</dt>
-              <dd className="break-words text-right text-ink">{formatLatLon(obs.latitude, obs.longitude)}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="shrink-0">Area</dt>
-              <dd className="break-words text-right text-ink">{formatArea(obs.area_sqnm)}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="shrink-0">Observed</dt>
-              <dd className="break-words text-right text-ink">{formatDate(obs.observed_at)}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="shrink-0">Source</dt>
-              <dd className="break-words text-right text-ink">{formatSource(obs.source)}</dd>
-            </div>
-            {stale && (
-              <div className={`mt-1 rounded px-2 py-1 text-xs ${
-                stale.level === "danger" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"
-              }`}>
-                ⚠ {stale.text}
-              </div>
-            )}
-            {iceberg.source_glacier ? (
-              <div className="flex justify-between gap-3">
-                <dt className="shrink-0">Origin</dt>
-                <dd className="break-words text-right text-ink">{iceberg.source_glacier}</dd>
-              </div>
-            ) : null}
-          </dl>
-          {/* Data-quality notes */}
-          <div className="mt-3 space-y-1 border-t border-border pt-2">
-            <p className="text-xs text-ink-light">
-              <span className="font-medium text-ink">ⓘ Synthetic ID:</span> name encodes
-              the detection&apos;s date and position; no persistent satellite identifier.
+      <Popup maxWidth={288} minWidth={0} autoPanPadding={[16, 16]}>
+        <div className="p-4">
+          <h3 className="pr-6 text-base font-semibold leading-snug text-ink">
+            {size.sizeClass?.name ?? "Iceberg"}
+          </h3>
+          {size.sizeClass && (
+            <p className="mt-0.5 text-xs text-ink-light">
+              {formatHeightRange(size.sizeClass)} above water, estimated from length
             </p>
-          </div>
+          )}
 
-          {onInspect ? (
-            <button
-              type="button"
-              className="mt-4 w-full rounded border border-ocean bg-ocean/light py-2 text-xs font-medium text-ocean-dark hover:bg-ocean hover:text-white"
-              onClick={() => onInspect(iceberg)}
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
+            <div>
+              <dt className="text-xs text-ink-light">Length</dt>
+              <dd className="font-medium tabular-nums">
+                {size.lengthM != null ? formatLength(size.lengthM) : "Not measured"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-light">Footprint</dt>
+              <dd className="font-medium tabular-nums">{formatArea(obs.area_sqnm)}</dd>
+            </div>
+            <div className="col-span-2">
+              <dt className="text-xs text-ink-light">Seen</dt>
+              <dd className="tabular-nums">{formatDateTime(obs.observed_at)}</dd>
+            </div>
+            <div className="col-span-2">
+              <dt className="text-xs text-ink-light">Satellite</dt>
+              <dd>{formatFeed(obs.feed)}</dd>
+            </div>
+            <div className="col-span-2">
+              <dt className="text-xs text-ink-light">Position</dt>
+              <dd className="tabular-nums">{formatLatLon(obs.latitude, obs.longitude)}</dd>
+            </div>
+          </dl>
+
+          {stale && (
+            <p
+              className={`mt-3 rounded-md px-2.5 py-1.5 text-xs ${
+                stale.level === "danger" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"
+              }`}
             >
-              View relative size (3D)
-            </button>
-          ) : null}
+              {stale.text}
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="button-primary mt-4 w-full"
+            onClick={() => onInspect(iceberg)}
+          >
+            Size in 3D and photos
+          </button>
+          <p className="mt-2 break-all font-mono text-xs leading-snug text-ink-light">{iceberg.name}</p>
         </div>
       </Popup>
     </CircleMarker>

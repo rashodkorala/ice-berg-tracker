@@ -1,24 +1,27 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
-import {
-  IcebergSizeCanvas,
-  formatDimensionSummary,
-} from "@/components/IcebergSizeCanvas";
-import {
-  fetchIcebergPhotos,
-  uploadIcebergPhoto,
-} from "@/lib/api";
-import { dataStaleWarning, formatArea, formatDate, formatLatLon, formatSource } from "@/lib/format";
-import { icebergSizeModel } from "@/lib/iceberg-3d";
+import { fetchIcebergPhotos, uploadIcebergPhoto } from "@/lib/api";
+import { dataStaleWarning, formatArea, formatDate, formatDateTime, formatFeed, formatLatLon } from "@/lib/format";
+import { SHIP_LENGTH_M, bergSize, formatHeightRange, formatLength, pitchComparison } from "@/lib/iceberg-size";
 import type { Iceberg, IcebergPhoto } from "@/lib/types";
 
-interface BergPhotosSectionProps {
-  icebergName: string;
-}
+const IcebergSizeCanvas = dynamic(
+  () => import("@/components/IcebergSizeCanvas").then((m) => m.IcebergSizeCanvas),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-[min(340px,48vh)] w-full items-center justify-center rounded-lg bg-[#eef2f7] text-sm text-ink-light">
+        Loading the 3D view
+      </div>
+    ),
+  },
+);
 
-function BergPhotosSection({ icebergName }: BergPhotosSectionProps) {
+function BergPhotosSection({ icebergName }: { icebergName: string }) {
   const [photos, setPhotos] = useState<IcebergPhoto[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState<string | null>(null);
@@ -38,7 +41,7 @@ function BergPhotosSection({ icebergName }: BergPhotosSectionProps) {
         if (!cancel) setPhotos(r.photos);
       })
       .catch(() => {
-        if (!cancel) setLoadErr("Could not load community photos.");
+        if (!cancel) setLoadErr("Photos could not be loaded. Close this view and open it again to retry.");
       })
       .finally(() => {
         if (!cancel) setLoading(false);
@@ -49,16 +52,13 @@ function BergPhotosSection({ icebergName }: BergPhotosSectionProps) {
     };
   }, [icebergName]);
 
-  async function onPickFile(files: FileList | null) {
-    const file = files?.[0];
+  async function onPickFile(input: HTMLInputElement) {
+    const file = input.files?.[0];
     if (!file) return;
     setUploadErr(null);
     setUploadBusy(true);
     try {
-      const created = await uploadIcebergPhoto(icebergName, file, {
-        caption,
-        nickname,
-      });
+      const created = await uploadIcebergPhoto(icebergName, file, { caption, nickname });
       setPhotos((prev) => [created, ...prev]);
       setCaption("");
       setNickname("");
@@ -66,89 +66,102 @@ function BergPhotosSection({ icebergName }: BergPhotosSectionProps) {
       setUploadErr(e instanceof Error ? e.message : "Upload failed.");
     } finally {
       setUploadBusy(false);
+      // Let the same file be picked again after a failed upload.
+      input.value = "";
     }
   }
 
   return (
-    <div className="mt-6 border-t border-border pt-4">
-      <div className="small-label">Community photos</div>
-      <p className="mt-2 text-xs leading-relaxed text-ink-light">
-        User-contributed sightings (JPEG, PNG, or WebP). These are not satellite SAR products; uploads
-        are checked for size and basic image validity only on this MVP.
+    <section className="mt-6 border-t border-border pt-5" aria-labelledby="berg-photos-title">
+      <h3 id="berg-photos-title" className="text-base font-semibold text-ink">
+        Photos from visitors
+      </h3>
+      <p className="mt-1 text-sm text-ink-light">
+        Seen this berg from a boat or the shore? Add a photo. Photos come from people, not the satellite.
       </p>
 
-      {loading && <p className="mt-3 text-xs text-ink-light">Loading photos…</p>}
-      {loadErr && <p className="mt-3 text-xs text-amber-800">{loadErr}</p>}
+      {loading && <p className="mt-3 text-sm text-ink-light">Loading photos</p>}
+      {loadErr && <p className="mt-3 text-sm text-amber-900">{loadErr}</p>}
+      {!loading && !loadErr && photos.length === 0 && (
+        <p className="mt-3 text-sm text-ink-light">No photos of this berg yet.</p>
+      )}
 
-      {photos.length > 0 ? (
-        <ul className="mt-4 flex flex-wrap gap-3">
+      {photos.length > 0 && (
+        <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {photos.map((p) => (
-            <li key={p.id} className="max-w-[12rem] text-xs">
-              <div className="overflow-hidden rounded border border-border shadow-sm">
+            <li key={p.id} className="text-xs">
+              <div className="overflow-hidden rounded-md border border-border bg-ocean-light">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={p.url}
-                  alt={p.caption || "Iceberg sighting"}
+                  alt={p.caption || "Visitor photo of this iceberg"}
                   loading="lazy"
-                  className="mx-auto block max-h-32 w-auto bg-ocean-light/30 object-contain"
+                  className="aspect-[4/3] w-full object-cover"
                 />
               </div>
-              <p className="mt-1 text-ink-light">
-                {p.nickname ? (
-                  <>
-                    <span className="font-medium text-ink">{p.nickname}</span>
-                    <span>{` · ${formatDate(p.created_at)}`}</span>
-                  </>
-                ) : (
-                  formatDate(p.created_at)
-                )}
+              {p.caption && <p className="mt-1 text-ink">{p.caption}</p>}
+              <p className="mt-0.5 text-ink-light">
+                {p.nickname ? `${p.nickname}, ${formatDate(p.created_at)}` : formatDate(p.created_at)}
               </p>
-              {p.caption && <p className="mt-0.5 text-ink">{p.caption}</p>}
             </li>
           ))}
         </ul>
-      ) : (
-        !loading &&
-        !loadErr && (
-          <p className="mt-3 text-xs text-ink-light">No community photos yet for this iceberg.</p>
-        )
       )}
 
-      <div className="mt-4 space-y-2 rounded border border-dashed border-border bg-ocean-light/20 p-3">
-        <span className="block text-xs font-medium text-ink">Add your photo</span>
-        <div className="flex flex-wrap gap-2">
-          <input
-            aria-label="Optional caption"
-            className="min-w-[8rem] flex-1 rounded border border-border bg-white px-2 py-1 text-xs text-ink"
-            placeholder="Caption (optional)"
-            value={caption}
-            maxLength={500}
-            onChange={(e) => setCaption(e.target.value)}
-          />
-          <input
-            aria-label="Optional nickname"
-            className="min-w-[6rem] flex-1 rounded border border-border bg-white px-2 py-1 text-xs text-ink"
-            placeholder="Nickname (optional)"
-            value={nickname}
-            maxLength={80}
-            onChange={(e) => setNickname(e.target.value)}
-          />
+      <div className="mt-4 space-y-3 rounded-lg bg-paper p-3">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block text-xs font-medium text-ink-light">
+            Caption (optional)
+            <input
+              className="mt-1 block min-h-10 w-full rounded-md border border-border bg-white px-2.5 text-sm text-ink"
+              value={caption}
+              maxLength={500}
+              onChange={(e) => setCaption(e.target.value)}
+            />
+          </label>
+          <label className="block text-xs font-medium text-ink-light">
+            Your name (optional)
+            <input
+              className="mt-1 block min-h-10 w-full rounded-md border border-border bg-white px-2.5 text-sm text-ink"
+              value={nickname}
+              maxLength={80}
+              onChange={(e) => setNickname(e.target.value)}
+            />
+          </label>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="cursor-pointer rounded border border-ocean-dark bg-ocean-dark px-3 py-1.5 text-xs text-white hover:opacity-90">
-            Choose image
+        <div className="flex flex-wrap items-center gap-3">
+          <label
+            className={`button-primary cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ocean ${
+              uploadBusy ? "pointer-events-none opacity-60" : ""
+            }`}
+          >
+            {uploadBusy ? "Uploading" : "Choose a photo"}
             <input
               accept="image/jpeg,image/png,image/webp"
               className="sr-only"
               disabled={uploadBusy}
               type="file"
-              onChange={(e) => void onPickFile(e.target.files)}
+              onChange={(e) => void onPickFile(e.currentTarget)}
             />
           </label>
-          {uploadBusy ? <span className="text-xs text-ink-light">Uploading…</span> : null}
+          <span className="text-xs text-ink-light">JPEG, PNG or WebP</span>
         </div>
-        {uploadErr && <p className="text-xs text-red-700">{uploadErr}</p>}
+        {uploadErr && (
+          <p role="alert" className="text-sm text-red-800">
+            {uploadErr}
+          </p>
+        )}
       </div>
+    </section>
+  );
+}
+
+function Fact({ label, children, note }: { label: string; children: React.ReactNode; note?: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-ink-light">{label}</dt>
+      <dd className="mt-0.5 font-medium tabular-nums text-ink">{children}</dd>
+      {note && <dd className="mt-0.5 text-xs text-ink-light">{note}</dd>}
     </div>
   );
 }
@@ -159,107 +172,121 @@ interface IcebergSizeModalProps {
 }
 
 export default function IcebergSizeModal({ iceberg, onClose }: IcebergSizeModalProps) {
+  const closeButton = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
     if (!iceberg) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    closeButton.current?.focus();
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+      opener?.focus();
+    };
   }, [iceberg, onClose]);
 
   if (!iceberg?.latest_observation) return null;
 
   const obs = iceberg.latest_observation;
-  const { dimensions, scales } = icebergSizeModel(
-    obs.area_sqnm,
-    obs.length_nm ?? null,
-    obs.width_nm ?? null,
-  );
+  const size = bergSize(obs);
   const stale = dataStaleWarning(obs.observed_at);
 
-  return (
+  // A portal, so the map's stacking context cannot put the navbar above the dialog.
+  return createPortal(
     <div
-      className="fixed inset-0 z-[1000] flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-[1000] flex items-end justify-center bg-ink/50 sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="berg-size-title"
+      aria-labelledby="berg-title"
       onClick={onClose}
     >
       <div
-        className="card max-h-[90vh] w-full max-w-lg overflow-y-auto p-6 shadow-xl"
+        className="max-h-[92dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl bg-white p-5 shadow-2xl sm:rounded-2xl sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="small-label">Relative scale</div>
-            <h2 id="berg-size-title" className="mt-1 font-medium text-2xl text-ink">
-              {iceberg.name}
+          <div className="min-w-0">
+            <h2 id="berg-title" className="text-2xl font-semibold tracking-tight text-ink">
+              {size.sizeClass?.name ?? "Iceberg"}
             </h2>
+            <p className="mt-1 break-all font-mono text-xs text-ink-light">{iceberg.name}</p>
           </div>
           <button
+            ref={closeButton}
             type="button"
             onClick={onClose}
-            className="rounded border border-border px-3 py-1 text-sm text-ink-light hover:bg-ocean/light"
+            aria-label="Close"
+            className="-mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-light transition-colors hover:bg-paper hover:text-ink"
           >
-            Close
+            <svg viewBox="0 0 20 20" className="h-5 w-5" aria-hidden="true">
+              <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
           </button>
         </div>
 
-        <p className="mt-3 text-sm text-ink-light">
-          The block grows to match inferred dimensions from satellite footprint and length.
-          Drag to orbit — scale is comparative, not a nautical chart.
-        </p>
-
         {stale && (
-          <div
-            className={`mt-3 rounded px-3 py-2 text-xs ${
-              stale.level === "danger"
-                ? "bg-red-50 text-red-700"
-                : "bg-amber-50 text-amber-700"
+          <p
+            className={`mt-3 rounded-md px-3 py-2 text-sm ${
+              stale.level === "danger" ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"
             }`}
           >
-            ⚠ {stale.text}
-          </div>
+            {stale.text}
+          </p>
         )}
 
         <div className="mt-4">
-          <IcebergSizeCanvas scales={scales} icebergKey={iceberg.name} />
+          {size.footprint && size.sizeClass ? (
+            <>
+              <IcebergSizeCanvas footprint={size.footprint} sizeClass={size.sizeClass} seedKey={iceberg.name} />
+              <p className="mt-2 text-xs leading-relaxed text-ink-light">
+                Drawn to scale beside a {SHIP_LENGTH_M} m container ship. The length and footprint area are the
+                radar&rsquo;s; the outline is an ellipse that matches them, and the height is the middle of the
+                size class. The real shape is unknown. Drag to turn it.
+              </p>
+            </>
+          ) : (
+            <p className="rounded-lg bg-paper p-4 text-sm text-ink-light">
+              No 3D view: the radar did not report both a length and an area for this detection.
+            </p>
+          )}
         </div>
 
-        <p className="mt-3 text-xs leading-relaxed text-ink-light">{formatDimensionSummary(dimensions)}</p>
-
-        <dl className="mt-4 space-y-2 border-t border-border pt-4 text-sm">
-          <div className="flex justify-between gap-4">
-            <dt className="text-ink-light">Area</dt>
-            <dd className="text-ink">{formatArea(obs.area_sqnm)}</dd>
+        <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-5">
+          <Fact label="Length" note="Measured by radar">
+            {size.lengthM != null ? formatLength(size.lengthM) : "Not measured"}
+          </Fact>
+          <Fact
+            label="Footprint"
+            note={size.areaM2 != null ? pitchComparison(size.areaM2) : undefined}
+          >
+            {formatArea(obs.area_sqnm)}
+          </Fact>
+          <div className="col-span-2">
+            <Fact label="Height above water" note="Estimated from length, using International Ice Patrol size classes">
+              {size.sizeClass ? formatHeightRange(size.sizeClass) : "Unknown without a length"}
+            </Fact>
           </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-ink-light">Position</dt>
-            <dd className="text-ink">{formatLatLon(obs.latitude, obs.longitude)}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-ink-light">Observed</dt>
-            <dd className="text-ink">{formatDate(obs.observed_at)}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-ink-light">Source</dt>
-            <dd className="text-ink">{formatSource(obs.source)}</dd>
+          <Fact label="Seen">{formatDateTime(obs.observed_at)}</Fact>
+          <Fact label="Satellite">{formatFeed(obs.feed)}</Fact>
+          <div className="col-span-2">
+            <Fact label="Position">{formatLatLon(obs.latitude, obs.longitude)}</Fact>
           </div>
         </dl>
 
-        <div className="mt-4 space-y-2 rounded border border-border bg-ocean-light/40 p-3 text-xs text-ink-light">
-          <p className="font-medium text-ink">Data quality notes</p>
-          <p>
-            <span className="font-medium">Synthetic ID:</span> This detection&apos;s name is
-            derived from its date and position. Copernicus SAR detections carry no persistent
-            iceberg identifier, so each weekly detection is its own record, and the satellite
-            cannot tell whether two detections a week apart are the same berg.
-          </p>
-        </div>
+        <p className="mt-5 rounded-lg bg-paper p-3 text-xs leading-relaxed text-ink-light">
+          This is one detection, named from its date and position. The satellite cannot tell whether a berg seen
+          next week is the same one, so each week&rsquo;s detections stand alone.
+        </p>
 
         <BergPhotosSection icebergName={iceberg.name} />
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

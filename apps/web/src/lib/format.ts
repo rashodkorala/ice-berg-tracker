@@ -1,3 +1,5 @@
+import type { Feed } from "./types";
+
 // Dates are shown in UTC, the time zone of the scan weeks and of the dates inside berg names.
 // In a browser west of Greenwich, a local date would put a Saturday scan on the Friday.
 const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
@@ -79,12 +81,15 @@ export function dataStaleWarning(
   return null;
 }
 
-/** Pretty-print the raw source identifier. */
-export function formatSource(source: string | null | undefined): string {
-  if (!source) return "Unknown";
-  // "metno" marks the same Copernicus detections, stored before met.no's API was removed.
-  if (source === "copernicus" || source === "metno") return "Copernicus Marine (Sentinel-1 SAR)";
-  return source;
+const FEED_NAMES: Record<Feed, string> = {
+  iw: "Sentinel-1, IW mode",
+  ew: "Sentinel-1, EW mode",
+  rcm: "RADARSAT Constellation",
+};
+
+/** The satellite and mode that saw a detection. */
+export function formatFeed(feed: Feed): string {
+  return FEED_NAMES[feed];
 }
 
 export function formatLatLon(lat: number, lon: number): string {

@@ -1,244 +1,155 @@
 "use client";
 
-import { Grid, OrbitControls } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef } from "react";
-import type { Group } from "three";
-import * as THREE from "three";
+import { OrbitControls } from "@react-three/drei";
+import { Canvas, useThree } from "@react-three/fiber";
+import { useLayoutEffect, useMemo } from "react";
+import type { PerspectiveCamera } from "three";
 
-import type { BergDimensions } from "@/lib/iceberg-3d";
+import { VoxelBerg } from "@/components/voxel/VoxelBerg";
+import { SHIP_LENGTH_M, type Footprint, type SizeClass } from "@/lib/iceberg-size";
+import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { buildVoxelBerg, seedFromString } from "@/lib/voxel-berg";
 
-export interface IcebergSizeCanvasProps {
-  scales: { sx: number; sy: number; sz: number };
-  icebergKey: string;
-}
+// The scale reference: a large container ship, about 45 m wide, with roughly 30 m of hull and
+// containers above the water and its bridge about 45 m up.
+const SHIP_BEAM_M = 45;
+const HULL_M = 14;
+const STACKS_M = 16;
+const BRIDGE_M = 31;
 
-// ─── helpers ──────────────────────────────────────────────────────────────────
+const SKY = "#eef2f7";
+const SEA = "#2b4677";
+const FOV_DEG = 35;
 
-/** Stable numeric seed from the iceberg name so each berg gets a unique shape. */
-function nameToSeed(name: string): number {
-  let h = 0;
-  for (const c of name) h = (Math.imul(31, h) + c.charCodeAt(0)) | 0;
-  return Math.abs(h);
-}
-
-/**
- * Waterline in model space.  The unit model spans y ∈ [−0.5, +0.5].
- * Setting WATERLINE_Y = 0.30 puts the waterline 80 % of the way up,
- * leaving ~20 % of the berg above the surface.
- */
-const WATERLINE_Y = 0.30;
-
-/**
- * With localClippingEnabled = true (set on the Canvas) Three.js transforms
- * material clipping planes through each mesh's worldMatrix before clipping,
- * so planes defined in local model space automatically scale with the group.
- *
- * aboveWaterPlane: shows geometry above the waterline  (y > WATERLINE_Y)
- * belowWaterPlane: shows geometry below the waterline  (y < WATERLINE_Y)
- */
-const aboveWaterPlane = new THREE.Plane(new THREE.Vector3(0,  1, 0), -WATERLINE_Y);
-const belowWaterPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0),  WATERLINE_Y);
-
-// ─── geometry ─────────────────────────────────────────────────────────────────
-
-/**
- * Procedural iceberg BufferGeometry:
- *  1. LatheGeometry from a hand-tuned profile (wider near waterline, tapered top/bottom).
- *  2. Layered sine-noise on every vertex → organic, irregular surface.
- *     Noise is stronger above the waterline (craggy peaks) and weaker below (erosion).
- */
-function buildIcebergGeo(seed: number): THREE.BufferGeometry {
-  const s = (seed % 997) * 0.00628; // map seed → trig offset 0 … 6.27
-
-  const points: THREE.Vector2[] = [
-    new THREE.Vector2(0.01, -0.50), // bottom tip
-    new THREE.Vector2(0.08, -0.44),
-    new THREE.Vector2(0.20, -0.34),
-    new THREE.Vector2(0.32, -0.18),
-    new THREE.Vector2(0.41,  0.02), // widest near waterline
-    new THREE.Vector2(0.39,  0.18),
-    new THREE.Vector2(0.34,  WATERLINE_Y - 0.01),
-    new THREE.Vector2(0.29,  WATERLINE_Y),
-    new THREE.Vector2(0.21,  WATERLINE_Y + 0.06),
-    new THREE.Vector2(0.15,  0.41),
-    new THREE.Vector2(0.08,  0.46),
-    new THREE.Vector2(0.02,  0.50), // top peak
-  ];
-
-  const geo = new THREE.LatheGeometry(points, 20);
-  const pos = geo.attributes.position as THREE.BufferAttribute;
-
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const r = Math.sqrt(x * x + z * z);
-    if (r < 0.015) continue; // skip pole/tip vertices
-
-    const angle = Math.atan2(z, x);
-
-    // Noise magnitude grows toward the top; above-water section is extra craggy
-    const heightFactor = y + 0.5;           // 0 at bottom → 1 at top
-    const cragMultiplier = y > WATERLINE_Y ? 1.5 : 1.0;
-    const noiseMag = 0.08 * heightFactor * cragMultiplier;
-
-    const n =
-      Math.sin(angle * 4.2 + y * 8.5 + s) * Math.cos(angle * 2.8 - y * 6.3 + s * 1.7) * 0.65 +
-      Math.sin(angle * 7.1 + y * 13.1 + s * 2.9) * 0.25 +
-      Math.cos(angle * 1.6 + y *  4.4 + s * 0.9) * 0.10;
-
-    const newR = Math.max(0.01, r + n * noiseMag);
-    pos.setXYZ(i, Math.cos(angle) * newR, y, Math.sin(angle) * newR);
-  }
-
-  geo.computeVertexNormals();
-  return geo;
-}
-
-// ─── animated iceberg ─────────────────────────────────────────────────────────
-
-function AnimatedIceberg({
-  sx, sy, sz, icebergKey,
-}: {
-  sx: number; sy: number; sz: number; icebergKey: string;
-}) {
-  const groupRef = useRef<Group>(null);
-  const target    = useMemo(() => new THREE.Vector3(sx, sy, sz), [sx, sy, sz]);
-  const animated  = useRef(new THREE.Vector3(0.04, 0.04, 0.04));
-
-  const seed = useMemo(() => nameToSeed(icebergKey), [icebergKey]);
-  const geo  = useMemo(() => buildIcebergGeo(seed), [seed]);
-
-  useEffect(() => {
-    animated.current.set(0.04, 0.04, 0.04);
-  }, [icebergKey, sx, sy, sz]);
-
-  useFrame((_, delta) => {
-    if (!groupRef.current) return;
-    animated.current.lerp(target, 1 - Math.exp(-8 * delta));
-    groupRef.current.scale.copy(animated.current);
-  });
-
+function Ship({ z }: { z: number }) {
+  const deck = HULL_M;
   return (
-    <group ref={groupRef}>
-      {/* ── Submerged hull: deep teal — clipped to show only y < WATERLINE_Y ── */}
-      <mesh geometry={geo} castShadow receiveShadow>
-        <meshStandardMaterial
-          color="#2e7fa5"
-          roughness={0.55}
-          metalness={0.14}
-          clippingPlanes={[belowWaterPlane]}
-        />
+    <group position={[0, 0, z]}>
+      <mesh position={[0, HULL_M / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[SHIP_LENGTH_M, HULL_M, SHIP_BEAM_M]} />
+        <meshStandardMaterial color="#e2622a" roughness={0.7} flatShading />
       </mesh>
-
-      {/* ── Above-water cap: icy white-blue — clipped to show only y > WATERLINE_Y ── */}
-      <mesh geometry={geo} castShadow receiveShadow>
-        <meshStandardMaterial
-          color="#dceef5"
-          roughness={0.34}
-          metalness={0.06}
-          clippingPlanes={[aboveWaterPlane]}
-        />
-      </mesh>
-
-      {/*
-       * Ocean surface disc at the waterline in LOCAL group space.
-       * Because it is a child of the scaled group its Y tracks sy automatically,
-       * and its XZ footprint stretches to match the iceberg's length/width.
-       */}
-      <mesh position={[0, WATERLINE_Y, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[3.0, 48]} />
-        <meshStandardMaterial
-          color="#1a6480"
-          opacity={0.60}
-          transparent
-          roughness={0.20}
-          metalness={0.30}
-          side={THREE.DoubleSide}
-        />
+      {/* Container stacks in four bays, leaving the bow and the bridge clear. */}
+      {[-90, -30, 30, 90].map((x, bay) => (
+        <mesh key={x} position={[x - 15, deck + STACKS_M / 2, 0]} castShadow receiveShadow>
+          <boxGeometry args={[52, STACKS_M, SHIP_BEAM_M - 6]} />
+          <meshStandardMaterial color={bay % 2 ? "#9aa9bd" : "#c9d2de"} roughness={0.8} flatShading />
+        </mesh>
+      ))}
+      <mesh position={[124, deck + BRIDGE_M / 2, 0]} castShadow receiveShadow>
+        <boxGeometry args={[16, BRIDGE_M, SHIP_BEAM_M]} />
+        <meshStandardMaterial color="#f4f6fa" roughness={0.6} flatShading />
       </mesh>
     </group>
   );
 }
 
-// ─── scene ────────────────────────────────────────────────────────────────────
+/** Frames the berg and the ship once, fitting both across the canvas's narrower dimension. */
+function Framing({ radius, target }: { radius: number; target: [number, number, number] }) {
+  const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  const aspect = useThree((s) => s.size.width / s.size.height);
 
-function SceneContent({ scales, icebergKey }: IcebergSizeCanvasProps) {
-  return (
-    <>
-      <color attach="background" args={["#f0f7fa"]} />
-      <ambientLight intensity={0.68} />
-      {/* Main sunlight */}
-      <directionalLight
-        position={[8, 12, 8]}
-        intensity={1.4}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-near={0.5}
-        shadow-camera-far={30}
-        shadow-camera-left={-6}
-        shadow-camera-right={6}
-        shadow-camera-top={6}
-        shadow-camera-bottom={-6}
-      />
-      {/* Opposite fill */}
-      <directionalLight position={[-6, 4, -4]} intensity={0.36} />
-      {/* Subtle underwater tint */}
-      <pointLight position={[0, -1.5, 0]} intensity={0.22} color="#3ab4d4" />
+  useLayoutEffect(() => {
+    const vertical = (FOV_DEG * Math.PI) / 180;
+    const horizontal = 2 * Math.atan(Math.tan(vertical / 2) * aspect);
+    const distance = (radius * 0.8) / Math.sin(Math.min(vertical, horizontal) / 2);
+    const direction = [0.62, 0.42, 0.66];
+    camera.position.set(
+      target[0] + direction[0] * distance,
+      target[1] + direction[1] * distance,
+      target[2] + direction[2] * distance,
+    );
+    camera.near = distance / 50;
+    camera.far = distance * 20;
+    camera.lookAt(...target);
+    camera.updateProjectionMatrix();
+  }, [camera, aspect, radius, target]);
 
-      {/* Seabed shadow catcher */}
-      <mesh position={[0, -0.51, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <circleGeometry args={[3.2, 48]} />
-        <meshStandardMaterial color="#0d3d52" opacity={0.35} transparent roughness={1} metalness={0} />
-      </mesh>
-
-      <AnimatedIceberg sx={scales.sx} sy={scales.sy} sz={scales.sz} icebergKey={icebergKey} />
-
-      <Grid
-        position={[0, -0.62, 0]}
-        args={[20, 20]}
-        cellSize={0.35}
-        cellThickness={0.6}
-        cellColor="#c5d6de"
-        sectionSize={3.15}
-        sectionThickness={1}
-        sectionColor="#9fb7c4"
-        fadeDistance={22}
-        infiniteGrid
-      />
-
-      <OrbitControls
-        enablePan
-        minDistance={1.4}
-        maxDistance={9}
-        maxPolarAngle={Math.PI / 2 - 0.08}
-        target={[0, 0.15, 0]}
-      />
-    </>
-  );
+  return null;
 }
 
-// ─── canvas wrapper ───────────────────────────────────────────────────────────
+export interface IcebergSizeCanvasProps {
+  footprint: Footprint;
+  sizeClass: SizeClass;
+  seedKey: string;
+}
 
-export function IcebergSizeCanvas(props: IcebergSizeCanvasProps) {
+export function IcebergSizeCanvas({ footprint, sizeClass, seedKey }: IcebergSizeCanvasProps) {
+  const reducedMotion = useReducedMotion();
+  const model = useMemo(
+    () =>
+      buildVoxelBerg({
+        lengthM: footprint.lengthM,
+        widthM: footprint.widthM,
+        heightM: sizeClass.modelHeightM,
+        seed: seedFromString(seedKey),
+      }),
+    [footprint, sizeClass, seedKey],
+  );
+
+  // The ship lies alongside, behind the berg as the camera first sees it.
+  const { shipZ, target, radius } = useMemo(() => {
+    const z = -(footprint.widthM / 2 + Math.max(40, footprint.widthM * 0.4) + SHIP_BEAM_M / 2);
+    return {
+      shipZ: z,
+      target: [0, sizeClass.modelHeightM * 0.3, z / 2] as [number, number, number],
+      radius: Math.max(footprint.lengthM, SHIP_LENGTH_M) / 2 + Math.abs(z) / 2,
+    };
+  }, [footprint, sizeClass]);
+  const span = radius * 2;
+
   return (
-    <div className="h-[min(360px,55vh)] w-full overflow-hidden rounded-lg border border-border bg-[#f0f7fa]">
+    <div className="relative h-[min(340px,48vh)] w-full overflow-hidden rounded-lg bg-[#eef2f7]">
       <Canvas
         shadows
-        camera={{ position: [2.8, 2.2, 2.8], fov: 42, near: 0.1, far: 80 }}
-        gl={{ antialias: true, alpha: false, localClippingEnabled: true }}
+        dpr={[1, 1.75]}
+        frameloop={reducedMotion ? "demand" : "always"}
+        camera={{ fov: FOV_DEG }}
+        gl={{ antialias: true }}
+        fallback={
+          <p className="flex h-full items-center justify-center px-6 text-center text-sm text-ink-light">
+            The 3D view needs WebGL, which this browser has turned off.
+          </p>
+        }
+        aria-label={`Illustrative 3D model of a ${sizeClass.name.toLowerCase()} beside a ${SHIP_LENGTH_M} m container ship`}
       >
-        <Suspense fallback={null}>
-          <SceneContent {...props} />
-        </Suspense>
+        <color attach="background" args={[SKY]} />
+        <fog attach="fog" args={[SKY, span * 1.6, span * 4.5]} />
+        <hemisphereLight args={["#ffffff", SEA, 1.4]} />
+        <directionalLight
+          position={[-span * 0.6, span, span * 0.5]}
+          intensity={2.2}
+          castShadow
+          shadow-mapSize={[1024, 1024]}
+          shadow-camera-left={-span}
+          shadow-camera-right={span}
+          shadow-camera-top={span}
+          shadow-camera-bottom={-span}
+          shadow-camera-near={1}
+          shadow-camera-far={span * 4}
+          shadow-bias={-0.0005}
+        />
+        <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[span * 14, span * 14]} />
+          <meshStandardMaterial color={SEA} roughness={0.85} />
+        </mesh>
+        <VoxelBerg model={model} />
+        <Ship z={shipZ} />
+        <Framing radius={radius} target={target} />
+        <OrbitControls
+          target={target}
+          enablePan={false}
+          enableDamping
+          autoRotate={!reducedMotion}
+          autoRotateSpeed={0.5}
+          minDistance={radius * 0.6}
+          maxDistance={radius * 6}
+          maxPolarAngle={Math.PI / 2 - 0.12}
+        />
       </Canvas>
+      <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-medium text-ink">
+        Illustrative
+      </span>
     </div>
   );
-}
-
-export function formatDimensionSummary(dim: BergDimensions): string {
-  const fmt = (m: number) =>
-    m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m).toLocaleString()} m`;
-  return `≈ ${fmt(dim.lengthM)} × ${fmt(dim.widthM)} footprint · ${fmt(dim.thicknessM)} thick (inferred)`;
 }
