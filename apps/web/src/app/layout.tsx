@@ -1,21 +1,9 @@
 import type { Metadata } from "next";
-import { Inter, Playfair_Display } from "next/font/google";
 
 import "@/styles/globals.css";
 
+import { googleSans, googleSansCode } from "@/app/fonts";
 import { Navbar } from "@/components/Navbar";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  variable: "--font-playfair",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: "Iceberg Tracker",
@@ -25,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${playfair.variable}`}>
+    <html lang="en" className={`${googleSans.variable} ${googleSansCode.variable}`}>
       <body className="min-h-screen bg-paper text-ink">
         <div className="flex min-h-screen flex-col">
           <Navbar />

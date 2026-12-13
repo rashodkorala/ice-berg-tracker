@@ -20,7 +20,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   return (
     <div className="flex flex-col">
       <span className="eyebrow">{label}</span>
-      <span className="mt-1 font-serif text-2xl text-ink">{value}</span>
+      <span className="mt-1 font-medium text-2xl text-ink">{value}</span>
       {sub && <span className="mt-0.5 text-xs text-ink-light">{sub}</span>}
     </div>
   );
@@ -59,7 +59,7 @@ export default async function HomePage() {
       <section className="border-b border-border bg-paper">
         <div className="mx-auto max-w-[1600px] px-6 py-10">
           <div className="eyebrow">Live tracker · North Atlantic · Updated weekly</div>
-          <h1 className="mt-2 max-w-3xl font-serif text-4xl leading-tight text-ink md:text-display">
+          <h1 className="mt-2 max-w-3xl font-medium text-4xl leading-tight text-ink md:text-display">
             Iceberg alley, from orbit.
           </h1>
           <p className="mt-4 max-w-2xl text-base text-ink-light md:text-lg">
@@ -106,7 +106,7 @@ export default async function HomePage() {
       {/* ── Iceberg cards ────────────────────────────────────────────── */}
       <section className="mx-auto w-full max-w-[1600px] px-6 py-10">
         <div className="flex items-baseline justify-between border-b border-border pb-3">
-          <h2 className="font-serif text-2xl text-ink">Active detections</h2>
+          <h2 className="font-medium text-2xl text-ink">Active detections</h2>
           <span className="eyebrow">{icebergs.length.toLocaleString()} icebergs · top 12 by area</span>
         </div>
 
@@ -134,7 +134,7 @@ export default async function HomePage() {
                   <article key={iceberg.name} className="card p-5">
                     {/* Header row: name + badges */}
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-serif text-xl leading-tight text-ink">{iceberg.name}</h3>
+                      <h3 className="font-medium text-xl leading-tight text-ink">{iceberg.name}</h3>
                       <div className="shrink-0">
                         <SourceBadge />
                       </div>

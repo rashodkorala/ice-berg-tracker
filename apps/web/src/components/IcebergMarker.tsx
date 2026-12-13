@@ -44,7 +44,7 @@ export function IcebergMarker({ iceberg, onInspect }: IcebergMarkerProps) {
       >
         <div className="max-w-[min(280px,85vw)] min-w-[200px]">
           <div className="eyebrow mb-1">{iceberg.status}</div>
-          <div className="break-words font-serif text-lg leading-snug text-ink">
+          <div className="break-words font-medium text-lg leading-snug text-ink">
             {iceberg.name}
           </div>
           <dl className="mt-3 space-y-1 text-xs text-ink-light">

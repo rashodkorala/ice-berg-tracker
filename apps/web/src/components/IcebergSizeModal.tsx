@@ -193,7 +193,7 @@ export default function IcebergSizeModal({ iceberg, onClose }: IcebergSizeModalP
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="eyebrow">Relative scale</div>
-            <h2 id="berg-size-title" className="mt-1 font-serif text-2xl text-ink">
+            <h2 id="berg-size-title" className="mt-1 font-medium text-2xl text-ink">
               {iceberg.name}
             </h2>
           </div>

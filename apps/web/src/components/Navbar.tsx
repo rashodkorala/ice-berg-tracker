@@ -12,7 +12,7 @@ export function Navbar() {
     <header className="sticky top-0 z-30 border-b border-border bg-paper/90 backdrop-blur-sm">
       <div className="mx-auto flex max-w-[1600px] flex-col gap-2 px-6 py-3 sm:h-14 sm:flex-row sm:items-center sm:justify-between sm:py-0">
         <Link href="/" className="group flex items-baseline gap-2 whitespace-nowrap">
-          <span className="font-serif text-xl tracking-tight text-ink">
+          <span className="font-medium text-xl tracking-tight text-ink">
             Iceberg Tracker
           </span>
           <span className="eyebrow hidden sm:inline-block group-hover:text-ocean-dark">

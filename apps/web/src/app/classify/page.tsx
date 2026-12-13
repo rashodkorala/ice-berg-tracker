@@ -25,7 +25,7 @@ function median(values: number[]) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-14">
-      <h2 className="border-b border-border pb-3 font-serif text-2xl text-ink">{title}</h2>
+      <h2 className="border-b border-border pb-3 font-medium text-2xl text-ink">{title}</h2>
       <div className="mt-4 space-y-4 text-ink-light">{children}</div>
     </section>
   );
@@ -60,7 +60,7 @@ function ConfusionTable({ confusion }: { confusion: Confusion }) {
   const bergs = confusion.iceberg_as_ship + confusion.iceberg_as_iceberg;
   const cell = (n: number, of: number, right: boolean) => (
     <td className={`px-4 py-3 text-right ${right ? "bg-ocean-light" : ""}`}>
-      <div className="font-serif text-xl text-ink">{n.toLocaleString()}</div>
+      <div className="font-medium text-xl text-ink">{n.toLocaleString()}</div>
       <div className="text-xs text-ink-light">{((n / of) * 100).toFixed(1)}% of {of}</div>
     </td>
   );
@@ -104,7 +104,7 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
         ].map(({ label, value }) => (
           <div key={label} className="card p-5">
             <div className="eyebrow">{label}</div>
-            <div className="mt-1 font-serif text-2xl text-ink">{value}</div>
+            <div className="mt-1 font-medium text-2xl text-ink">{value}</div>
           </div>
         ))}
       </div>
@@ -329,7 +329,7 @@ export default async function ClassifyPage() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-16">
       <div className="eyebrow">Classifier</div>
-      <h1 className="mt-2 font-serif text-4xl text-ink">Iceberg or ship?</h1>
+      <h1 className="mt-2 font-medium text-4xl text-ink">Iceberg or ship?</h1>
       <p className="mt-6 text-ink-light">
         On a radar image of the sea, an iceberg and a ship both show up as a bright speck. This
         page is about a small neural network that looks at a 75 by 75 pixel radar chip and says

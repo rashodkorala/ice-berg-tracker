@@ -18,8 +18,8 @@ const config: Config = {
         border: "#E0DCD7",
       },
       fontFamily: {
-        serif: ["var(--font-playfair)", "Georgia", "serif"],
-        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        sans: ["var(--font-sans)", "system-ui", "sans-serif"],
+        mono: ["var(--font-mono)", "ui-monospace", "monospace"],
       },
       fontSize: {
         display: ["3.5rem", { lineHeight: "1.1", letterSpacing: "-0.02em" }],

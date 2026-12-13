@@ -51,7 +51,7 @@ export default async function DashboardPage() {
   return (
     <div className="mx-auto max-w-[1600px] px-6 py-10">
       <div className="eyebrow">Dashboard</div>
-      <h1 className="mt-2 font-serif text-4xl text-ink">Analytics</h1>
+      <h1 className="mt-2 font-medium text-4xl text-ink">Analytics</h1>
       <p className="mt-3 max-w-2xl text-ink-light">
         <strong>{icebergs.length.toLocaleString()}</strong> iceberg detections in the latest
         weekly scan. Charts use the latest fetch from Mongo (same feed as the map).
@@ -68,13 +68,13 @@ export default async function DashboardPage() {
         ].map(({ label, value }) => (
           <div key={label} className="card p-5">
             <div className="eyebrow">{label}</div>
-            <div className="mt-1 font-serif text-2xl text-ink">{value}</div>
+            <div className="mt-1 font-medium text-2xl text-ink">{value}</div>
           </div>
         ))}
       </div>
 
       <section className="mt-14">
-        <h2 className="border-b border-border pb-3 font-serif text-2xl text-ink">Visual breakdown</h2>
+        <h2 className="border-b border-border pb-3 font-medium text-2xl text-ink">Visual breakdown</h2>
         <p className="mt-2 max-w-2xl text-sm text-ink-light">
           Footprints use SAR-derived area buckets. Latitude bands summarise where the current snapshot
           places ice.
@@ -88,7 +88,7 @@ export default async function DashboardPage() {
       </section>
 
       <div className="mt-10">
-        <h2 className="border-b border-border pb-3 font-serif text-2xl text-ink">Largest icebergs</h2>
+        <h2 className="border-b border-border pb-3 font-medium text-2xl text-ink">Largest icebergs</h2>
         <p className="mt-2 text-sm text-ink-light">Top fifteen by SAR footprint area (km²).</p>
         <div className="mt-4 overflow-x-auto">
           <table className="w-full text-sm">
@@ -106,7 +106,7 @@ export default async function DashboardPage() {
                 const km2 = obs?.area_sqnm != null ? toKm2(obs.area_sqnm) : null;
                 return (
                   <tr key={berg.name} className="hover:bg-ocean-light/30 transition-colors">
-                    <td className="py-2.5 pr-6 font-serif text-ink">{berg.name}</td>
+                    <td className="py-2.5 pr-6 font-medium text-ink">{berg.name}</td>
                     <td className="py-2.5 pr-6 text-ink">
                       {km2 != null ? `${km2.toFixed(2)} km²` : formatArea(obs?.area_sqnm ?? null)}
                     </td>

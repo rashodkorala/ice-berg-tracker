@@ -2,7 +2,7 @@ export default function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-16">
       <div className="eyebrow">About</div>
-      <h1 className="mt-2 font-serif text-4xl text-ink">Iceberg alley, from orbit.</h1>
+      <h1 className="mt-2 font-medium text-4xl text-ink">Iceberg alley, from orbit.</h1>
 
       <div className="prose prose-neutral mt-6 space-y-5 text-ink-light">
         <p>
@@ -38,7 +38,7 @@ export default function AboutPage() {
           detection works year-round.
         </p>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">How it works</h2>
+        <h2 className="mt-10 font-medium text-2xl text-ink">How it works</h2>
         <ol className="list-decimal space-y-2 pl-6">
           <li>
             Every Sunday a scheduled job downloads the mosaics that end on each
@@ -58,7 +58,7 @@ export default function AboutPage() {
           </li>
         </ol>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">Community photos</h2>
+        <h2 className="mt-10 font-medium text-2xl text-ink">Community photos</h2>
         <p>
           From the iceberg detail view you can upload sighting snapshots (JPEG, PNG,
           or WebP). Photos are anonymous and displayed immediately — they come from
@@ -66,7 +66,7 @@ export default function AboutPage() {
           material if reported.
         </p>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">About the IDs</h2>
+        <h2 className="mt-10 font-medium text-2xl text-ink">About the IDs</h2>
         <p>
           Unlike the named Antarctic giants (A23A, A68, &hellip;), SAR-detected
           bergs off Newfoundland are anonymous: each weekly scan is a fresh
@@ -78,7 +78,7 @@ export default function AboutPage() {
           guess.
         </p>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">Data quality</h2>
+        <h2 className="mt-10 font-medium text-2xl text-ink">Data quality</h2>
         <p>
           Every berg popup carries inline data-quality notes:
         </p>
@@ -100,7 +100,7 @@ export default function AboutPage() {
           </li>
         </ul>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">Why it matters</h2>
+        <h2 className="mt-10 font-medium text-2xl text-ink">Why it matters</h2>
         <p>
           Bergs in the alley are a navigation hazard for the transatlantic
           shipping lanes and the offshore oil platforms on the Grand Banks.
@@ -109,7 +109,7 @@ export default function AboutPage() {
           calving events feed the current.
         </p>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">Stack</h2>
+        <h2 className="mt-10 font-medium text-2xl text-ink">Stack</h2>
         <ul className="list-disc space-y-1 pl-6">
           <li>Next.js 15 · Tailwind · React-Leaflet on the front-end</li>
           <li>FastAPI · MongoDB Atlas · pandas on the back-end</li>
@@ -126,7 +126,7 @@ export default function AboutPage() {
           </li>
         </ul>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">Colophon</h2>
+        <h2 className="mt-10 font-medium text-2xl text-ink">Colophon</h2>
         <p>
           Built by{" "}
           <a
