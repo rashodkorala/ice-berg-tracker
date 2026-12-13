@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { MapContainer, TileLayer, useMap } from "react-leaflet";
 
 import { IcebergMarker } from "./IcebergMarker";
+import { useMediaQuery } from "@/lib/use-media-query";
 import type { Iceberg } from "@/lib/types";
 
 const IcebergSizeModal = dynamic(() => import("./IcebergSizeModal"), {
@@ -58,6 +59,8 @@ function FitToBounds({ bounds }: { bounds: LatLngBoundsExpression | null }) {
 export default function MapView({ icebergs }: MapViewProps) {
   const bounds = useMemo(() => computeBounds(icebergs), [icebergs]);
   const [inspectTarget, setInspectTarget] = useState<Iceberg | null>(null);
+  // On a phone a popup has little room inside the map, so a tap opens the bottom sheet instead.
+  const compact = useMediaQuery("(max-width: 639px)");
 
   return (
     <>
@@ -85,7 +88,7 @@ export default function MapView({ icebergs }: MapViewProps) {
       <TileLayer url={`${ESRI_CANVAS}/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`} maxNativeZoom={16} />
       <FitToBounds bounds={bounds} />
       {icebergs.map((iceberg) => (
-        <IcebergMarker key={iceberg.name} iceberg={iceberg} onInspect={setInspectTarget} />
+        <IcebergMarker key={iceberg.name} iceberg={iceberg} onInspect={setInspectTarget} withPopup={!compact} />
       ))}
     </MapContainer>
     <IcebergSizeModal iceberg={inspectTarget} onClose={() => setInspectTarget(null)} />

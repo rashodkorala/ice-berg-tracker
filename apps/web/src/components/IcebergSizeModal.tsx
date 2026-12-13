@@ -272,8 +272,12 @@ export default function IcebergSizeModal({ iceberg, onClose }: IcebergSizeModalP
               {size.sizeClass ? formatHeightRange(size.sizeClass) : "Unknown without a length"}
             </Fact>
           </div>
-          <Fact label="Seen">{formatDateTime(obs.observed_at)}</Fact>
-          <Fact label="Satellite">{formatFeed(obs.feed)}</Fact>
+          <div className="col-span-2 sm:col-span-1">
+            <Fact label="Seen">{formatDateTime(obs.observed_at)}</Fact>
+          </div>
+          <div className="col-span-2 sm:col-span-1">
+            <Fact label="Satellite">{formatFeed(obs.feed)}</Fact>
+          </div>
           <div className="col-span-2">
             <Fact label="Position">{formatLatLon(obs.latitude, obs.longitude)}</Fact>
           </div>

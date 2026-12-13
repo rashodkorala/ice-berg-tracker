@@ -7,7 +7,7 @@ import type { PerspectiveCamera } from "three";
 
 import { VoxelBerg } from "@/components/voxel/VoxelBerg";
 import { SHIP_LENGTH_M, type Footprint, type SizeClass } from "@/lib/iceberg-size";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { useReducedMotion } from "@/lib/use-media-query";
 import { buildVoxelBerg, seedFromString } from "@/lib/voxel-berg";
 
 // The scale reference: a large container ship, about 45 m wide, with roughly 30 m of hull and

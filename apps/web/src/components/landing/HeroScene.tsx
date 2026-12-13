@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import type { Group, PerspectiveCamera } from "three";
 
 import { VoxelBerg } from "@/components/voxel/VoxelBerg";
-import { useReducedMotion } from "@/lib/use-reduced-motion";
+import { useReducedMotion } from "@/lib/use-media-query";
 import { buildVoxelBerg } from "@/lib/voxel-berg";
 
 const SKY = "#e9eef5";
