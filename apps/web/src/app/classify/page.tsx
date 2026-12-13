@@ -9,10 +9,10 @@ import type { Confusion, CvScore, ModelCard, VariantResult } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Classifier | Iceberg Tracker",
+  title: "Iceberg or ship",
 };
 
-const link = "text-ocean-dark underline decoration-border";
+const link = "link";
 
 function pm(mean: number, std: number, digits: number) {
   return `${mean.toFixed(digits)} ± ${std.toFixed(digits)}`;
@@ -31,14 +31,14 @@ function median(values: number[]) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mt-12">
-      <h2 className="text-2xl font-semibold tracking-tight text-ink">{title}</h2>
-      <div className="mt-4 space-y-4 leading-relaxed text-ink">{children}</div>
+      <h2 className="section-title">{title}</h2>
+      <div className="mt-4 space-y-4 text-[16px] leading-relaxed text-char">{children}</div>
     </section>
   );
 }
 
-const NUM = "whitespace-nowrap py-2.5 pr-4 text-ink last:pr-0 sm:pr-6";
-const NUM_HEAD = "small-label whitespace-nowrap pb-2 pr-4 last:pr-0 sm:pr-6";
+const NUM = "whitespace-nowrap py-2.5 pr-4 text-char last:pr-0 sm:pr-6";
+const NUM_HEAD = "mono-label whitespace-nowrap pb-2 pr-4 font-normal text-muted last:pr-0 sm:pr-6";
 
 function ScoreCells({ score, className = "" }: { score: CvScore; className?: string }) {
   return (
@@ -52,8 +52,8 @@ function ScoreCells({ score, className = "" }: { score: CvScore; className?: str
 function ScoreHead({ first }: { first: string }) {
   return (
     <thead>
-      <tr className="border-b border-border text-left">
-        <th className="small-label pb-2 pr-4 sm:pr-6">{first}</th>
+      <tr className="border-b-[1.5px] border-char text-left">
+        <th className="mono-label pb-2 pr-4 font-normal text-muted sm:pr-6">{first}</th>
         <th className={NUM_HEAD}>Log loss</th>
         <th className={NUM_HEAD}>Accuracy</th>
       </tr>
@@ -65,29 +65,29 @@ function ConfusionTable({ confusion }: { confusion: Confusion }) {
   const ships = confusion.ship_as_ship + confusion.ship_as_iceberg;
   const bergs = confusion.iceberg_as_ship + confusion.iceberg_as_iceberg;
   const cell = (n: number, of: number, right: boolean) => (
-    <td className={`px-4 py-3 text-right ${right ? "bg-ocean-light" : ""}`}>
-      <div className="text-xl font-semibold text-ink">{n.toLocaleString("en-GB")}</div>
-      <div className="text-xs text-ink-light">{((n / of) * 100).toFixed(1)}% of {of}</div>
+    <td className={`px-4 py-3 text-right ${right ? "bg-paper-2" : ""}`}>
+      <div className={`font-mono text-xl font-semibold ${right ? "text-ink" : "text-char"}`}>{n.toLocaleString("en-GB")}</div>
+      <div className="text-xs text-muted">{((n / of) * 100).toFixed(1)}% of {of}</div>
     </td>
   );
   return (
     <div className="overflow-x-auto">
       <table className="text-sm tabular-nums">
         <thead>
-          <tr className="border-b border-border">
+          <tr className="border-b-[1.5px] border-char">
             <th className="pb-2 pr-4" />
-            <th className="small-label px-4 pb-2 text-right">Called ship</th>
-            <th className="small-label px-4 pb-2 text-right">Called iceberg</th>
+            <th className="mono-label px-4 pb-2 text-right font-normal text-muted">Called ship</th>
+            <th className="mono-label px-4 pb-2 text-right font-normal text-muted">Called iceberg</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-border">
+        <tbody className="divide-y divide-rule">
           <tr>
-            <th className="small-label py-3 pr-4 text-left">Ship</th>
+            <th className="mono-label py-3 pr-4 text-left font-normal text-muted">Ship</th>
             {cell(confusion.ship_as_ship, ships, true)}
             {cell(confusion.ship_as_iceberg, ships, false)}
           </tr>
           <tr>
-            <th className="small-label py-3 pr-4 text-left">Iceberg</th>
+            <th className="mono-label py-3 pr-4 text-left font-normal text-muted">Iceberg</th>
             {cell(confusion.iceberg_as_ship, bergs, false)}
             {cell(confusion.iceberg_as_iceberg, bergs, true)}
           </tr>
@@ -102,19 +102,19 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
   const mistakes = card.confusion.ship_as_iceberg + card.confusion.iceberg_as_ship;
   return (
     <>
-      <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <dl className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-3">
         {[
           { label: "Accuracy", value: percent(chosen.accuracy_mean, chosen.accuracy_std) },
           { label: "Log loss", value: pm(chosen.log_loss_mean, chosen.log_loss_std, 3) },
           { label: "Labelled chips", value: card.n_chips.toLocaleString() },
         ].map(({ label, value }) => (
-          <div key={label} className="card p-5">
-            <div className="small-label">{label}</div>
-            <div className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-ink">{value}</div>
+          <div key={label} className="border-t-[1.5px] border-char pt-3">
+            <dt className="mono-label text-muted">{label}</dt>
+            <dd className="mt-2 font-mono text-[24px] font-semibold tabular-nums text-ink">{value}</dd>
           </div>
         ))}
-      </div>
-      <p className="mt-3 text-xs text-ink-light">
+      </dl>
+      <p className="mt-4 text-xs leading-relaxed text-muted">
         Mean ± standard deviation over {card.n_folds} cross-validation folds, for the chosen
         model. Every score on this page comes from chips the model did not train on. The chosen
         model was picked by these same scores, so its numbers are a little optimistic.
@@ -150,9 +150,9 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
           saw it.
         </p>
         <p>
-          <strong className="text-ink">Log loss</strong> rewards being right and confident and
+          <strong className="text-char">Log loss</strong> rewards being right and confident and
           punishes being wrong and confident. Always answering 50/50 scores 0.693; lower is
-          better. <strong className="text-ink">Accuracy</strong> counts how often the more
+          better. <strong className="text-char">Accuracy</strong> counts how often the more
           likely answer is right.
         </p>
         <p>
@@ -172,17 +172,17 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm tabular-nums">
             <ScoreHead first="Model" />
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-rule">
               <tr>
-                <td className="py-2.5 pr-4 text-ink sm:pr-6">Always the iceberg share</td>
+                <td className="py-2.5 pr-4 text-char sm:pr-6">Always the iceberg share</td>
                 <ScoreCells score={card.baselines.prior} />
               </tr>
               <tr>
-                <td className="py-2.5 pr-4 text-ink sm:pr-6">Logistic regression, 6 numbers</td>
+                <td className="py-2.5 pr-4 text-char sm:pr-6">Logistic regression, 6 numbers</td>
                 <ScoreCells score={card.baselines.logistic} />
               </tr>
-              <tr className="bg-ocean-light/50">
-                <td className="py-2.5 pr-4 font-medium text-ink sm:pr-6">The CNN</td>
+              <tr className="bg-paper-2">
+                <td className="py-2.5 pr-4 font-semibold text-char sm:pr-6">The CNN</td>
                 <ScoreCells score={chosen} />
               </tr>
             </tbody>
@@ -199,31 +199,29 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm tabular-nums">
             <thead>
-              <tr className="border-b border-border text-left">
-                <th className="small-label pb-2 pr-6">Variant</th>
+              <tr className="border-b-[1.5px] border-char text-left">
+                <th className="mono-label pb-2 pr-6 font-normal text-muted">Variant</th>
                 <th className={`${NUM_HEAD} hidden sm:table-cell`}>Log loss</th>
                 <th className={`${NUM_HEAD} hidden sm:table-cell`}>Accuracy</th>
                 <th className={`${NUM_HEAD} hidden sm:table-cell`}>Stopped at</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-rule">
               {card.variants.map((v) => (
-                <tr key={v.name} className={v.name === card.chosen_variant ? "bg-ocean-light/50" : ""}>
-                  <td className="py-2.5 pr-0 text-ink sm:pr-6">
+                <tr key={v.name} className={v.name === card.chosen_variant ? "bg-paper-2" : ""}>
+                  <td className="py-2.5 pr-0 text-char sm:pr-6">
                     {v.label}
                     {v.name === card.chosen_variant && (
-                      <span className="ml-2 whitespace-nowrap rounded-full bg-navy px-2 py-0.5 text-xs font-medium text-white">
-                        Chosen
-                      </span>
+                      <span className="tag ml-2 whitespace-nowrap px-2 py-0.5 text-[10px]">Chosen</span>
                     )}
-                    <div className="mt-1 text-xs text-ink-light sm:hidden">
+                    <div className="mt-1 text-xs text-muted sm:hidden">
                       Log loss {pm(v.log_loss_mean, v.log_loss_std, 3)} · accuracy{" "}
                       {percent(v.accuracy_mean, v.accuracy_std)} · stopped at epoch{" "}
                       {median(v.best_epochs)}
                     </div>
                   </td>
                   <ScoreCells score={v} className="hidden sm:table-cell" />
-                  <td className="hidden whitespace-nowrap py-2.5 text-ink-light sm:table-cell">
+                  <td className="hidden whitespace-nowrap py-2.5 text-muted sm:table-cell">
                     epoch {median(v.best_epochs)}
                   </td>
                 </tr>
@@ -333,17 +331,17 @@ export default async function ClassifyPage() {
   const chosen = card?.variants.find((v) => v.name === card.chosen_variant);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
-      <h1 className="text-4xl font-semibold tracking-tight text-ink">Iceberg or ship?</h1>
-      <p className="mt-6 text-lg leading-relaxed text-ink">
+    <div className="mx-auto w-full max-w-3xl px-[18px] pb-16 pt-4 min-[761px]:px-10 min-[761px]:pt-8">
+      <h1 className="page-title">Iceberg or ship?</h1>
+      <p className="mt-6 text-[19px] leading-relaxed text-char">
         On a radar image of the sea, an iceberg and a ship both show up as a bright speck. This
         page is about a small neural network that looks at a 75 by 75 pixel radar chip and says
         which one it is, and about how far to trust it.
       </p>
 
-      <aside className="mt-8 rounded-lg bg-tint-ice p-5">
-        <h2 className="text-base font-semibold text-ink">It does not classify the icebergs on the map</h2>
-        <p className="mt-2 text-sm text-ink">
+      <aside className="mt-8 rounded-[6px] border-[1.5px] border-char p-5">
+        <h2 className="mono-label text-char">It does not classify the icebergs on the map</h2>
+        <p className="mt-2 text-[15px] leading-relaxed text-char">
           Copernicus publishes each detection as a point with a position, a size and a few
           brightness numbers, not as an image, so there is nothing for this model to look at.
           Running it on live detections would mean downloading the Sentinel-1 scenes and
@@ -354,7 +352,7 @@ export default async function ClassifyPage() {
       {card && chosen ? (
         <Results card={card} chosen={chosen} />
       ) : (
-        <p role="status" className="card mt-10 p-5 text-sm text-ink-light">
+        <p role="status" className="mt-10 border-t-[1.5px] border-char pt-4 text-[15px] leading-relaxed text-char">
           The model&rsquo;s results could not be loaded: the data server did not answer. It
           sleeps when idle and can take a minute to wake up.{" "}
           <Link href="/classify" className="link">

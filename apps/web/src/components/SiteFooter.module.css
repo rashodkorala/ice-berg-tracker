@@ -2,7 +2,7 @@
 .foot {
   position: relative;
   background: #f6f1e5;
-  margin: 0 24px 24px;
+  margin: 40px 24px 24px;
   border-radius: 22px;
   overflow: hidden;
   color: #22336f;
@@ -70,6 +70,7 @@
 }
 .credit {
   grid-column: 1 / -1;
+  margin: 0 0 24px;
   max-width: 760px;
   font-size: 12px;
   line-height: 1.6;
@@ -112,7 +113,7 @@
 
 @media (max-width: 760px) {
   .foot {
-    margin: 0 10px 10px;
+    margin: 32px 10px 10px;
     border-radius: 16px;
   }
   .top {
@@ -126,8 +127,22 @@
   .art {
     margin-top: 0;
   }
+  /* The print is wide and short; on a phone, crop it to a taller strip so the two tags fit. */
+  .art img {
+    height: 220px;
+    object-fit: cover;
+    object-position: 30% bottom;
+  }
   .cap,
   .placeholder {
     font-size: 9px;
+  }
+  .cap {
+    right: 12px;
+    bottom: 12px;
+  }
+  .placeholder {
+    left: 12px;
+    bottom: 48px;
   }
 }

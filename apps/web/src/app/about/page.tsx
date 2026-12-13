@@ -5,13 +5,13 @@ import type { ReactNode } from "react";
 import { ProductId } from "@/components/ProductId";
 
 export const metadata: Metadata = {
-  title: "About | Iceberg Tracker",
+  title: "About",
 };
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
-    <section className="mt-12">
-      <h2 className="text-2xl font-semibold tracking-tight text-ink">{title}</h2>
+    <section className="mt-12 scroll-mt-6" id={id}>
+      <h2 className="section-title">{title}</h2>
       <div className="mt-4 space-y-4">{children}</div>
     </section>
   );
@@ -27,12 +27,12 @@ function External({ href, children }: { href: string; children: ReactNode }) {
 
 export default function AboutPage() {
   return (
-    <article className="mx-auto w-full max-w-2xl px-4 py-12 text-base leading-relaxed text-ink sm:px-6 sm:py-16">
-      <h1 className="text-4xl font-semibold tracking-tight">About the tracker</h1>
-      <p className="mt-6 text-lg leading-relaxed">
+    <article className="mx-auto w-full max-w-2xl px-[18px] pb-16 pt-4 text-[16px] leading-relaxed text-char min-[761px]:px-10 min-[761px]:pt-8">
+      <h1 className="page-title">About</h1>
+      <p className="mt-6 text-[19px] leading-relaxed">
         Every spring, icebergs calved off Greenland&rsquo;s glaciers drift south on the Labrador
         Current into iceberg alley, the stretch of ocean between Labrador, Newfoundland and the
-        Grand Banks. Iceberg Tracker puts them on a map, week by week, from space.
+        Grand Banks. Iceberg Observatory surveys them week by week, from space.
       </p>
 
       <Section title="Where the data comes from">
@@ -49,7 +49,7 @@ export default function AboutPage() {
       </Section>
 
       <Section title="How a detection reaches the map">
-        <ol className="list-decimal space-y-3 pl-6 marker:text-ink-light">
+        <ol className="list-decimal space-y-3 pl-6 marker:font-mono marker:text-sm marker:text-muted">
           <li>
             Every Sunday at 06:00 UTC a scheduled job downloads each feed&rsquo;s mosaic ending
             on Saturday, so weekly scans never overlap.
@@ -65,11 +65,11 @@ export default function AboutPage() {
           </li>
           <li>
             Each detection is named from its date and position, such as{" "}
-            <code className="break-words font-mono text-sm">NA-20261203-59.7349N-43.9336W</code>, so
+            <code className="break-all font-mono text-sm text-ink">NA-20261203-59.7349N-43.9336W</code>, so
             loading the same scan twice updates records instead of duplicating them.
           </li>
           <li>
-            The map shows the newest scan from Sentinel-1&rsquo;s IW mode. Detections from its
+            The atlas shows the newest scan from Sentinel-1&rsquo;s IW mode. Detections from its
             extra-wide (EW) mode and from RADARSAT are stored too. The feeds overlap, so one berg
             can appear in two or three of them, a little apart; they join the map once those
             detections can be merged.
@@ -94,15 +94,15 @@ export default function AboutPage() {
         <p>
           Length and footprint area come from the radar. Height does not: the berg card estimates
           it from length with the International Ice Patrol&rsquo;s North Atlantic size classes,
-          and says so. The 3D view draws an ellipse with the measured length and area at the
-          middle height of the class, beside a 300 m container ship for scale. It is an
-          illustration, not the berg&rsquo;s real shape.
+          and says so. The 3D view draws a rough berg as long as the measured length, as wide as
+          an ellipse with the measured area, and as tall as the middle of the class, beside a
+          300 m container ship for scale. It is an illustration, not the berg&rsquo;s real shape.
         </p>
       </Section>
 
       <Section title="Visitor photos">
         <p>
-          From a berg&rsquo;s detail view you can add a photo of it (JPEG, PNG or WebP). Photos
+          From a berg&rsquo;s card you can add a photo of it (JPEG, PNG or WebP). Photos
           are anonymous unless you add a name, appear straight away, and come from people, not the
           satellite. Abusive or infringing photos may be removed when reported.
         </p>
@@ -137,19 +137,19 @@ export default function AboutPage() {
         </p>
       </Section>
 
-      <Section title="Credits">
-        <p className="text-sm text-ink-light">
+      <Section title="Credits" id="credits">
+        <p className="text-sm text-muted">
           Generated using E.U. Copernicus Marine Service Information;{" "}
           <External href="https://doi.org/10.48670/moi-00129">doi.org/10.48670/moi-00129</External>.
           Land polygons &copy; OpenStreetMap contributors, available under the{" "}
           <External href="https://opendatacommons.org/licenses/odbl/">Open Database License</External>, from{" "}
-          <External href="https://osmdata.openstreetmap.de/data/land-polygons.html">osmdata.openstreetmap.de</External>.
-          Basemap tiles &copy; Esri, with data from Esri, HERE, Garmin and &copy; OpenStreetMap
+          <External href="https://osmdata.openstreetmap.de/data/land-polygons.html">osmdata.openstreetmap.de</External>;
+          the front page&rsquo;s chart of Iceberg Alley is drawn from them too. Basemap tiles &copy; Esri, with data from Esri, HERE, Garmin and &copy; OpenStreetMap
           contributors. Size classes from the{" "}
           <External href="https://www.navcen.uscg.gov/sites/default/files/pdf/iip/Iceberg_Formation.pdf">
             International Ice Patrol
           </External>
-          . Typefaces Google Sans and Google Sans Code, under the SIL Open Font License.
+          . Typefaces Google Sans, Google Sans Code and Big Shoulders, under the SIL Open Font License.
         </p>
       </Section>
     </article>
