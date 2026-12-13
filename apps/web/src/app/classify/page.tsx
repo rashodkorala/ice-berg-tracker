@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { LearningCurves } from "@/components/classify/LearningCurves";
@@ -5,6 +7,10 @@ import { fetchModelCard } from "@/lib/api";
 import type { Confusion, CvScore, ModelCard, VariantResult } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Classifier | Iceberg Tracker",
+};
 
 const link = "text-ocean-dark underline decoration-border";
 
@@ -24,9 +30,9 @@ function median(values: number[]) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-14">
-      <h2 className="border-b border-border pb-3 font-medium text-2xl text-ink">{title}</h2>
-      <div className="mt-4 space-y-4 text-ink-light">{children}</div>
+    <section className="mt-12">
+      <h2 className="text-2xl font-semibold tracking-tight text-ink">{title}</h2>
+      <div className="mt-4 space-y-4 leading-relaxed text-ink">{children}</div>
     </section>
   );
 }
@@ -60,7 +66,7 @@ function ConfusionTable({ confusion }: { confusion: Confusion }) {
   const bergs = confusion.iceberg_as_ship + confusion.iceberg_as_iceberg;
   const cell = (n: number, of: number, right: boolean) => (
     <td className={`px-4 py-3 text-right ${right ? "bg-ocean-light" : ""}`}>
-      <div className="font-medium text-xl text-ink">{n.toLocaleString()}</div>
+      <div className="text-xl font-semibold text-ink">{n.toLocaleString("en-GB")}</div>
       <div className="text-xs text-ink-light">{((n / of) * 100).toFixed(1)}% of {of}</div>
     </td>
   );
@@ -104,7 +110,7 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
         ].map(({ label, value }) => (
           <div key={label} className="card p-5">
             <div className="small-label">{label}</div>
-            <div className="mt-1 font-medium text-2xl text-ink">{value}</div>
+            <div className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-ink">{value}</div>
           </div>
         ))}
       </div>
@@ -206,7 +212,7 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
                   <td className="py-2.5 pr-0 text-ink sm:pr-6">
                     {v.label}
                     {v.name === card.chosen_variant && (
-                      <span className="ml-2 whitespace-nowrap rounded bg-ocean-dark px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-widest text-white">
+                      <span className="ml-2 whitespace-nowrap rounded-full bg-navy px-2 py-0.5 text-xs font-medium text-white">
                         Chosen
                       </span>
                     )}
@@ -327,21 +333,17 @@ export default async function ClassifyPage() {
   const chosen = card?.variants.find((v) => v.name === card.chosen_variant);
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-16">
-      <div className="small-label">Classifier</div>
-      <h1 className="mt-2 font-medium text-4xl text-ink">Iceberg or ship?</h1>
-      <p className="mt-6 text-ink-light">
+    <div className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+      <h1 className="text-4xl font-semibold tracking-tight text-ink">Iceberg or ship?</h1>
+      <p className="mt-6 text-lg leading-relaxed text-ink">
         On a radar image of the sea, an iceberg and a ship both show up as a bright speck. This
         page is about a small neural network that looks at a 75 by 75 pixel radar chip and says
         which one it is, and about how far to trust it.
       </p>
 
-      <aside className="card mt-8 border-l-4 border-l-ocean p-5">
-        <div className="small-label">What it is not</div>
-        <p className="mt-2 text-ink">
-          It does not classify the icebergs on the map.
-        </p>
-        <p className="mt-2 text-sm text-ink-light">
+      <aside className="mt-8 rounded-lg bg-tint-ice p-5">
+        <h2 className="text-base font-semibold text-ink">It does not classify the icebergs on the map</h2>
+        <p className="mt-2 text-sm text-ink">
           Copernicus publishes each detection as a point with a position, a size and a few
           brightness numbers, not as an image, so there is nothing for this model to look at.
           Running it on live detections would mean downloading the Sentinel-1 scenes and
@@ -352,9 +354,12 @@ export default async function ClassifyPage() {
       {card && chosen ? (
         <Results card={card} chosen={chosen} />
       ) : (
-        <p className="card mt-10 p-5 text-sm text-ink-light">
-          The results could not be loaded: the API did not answer. Try again in a minute; the
-          free server sleeps when idle.
+        <p role="status" className="card mt-10 p-5 text-sm text-ink-light">
+          The model&rsquo;s results could not be loaded: the data server did not answer. It
+          sleeps when idle and can take a minute to wake up.{" "}
+          <Link href="/classify" className="link">
+            Try again
+          </Link>
         </p>
       )}
 
