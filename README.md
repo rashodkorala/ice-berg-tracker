@@ -76,8 +76,8 @@ Two parts of it did no work:
 
 - Copernicus detections carry no identity, so every detection was also its own record in an `icebergs` collection, at 65 MB of data and 34 MB of indexes.
   The API now builds each iceberg from its detection in `observations`, the only store.
-- Each detection kept all 17 shapefile fields in `raw_data`, 216 of its 463 bytes.
-  Nothing read them, and the source files stay downloadable from Copernicus.
+- Each detection kept a copy of its own fields in `raw_data`, 216 of its 463 bytes.
+  Nothing read it.
 
 A one-off migration, `pnpm --filter api slim-database`, removes both from a database seeded before the change.
 
