@@ -1,5 +1,5 @@
 # Downloads the last ICEBERG_WEEKS weekly Copernicus Marine iceberg scans and upserts them
-# into MongoDB (same as `pnpm --filter api seed`).
+# into MongoDB (same as `pnpm --filter api seed`), dropping detections on land.
 # Repository secrets: MONGODB_URI, COPERNICUSMARINE_SERVICE_USERNAME,
 # COPERNICUSMARINE_SERVICE_PASSWORD (see README).
 
@@ -18,9 +18,15 @@ concurrency:
 jobs:
   seed:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A cache miss downloads 930 MB of OpenStreetMap land polygons before seeding.
+    timeout-minutes: 30
     permissions:
       contents: read
+    env:
+      # The land mask is built once from OpenStreetMap and kept in the Actions cache. Bump the
+      # key's version to rebuild it from the latest OpenStreetMap data.
+      LAND_MASK_CACHE_KEY: osm-land-mask-v1
+      LAND_MASK_PATH: ${{ github.workspace }}/apps/api/data/land_mask.parquet
     steps:
       - uses: actions/checkout@v4
 
@@ -42,6 +48,26 @@ jobs:
             echo "::error::Set repository secrets MONGODB_URI, COPERNICUSMARINE_SERVICE_USERNAME and COPERNICUSMARINE_SERVICE_PASSWORD (Settings > Secrets and variables > Actions)."
             exit 1
           fi
+
+      - name: Restore land mask
+        id: land-mask
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.LAND_MASK_PATH }}
+          key: ${{ env.LAND_MASK_CACHE_KEY }}
+
+      - name: Build land mask
+        if: steps.land-mask.outputs.cache-hit != 'true'
+        working-directory: apps/api
+        run: uv run --frozen --no-dev --group ingest python -m scripts.build_land_mask
+
+      # Saved straight away, so a failed seed further down does not lose the mask.
+      - name: Save land mask
+        if: steps.land-mask.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.LAND_MASK_PATH }}
+          key: ${{ env.LAND_MASK_CACHE_KEY }}
 
       - name: Seed MongoDB
         working-directory: apps/api
