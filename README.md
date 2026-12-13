@@ -23,7 +23,8 @@ Radar sees through cloud and polar night, so detection works year-round.
 Copernicus Marine (Sentinel-1 IW mosaics)
         │  weekly GitHub Action, Sunday 06:00 UTC
         ▼
-seed: download Saturday-ending mosaics → read shapefiles → drop ship-like detections → name → upsert
+seed: download Saturday-ending mosaics → read shapefiles → drop ship-like detections
+      → drop detections on land → name → upsert
         │
         ▼
 MongoDB Atlas (free tier) ──► FastAPI (Render) ──► Next.js + React-Leaflet + React Three Fiber (Render)
@@ -33,9 +34,11 @@ MongoDB Atlas (free tier) ──► FastAPI (Render) ──► Next.js + React-L
    The seed takes the ones ending on Saturdays, so weekly scans never overlap.
 2. Each detection is a point with position, area, length and radar backscatter.
    Detections within 2 km of a ship's AIS position are dropped, since they are most likely the ship.
-3. Detections have no IDs, so each gets a name from its date and position, such as `NA-20261203-59.7349N-43.9336W`.
+3. Detections on land are dropped too: Copernicus reports some islands and rocks as icebergs.
+   A detection goes if its point lies on or inside an OpenStreetMap land polygon.
+4. Detections have no IDs, so each gets a name from its date and position, such as `NA-20261203-59.7349N-43.9336W`.
    Re-running the seed updates the same records instead of duplicating them.
-4. The API serves only the newest scan to the map; all of 2026 stays in the database for analysis.
+5. The API serves only the newest scan to the map; all of 2026 stays in the database for analysis.
 
 ## Build notes
 
@@ -66,6 +69,22 @@ Backfilling all of 2026 (221,024 detections) failed twice before it worked:
   Doing it in blocks of 512 rows cut that to 0.6 GB with identical output.
 
 The full year fits in about 116 MB of Atlas's 512 MB free tier.
+
+### Islands reported as icebergs
+
+Some "icebergs" on the map sat in the same place week after week.
+Checked against OpenStreetMap's land polygons, 2,432 of the 221,024 detections of 2026 (1.1%) lie on land, and 81% of those repeat at the same spot for three weeks or more.
+Spot checks on satellite imagery showed islands and rocks.
+
+- **Which coastline.** The GSHHG shoreline put a detection on land where satellite imagery shows open water, so the filter uses OpenStreetMap.
+- **No buffer.** Dropping everything within 100 m of land would remove about 4,400 more detections, and some of them are real bergs grounded near the coast.
+  The test is exact: a detection goes only if its point is on or inside a land polygon.
+- **No simplification.** Simplifying the coastline by about 6 m changed 61 answers, so the polygons keep every vertex.
+- **Reading only what a scan needs.** The 538,106 polygons north of 40N take 363 MB.
+  They are stored by 1-degree tile, and the seed reads only the tiles around a scan's detections: about a tenth of the file for one week, and 0.6 seconds for all 221,024 detections of 2026.
+
+Older seeds stored those detections, so `pnpm --filter api drop-land-detections` counts them and `--apply` removes them.
+An iceberg left with no detection in water is deleted; one that still has some is moved to its newest one.
 
 ### Removing a feature because the data could not support it
 
@@ -126,7 +145,7 @@ Training code is in [`ml/`](ml/README.md); the build guide is [docs/plans/2026-1
 | Part | Technology |
 | --- | --- |
 | Backend (`apps/api`) | Python, FastAPI, Motor (async MongoDB), pandas, uv |
-| Ingest | `copernicusmarine` toolbox, pyshp, GitHub Actions |
+| Ingest | `copernicusmarine` toolbox, pyshp, Shapely, PyArrow, GitHub Actions |
 | Database | MongoDB Atlas (M0 free tier) |
 | Frontend (`apps/web`) | Next.js 15, Tailwind, React-Leaflet, React Three Fiber, Recharts |
 | Classifier | PyTorch for training (`ml/`), ONNX Runtime for serving |
@@ -144,11 +163,15 @@ cd apps/api && uv sync --group ingest && cd ../..
 ```
 
 ```bash
+pnpm --filter api land-mask     # build the land mask once: downloads 930 MB from OpenStreetMap
 pnpm seed                       # fetch the last ICEBERG_WEEKS weekly scans (default 4)
 pnpm dev                        # API on :8000, web on :3000
 ```
 
-Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm seed:wipe` (drop and reseed).
+The seed refuses to run without the land mask, which goes to `apps/api/data/land_mask.parquet` unless `LAND_MASK_PATH` says otherwise.
+Pass `--osm-zip <path>` to build it from a `land-polygons-split-4326.zip` you already downloaded.
+
+Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them).
 
 ## Deploy
 
@@ -157,6 +180,9 @@ The API only reads MongoDB, so on Render it needs `MONGODB_URI` and nothing from
 
 The weekly seed runs from [`.github/workflows/seed-copernicus.yml`](.github/workflows/seed-copernicus.yml) and needs three repository secrets: `MONGODB_URI`, `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD`.
 Atlas must accept connections from Render and from GitHub Actions runners.
+The workflow keeps the land mask in the Actions cache under the key `osm-land-mask-v1`.
+When the cache misses, it builds the mask from a fresh OpenStreetMap download first.
+To rebuild it from newer OpenStreetMap data, bump the key's version in the workflow.
 
 Photo uploads (`POST /api/icebergs/{name}/photos`) need an S3-compatible bucket: set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `S3_BUCKET` on the API, plus `S3_ENDPOINT_URL` and `S3_PUBLIC_BASE_URL` for R2 or a CDN.
 Without them, uploads return `503` and the site runs radar-only.
@@ -165,6 +191,7 @@ Without them, uploads return `503` and the site runs radar-only.
 
 Generated using E.U. Copernicus Marine Service Information; <https://doi.org/10.48670/moi-00129>.
 Dataset `cmems_sat-si_arc_berg-point_nrt_iw_d`: Sentinel-1 IW SAR iceberg detections over the Arctic and NW Atlantic.
+Land polygons © OpenStreetMap contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/), from [osmdata.openstreetmap.de](https://osmdata.openstreetmap.de/data/land-polygons.html).
 Basemap tiles © Esri, with data from Esri, HERE, Garmin and © OpenStreetMap contributors.
 
 Built by Rashod in Newfoundland ([rashodkorala.com](https://www.rashodkorala.com) · [hello@rashodkorala.com](mailto:hello@rashodkorala.com) · [@rashodkorala](https://github.com/rashodkorala)).
