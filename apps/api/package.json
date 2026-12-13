@@ -10,6 +10,7 @@
     "seed:wipe": "uv run --group ingest python -m scripts.seed_db --wipe",
     "land-mask": "uv run --group ingest python -m scripts.build_land_mask",
     "drop-land-detections": "uv run --group ingest python -m scripts.drop_land_detections",
+    "slim-database": "uv run --group ingest python -m scripts.slim_database",
     "test": "uv run --group ingest pytest",
     "lint": "uv run ruff check ."
   }
