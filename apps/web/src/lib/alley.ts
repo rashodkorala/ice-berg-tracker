@@ -148,7 +148,9 @@ export function observationSentence(obs: Observation): string {
   }
   const { count, nearest, allNorthOfIsland } = obs;
   let s = `${capitalise(sayCount(count))} iceberg${count === 1 ? "" : "s"} detected along the coast this week`;
-  if (allNorthOfIsland) s += count === 1 ? ", north of the island of Newfoundland." : ", all of them north of the island of Newfoundland.";
-  else s += ".";
+  if (allNorthOfIsland) {
+    const which = count === 1 ? "" : count === 2 ? "both of them " : "all of them ";
+    s += `, ${which}north of the island of Newfoundland.`;
+  } else s += ".";
   return `${s} The nearest to a town is about ${Math.round(nearest.km)} km off ${townName(nearest.town)}.`;
 }
