@@ -1,67 +1,26 @@
 """The cleanup script removes stored detections on land, offline.
 
-The collections are replaced by an in-memory stand-in that applies the script's
-DeleteOne and UpdateOne operations the way MongoDB would.
+The collections are replaced by the in-memory stand-in in tests/fake_mongo.py.
 """
 from __future__ import annotations
 
 import argparse
-import copy
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from bson import ObjectId
-from pymongo import DeleteOne, UpdateOne
 
 from app.config import get_settings
 from app.models import LatestObservation, Observation
 from scripts import drop_land_detections
 from scripts.drop_land_detections import drop_land_detections as run_cleanup
+from tests.fake_mongo import FakeCollection
 from tests.land import ISLAND_LAT, ISLAND_LON, square, write_mask
 
 WATER = (55.0, -50.0)
 ISLAND = (ISLAND_LAT, ISLAND_LON)
-
-
-class FakeCollection:
-    """The parts of a Motor collection the script uses, over documents held in memory."""
-
-    def __init__(self, docs: list[dict[str, Any]]) -> None:
-        self.docs = copy.deepcopy(docs)
-
-    def find(self, filter: dict[str, Any], projection: dict[str, Any] | None = None):
-        async def cursor():
-            for doc in [d for d in self.docs if _matches(d, filter)]:
-                yield copy.deepcopy(doc)
-
-        return cursor()
-
-    async def bulk_write(self, ops: list[UpdateOne | DeleteOne], ordered: bool = True):
-        deleted = modified = 0
-        for op in ops:
-            # pymongo keeps an operation's filter and update in these attributes.
-            found = next((d for d in self.docs if _matches(d, op._filter)), None)
-            if found is None:
-                continue
-            if isinstance(op, DeleteOne):
-                self.docs.remove(found)
-                deleted += 1
-            else:
-                found.update(op._doc["$set"])
-                modified += 1
-        return SimpleNamespace(deleted_count=deleted, modified_count=modified, upserted_count=0)
-
-
-def _matches(doc: dict[str, Any], filter: dict[str, Any]) -> bool:
-    for key, wanted in filter.items():
-        if isinstance(wanted, dict):
-            if doc.get(key) not in wanted["$in"]:
-                return False
-        elif doc.get(key) != wanted:
-            return False
-    return True
 
 
 def _observation(name: str, day: int, where: tuple[float, float]) -> dict[str, Any]:
