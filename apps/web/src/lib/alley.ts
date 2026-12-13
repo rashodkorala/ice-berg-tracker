@@ -109,6 +109,32 @@ export function inFocus(positions: Position[]): Position[] {
   return positions.filter((p) => projectToFocus(p.lat, p.lon) !== null);
 }
 
+/** How many of these icebergs are off the coast of Newfoundland and Labrador: the count the front page shows. */
+export function countOffCoast(icebergs: Iceberg[]): number {
+  return inFocus(positionsOf(icebergs)).length;
+}
+
+/**
+ * What the map's coast view frames, as [[south, west], [north, east]]: the six towns and this week's
+ * bergs off the coast (the ones `countOffCoast` counts), so the view shows the subject rather than the
+ * whole focus box.
+ */
+export function coastSubjectBounds(icebergs: Iceberg[]): [[number, number], [number, number]] {
+  const points = [
+    ...TOWNS.map((t) => {
+      const [, , lat, lon] = townPlace(t);
+      return { lat, lon };
+    }),
+    ...inFocus(positionsOf(icebergs)),
+  ];
+  const lats = points.map((p) => p.lat);
+  const lons = points.map((p) => p.lon);
+  return [
+    [Math.min(...lats), Math.min(...lons)],
+    [Math.max(...lats), Math.max(...lons)],
+  ];
+}
+
 // Latitude of Cape Norman, the northern tip of the island of Newfoundland.
 const ISLAND_NORTH_TIP_LAT = 51.65;
 

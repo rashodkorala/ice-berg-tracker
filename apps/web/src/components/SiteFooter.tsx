@@ -25,6 +25,7 @@ const DATA_LINKS = [
 const PROJECT_LINKS = [
   { href: "https://github.com/rashodkorala/ice-berg-tracker", label: "Source on GitHub" },
   { href: "/about", label: "How it works" },
+  { href: "/classify", label: "Iceberg or ship" },
   { href: "/about#credits", label: "Credits" },
 ];
 
@@ -79,7 +80,7 @@ export function SiteFooter() {
           <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noreferrer">
             Open Database License
           </a>
-          . Atlas basemap &copy; Esri.
+          . Map basemap &copy; Esri.
         </p>
       </div>
       <div className={styles.art}>

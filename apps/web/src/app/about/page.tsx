@@ -69,7 +69,7 @@ export default function AboutPage() {
             loading the same scan twice updates records instead of duplicating them.
           </li>
           <li>
-            The atlas shows the newest scan from Sentinel-1&rsquo;s IW mode. Detections from its
+            The map shows the newest scan from Sentinel-1&rsquo;s IW mode. Detections from its
             extra-wide (EW) mode and from RADARSAT are stored too. The feeds overlap, so one berg
             can appear in two or three of them, a little apart; they join the map once those
             detections can be merged.

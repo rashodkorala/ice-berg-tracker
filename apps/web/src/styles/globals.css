@@ -8,7 +8,7 @@
 
 :root {
   color-scheme: light;
-  /* The navbar's height, so the landing chart can run under it and the atlas can fill the rest. */
+  /* The navbar's height, so the landing chart can run under it and the map page can fill the rest. */
   --nav-h: 58px;
 }
 

@@ -12,10 +12,11 @@ Radar sees through cloud and polar night, so detection works year-round.
 
 - **Front page:** a survey poster of Iceberg Alley, the coast from Hopedale to Torbay, with this week's detections on an OpenStreetMap chart and an observation computed from them: how many, how far south, and the nearest to a town.
   The chart's coastline and distance rings come from `apps/api/scripts/build_alley_chart.py`.
-- **Atlas** (`/map`): every iceberg Sentinel-1 IW detected in the latest weekly scan, sized by its radar footprint.
+- **Map** (`/map`): every iceberg Sentinel-1 IW detected in the latest weekly scan, sized by its radar footprint.
+  It opens on the coast of Newfoundland and Labrador, with a button to show the whole survey, and its header gives both counts.
 - **Berg card and 3D size view:** click a berg for a specimen card with its International Ice Patrol size class, length, area, date, satellite and nearest town.
   The 3D plate draws a rough berg with ink outlines beside a 300 m container ship: its length is the radar's, its width matches the radar's area, and its height is the middle of the size class, so the plate is labelled illustrative.
-- **Weekly report** (`/dashboard`): how many bergs, which size classes, and how far north, for the latest scan.
+- **Weekly report** (`/dashboard`): how many bergs off the coast and in the whole survey, which size classes, and how far north, for the latest scan.
 - **Community photos:** visitors can attach a photo to a berg, stored in S3-compatible storage.
 - **Iceberg or ship classifier:** a small CNN that looks at a 75 by 75 pixel radar chip and says which one it is, with a [write-up page](https://iceberg-tracker-web.onrender.com/classify) on how far to trust it.
   It does not classify the bergs on the map: Copernicus gives points, not images.
