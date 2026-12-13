@@ -147,13 +147,11 @@ export default function BergCard({ iceberg, onClose }: BergCardProps) {
               </tr>
               <tr>
                 <th scope="row">Seen</th>
-                <td>{formatDateTime(obs.observed_at)}</td>
-                <td />
+                <td colSpan={2}>{formatDateTime(obs.observed_at)}</td>
               </tr>
               <tr>
                 <th scope="row">Satellite</th>
-                <td>{formatFeed(obs.feed)}</td>
-                <td />
+                <td colSpan={2}>{formatFeed(obs.feed)}</td>
               </tr>
             </tbody>
           </table>

@@ -86,7 +86,8 @@
 .facts td:nth-child(2) {
   font-weight: 600;
 }
-.facts td:last-child {
+/* The note column ("radar", "estimated"); rows without a note span their value across it. */
+.facts td + td {
   text-align: right;
   color: #62666d;
   font-size: 12px;
