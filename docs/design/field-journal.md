@@ -139,10 +139,25 @@ The 3D plate (`apps/web/src/lib/berg-plate.ts`, plain three.js) is an illustrati
 It renders only on a drag or a resize.
 The icon rows are one component (`apps/web/src/components/berg-card/BergCardIcons.tsx`) so hand-drawn SVGs on the same 54 by 40 box can replace them in one place.
 
+## The footer print
+
+The footer ends in the owner's photograph of Torbay, printed as a two-colour dither in `ink` on paper.
+The file is `apps/web/public/img/footer-torbay.png`, 1100 by 440 px, and its path is the one constant `FOOTER_IMAGE` in `apps/web/src/components/SiteFooter.tsx`.
+The source photograph is the owner's own and is kept outside the repo.
+The print was made from `apps/api` with:
+
+```
+uv run python scripts/dither_print.py <the owner's photograph> ../web/public/img/footer-torbay.png 1100 --crop 5:2 --at 0.5:1 --local 80 --gamma 0.55
+```
+
+The crop is the full width of the photograph from the treeline down to the sea, and it prints about 36% ink.
+The caption reads "Torbay · 47.66° N 52.73° W", the town's coordinates from the landing chart, not the spot where the camera stood.
+The print is never shown smaller than its own pixels, because shrinking a dither drops its dots.
+In a footer narrower than 1100px it shows at its own pixels, centred and cut at the sides, and on phones it is cut to its lower 340px.
+In a wider footer it is scaled up to fill the width.
+
 ## Not yet confirmed by the owner
 
-- The footer photo: `public/img/footer-harbour.png` is a placeholder, marked as one on the page.
-  The source is one constant, `FOOTER_IMAGE` in `apps/web/src/components/SiteFooter.tsx`; set `FOOTER_IMAGE_IS_PLACEHOLDER` to false with the real photo, dithered with `apps/api/scripts/dither_print.py` at 1100 px wide.
 - The three line icons on the berg card, which the owner will hand-draw.
 - The map basemap: Esri's light grey canvas, tinted toward paper with a CSS filter.
 - The places the berg card measures distance from, listed in `apps/web/src/lib/places.ts`.
