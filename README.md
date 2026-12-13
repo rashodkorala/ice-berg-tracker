@@ -1,7 +1,7 @@
-# Iceberg Tracker
+# Iceberg Observatory
 
 Every spring, icebergs calved off Greenland's glaciers drift south on the Labrador Current into "iceberg alley", the stretch of ocean between Labrador, Newfoundland and the Grand Banks.
-Iceberg Tracker puts them on a map, week by week, from space.
+Iceberg Observatory surveys them week by week, from space.
 
 **Live:** [iceberg-tracker-web.onrender.com](https://iceberg-tracker-web.onrender.com)
 
@@ -10,11 +10,12 @@ Radar sees through cloud and polar night, so detection works year-round.
 
 ## What it does
 
-- **Front page:** what the site shows and how a detection reaches the map, with the latest scan's count and date from the API.
-- **Map** (`/map`): every iceberg Sentinel-1 IW detected in the latest weekly scan, sized by its radar footprint.
-- **Berg card and 3D size view:** click a berg for its International Ice Patrol size class, length, area, date and satellite.
-  The 3D view draws it in blocks beside a 300 m container ship: the outline matches the radar's length and area, and the height is the middle of the size class, so the view is labelled illustrative.
-- **Dashboard:** how many bergs, which size classes, and how far north, for the latest scan.
+- **Front page:** a survey poster of Iceberg Alley, the coast from Hopedale to Torbay, with this week's detections on an OpenStreetMap chart and an observation computed from them: how many, how far south, and the nearest to a town.
+  The chart's coastline and distance rings come from `apps/api/scripts/build_alley_chart.py`.
+- **Atlas** (`/map`): every iceberg Sentinel-1 IW detected in the latest weekly scan, sized by its radar footprint.
+- **Berg card and 3D size view:** click a berg for a specimen card with its International Ice Patrol size class, length, area, date, satellite and nearest town.
+  The 3D plate draws a rough berg with ink outlines beside a 300 m container ship: its length is the radar's, its width matches the radar's area, and its height is the middle of the size class, so the plate is labelled illustrative.
+- **Weekly report** (`/dashboard`): how many bergs, which size classes, and how far north, for the latest scan.
 - **Community photos:** visitors can attach a photo to a berg, stored in S3-compatible storage.
 - **Iceberg or ship classifier:** a small CNN that looks at a 75 by 75 pixel radar chip and says which one it is, with a [write-up page](https://iceberg-tracker-web.onrender.com/classify) on how far to trust it.
   It does not classify the bergs on the map: Copernicus gives points, not images.
@@ -29,7 +30,7 @@ seed: download each feed's Saturday-ending mosaics → read shapefiles
       → drop ship-like detections → drop detections on land → name → tag feed → upsert
         │
         ▼
-MongoDB Atlas (free tier) ──► FastAPI (Render) ──► Next.js + React-Leaflet + React Three Fiber (Render)
+MongoDB Atlas (free tier) ──► FastAPI (Render) ──► Next.js + React-Leaflet + three.js (Render)
 ```
 
 1. Copernicus publishes three iceberg detection feeds: Sentinel-1 IW, Sentinel-1 EW and the RADARSAT Constellation (RCM).
@@ -163,9 +164,9 @@ Training code is in [`ml/`](ml/README.md); the build guide is [docs/plans/2026-1
 | Backend (`apps/api`) | Python, FastAPI, Motor (async MongoDB), pandas, uv |
 | Ingest | `copernicusmarine` toolbox, pyshp, Shapely, PyArrow, GitHub Actions |
 | Database | MongoDB Atlas (M0 free tier) |
-| Frontend (`apps/web`) | Next.js 15, Tailwind, React-Leaflet, React Three Fiber, Recharts; Google Sans (SIL Open Font License, self-hosted) |
+| Frontend (`apps/web`) | Next.js 15, Tailwind, React-Leaflet, three.js, Recharts; Google Sans, Google Sans Code and Big Shoulders (SIL Open Font License, self-hosted). Design rules: [docs/design/field-journal.md](docs/design/field-journal.md) |
 | Classifier | PyTorch for training (`ml/`), ONNX Runtime for serving |
-| Basemap | Esri World Light Gray Canvas |
+| Basemap | Esri World Light Gray Canvas, warmed toward the paper colour |
 | Hosting | Render (API and web), Turborepo + pnpm monorepo |
 
 ## Run it locally
