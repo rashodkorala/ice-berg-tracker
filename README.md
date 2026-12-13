@@ -68,7 +68,18 @@ Backfilling all of 2026 (221,024 detections) failed twice before it worked:
 - Summer scans hold over 13,000 detections, and comparing every pair across weeks needed 8.2 GB of memory.
   Doing it in blocks of 512 rows cut that to 0.6 GB with identical output.
 
-The full year fits in about 116 MB of Atlas's 512 MB free tier.
+### One copy of each detection
+
+As the first seeds stored it, the year took 237 MB of Atlas's 512 MB free tier: 167 MB of documents and 69 MB of indexes.
+Two more Copernicus feeds would add about 1.8 times as many rows, so the store had to shrink first.
+Two parts of it did no work:
+
+- Copernicus detections carry no identity, so every detection was also its own record in an `icebergs` collection, at 65 MB of data and 34 MB of indexes.
+  The API now builds each iceberg from its detection in `observations`, the only store.
+- Each detection kept all 17 shapefile fields in `raw_data`, 216 of its 463 bytes.
+  Nothing read them, and the source files stay downloadable from Copernicus.
+
+A one-off migration, `pnpm --filter api slim-database`, removes both from a database seeded before the change.
 
 ### Islands reported as icebergs
 
@@ -84,7 +95,6 @@ Spot checks on satellite imagery showed islands and rocks.
   They are stored by 1-degree tile, and the seed reads only the tiles around a scan's detections: about a tenth of the file for one week, and 0.6 seconds for all 221,024 detections of 2026.
 
 Older seeds stored those detections, so `pnpm --filter api drop-land-detections` counts them and `--apply` removes them.
-An iceberg left with no detection in water is deleted; one that still has some is moved to its newest one.
 
 ### Removing a feature because the data could not support it
 
@@ -171,7 +181,7 @@ pnpm dev                        # API on :8000, web on :3000
 The seed refuses to run without the land mask, which goes to `apps/api/data/land_mask.parquet` unless `LAND_MASK_PATH` says otherwise.
 Pass `--osm-zip <path>` to build it from a `land-polygons-split-4326.zip` you already downloaded.
 
-Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them).
+Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them), `pnpm --filter api slim-database` (one-off migration, see below).
 
 ## Deploy
 
@@ -183,6 +193,10 @@ Atlas must accept connections from Render and from GitHub Actions runners.
 The workflow keeps the land mask in the Actions cache under the key `osm-land-mask-v1`.
 When the cache misses, it builds the mask from a fresh OpenStreetMap download first.
 To rebuild it from newer OpenStreetMap data, bump the key's version in the workflow.
+
+A database seeded before `observations` became the only store needs the one-off `slim-database` migration.
+Deploy the API first, then run the migration: the API before it reads the `icebergs` collection that the migration drops.
+[`apps/api/README.md`](apps/api/README.md#one-off-migration-slim-the-database) has the steps.
 
 Photo uploads (`POST /api/icebergs/{name}/photos`) need an S3-compatible bucket: set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `S3_BUCKET` on the API, plus `S3_ENDPOINT_URL` and `S3_PUBLIC_BASE_URL` for R2 or a CDN.
 Without them, uploads return `503` and the site runs radar-only.
