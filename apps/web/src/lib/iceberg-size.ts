@@ -15,8 +15,10 @@ const SQ_METRES_PER_SQ_NM = METRES_PER_NM * METRES_PER_NM;
 export interface SizeClass {
   /** "Medium iceberg", "Bergy bit". */
   name: string;
-  /** The class holds waterline lengths below this, in metres; null for the open-ended last class. */
-  lengthBelowM: number | null;
+  /** "Medium", "Bergy bit": for chart axes. */
+  shortName: string;
+  /** Longest length in the class, in whole metres; null for the open-ended last class. */
+  maxLengthM: number | null;
   minHeightM: number;
   /** Null for the open-ended last class. */
   maxHeightM: number | null;
@@ -24,24 +26,25 @@ export interface SizeClass {
   modelHeightM: number;
 }
 
-// The IIP table, in order of length. IIP gives whole-metre ranges (small 15 to 60 m, medium
-// 61 to 120 m), so a length between two ranges, such as 60.5 m, falls in the smaller class.
-// Large ends at 200 m and very large starts above it. IIP lists "Large" as 46 to 76 m high and "Very large" as
+// The IIP table, in order of length. IIP gives whole-metre ranges (growler under 5 m, small
+// 15 to 60 m, medium 61 to 120 m), so a length is rounded to the metre before it is classed.
+// IIP lists "Large" as 46 to 76 m high and "Very large" as
 // more than 75 m; both are kept as published. "Very large" has no upper bound, so its model is
 // drawn at 100 m: tall for the North Atlantic, where IIP calls bergs over 1 km long unusual.
 export const SIZE_CLASSES: readonly SizeClass[] = [
-  { name: "Growler", lengthBelowM: 5, minHeightM: 0, maxHeightM: 1, modelHeightM: 0.5 },
-  { name: "Bergy bit", lengthBelowM: 15, minHeightM: 1, maxHeightM: 5, modelHeightM: 3 },
-  { name: "Small iceberg", lengthBelowM: 61, minHeightM: 5, maxHeightM: 15, modelHeightM: 10 },
-  { name: "Medium iceberg", lengthBelowM: 121, minHeightM: 16, maxHeightM: 45, modelHeightM: 30.5 },
-  { name: "Large iceberg", lengthBelowM: 200, minHeightM: 46, maxHeightM: 76, modelHeightM: 61 },
-  { name: "Very large iceberg", lengthBelowM: null, minHeightM: 75, maxHeightM: null, modelHeightM: 100 },
+  { name: "Growler", shortName: "Growler", maxLengthM: 4, minHeightM: 0, maxHeightM: 1, modelHeightM: 0.5 },
+  { name: "Bergy bit", shortName: "Bergy bit", maxLengthM: 14, minHeightM: 1, maxHeightM: 5, modelHeightM: 3 },
+  { name: "Small iceberg", shortName: "Small", maxLengthM: 60, minHeightM: 5, maxHeightM: 15, modelHeightM: 10 },
+  { name: "Medium iceberg", shortName: "Medium", maxLengthM: 120, minHeightM: 16, maxHeightM: 45, modelHeightM: 30.5 },
+  { name: "Large iceberg", shortName: "Large", maxLengthM: 200, minHeightM: 46, maxHeightM: 76, modelHeightM: 61 },
+  { name: "Very large iceberg", shortName: "Very large", maxLengthM: null, minHeightM: 75, maxHeightM: null, modelHeightM: 100 },
 ];
 
 /** The IIP class for a waterline length; null when the length was not measured. */
 export function sizeClassForLength(lengthM: number | null): SizeClass | null {
   if (lengthM == null || !(lengthM > 0)) return null;
-  return SIZE_CLASSES.find((c) => c.lengthBelowM == null || lengthM < c.lengthBelowM) ?? null;
+  const metres = Math.round(lengthM);
+  return SIZE_CLASSES.find((c) => c.maxLengthM == null || metres <= c.maxLengthM) ?? null;
 }
 
 /** The class's typical height above water: "About 16 to 45 m", "More than 75 m". */
