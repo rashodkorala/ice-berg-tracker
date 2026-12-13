@@ -193,12 +193,18 @@ pnpm dev                        # API on :8000, web on :3000
 The seed refuses to run without the land mask, which goes to `apps/api/data/land_mask.parquet` unless `LAND_MASK_PATH` says otherwise.
 Pass `--osm-zip <path>` to build it from a `land-polygons-split-4326.zip` you already downloaded.
 
-Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm --filter web lint` (ESLint), `pnpm --filter web typecheck`, `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them), `pnpm --filter api slim-database` and `pnpm --filter api tag-iw-feed` (one-off migrations, see below).
+Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm --filter web lint` (ESLint), `pnpm --filter web typecheck`, `pnpm --filter web test` (the proxy's visitor header rules; needs Node.js 22.18+ to run TypeScript directly), `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them), `pnpm --filter api slim-database` and `pnpm --filter api tag-iw-feed` (one-off migrations, see below).
 
 ## Deploy
 
 [`render.yaml`](render.yaml) defines two Render web services: the FastAPI API and the Next.js site, which proxies `/api/*` to the API.
 The API only reads MongoDB, so on Render it needs `MONGODB_URI` and nothing from Copernicus.
+The site can also run on Vercel with `apps/web` as the project root.
+
+The API rate-limits each visitor's address, but requests through the site's `/api/*` proxy all reach it from the site's own address.
+So the site names the visitor in a header and proves it is the site with `API_PROXY_SECRET`, which must be the same value on the API and on every host that runs the site.
+The site picks the header it reads the visitor from by host: `CF-Connecting-IP` on Render (which sets `RENDER=true`), where Cloudflare sets it and refuses one a visitor sends, and `X-Forwarded-For` on Vercel (which sets `VERCEL=1` when the project exposes system environment variables), where Vercel overwrites whatever a visitor sends.
+On any other host, or a host without the secret, the site names no visitor and the API counts all of that host's visitors as one.
 
 The weekly seed runs from [`.github/workflows/seed-copernicus.yml`](.github/workflows/seed-copernicus.yml) and needs three repository secrets: `MONGODB_URI`, `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD`.
 Atlas must accept connections from Render and from GitHub Actions runners.
