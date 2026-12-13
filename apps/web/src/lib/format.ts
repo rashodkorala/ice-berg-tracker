@@ -44,11 +44,10 @@ export function formatCount(n: number): string {
   return COUNT_FORMAT.format(n);
 }
 
-/** Footprint area: m² to the nearest 100 below 0.1 km², km² above. */
+/** Footprint area in m², to the nearest 100: one unit everywhere, so values compare at a glance. */
 export function formatArea(sqnm: number | null | undefined): string {
   if (sqnm == null || Number.isNaN(sqnm)) return "Not measured";
   const sqm = sqnm * SQ_M_PER_SQ_NM;
-  if (sqm >= 100_000) return `${(sqm / 1_000_000).toFixed(2)} km²`;
   return `${formatCount(Math.max(100, Math.round(sqm / 100) * 100))} m²`;
 }
 
