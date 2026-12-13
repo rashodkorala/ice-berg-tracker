@@ -110,7 +110,7 @@ function Dashboard({ icebergs, scan }: { icebergs: Iceberg[]; scan: ScanSummary 
                   <tr key={berg.name}>
                     <td className="px-4 py-3">
                       <div className="font-medium text-ink">{size.sizeClass?.name ?? "Iceberg"}</div>
-                      <div className="mt-0.5 break-all font-mono text-xs text-ink-light">{berg.name}</div>
+                      <div className="mt-0.5 break-words font-mono text-xs text-ink-light">{berg.name}</div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-ink">{formatArea(obs.area_sqnm)}</td>
                     <td className="whitespace-nowrap px-4 py-3 text-right text-ink">

@@ -92,7 +92,7 @@ export function IcebergMarker({ iceberg, onInspect }: IcebergMarkerProps) {
           >
             Size in 3D and photos
           </button>
-          <p className="mt-2 break-all font-mono text-xs leading-snug text-ink-light">{iceberg.name}</p>
+          <p className="mt-2 break-words font-mono text-xs leading-snug text-ink-light">{iceberg.name}</p>
         </div>
       </Popup>
     </CircleMarker>

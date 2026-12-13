@@ -215,7 +215,7 @@ export default function IcebergSizeModal({ iceberg, onClose }: IcebergSizeModalP
             <h2 id="berg-title" className="text-2xl font-semibold tracking-tight text-ink">
               {size.sizeClass?.name ?? "Iceberg"}
             </h2>
-            <p className="mt-1 break-all font-mono text-xs text-ink-light">{iceberg.name}</p>
+            <p className="mt-1 break-words font-mono text-xs text-ink-light">{iceberg.name}</p>
           </div>
           <button
             ref={closeButton}
