@@ -1,5 +1,5 @@
 /**
- * Derived metrics for dashboards — pure functions usable on the server.
+ * Derived metrics for dashboards: pure functions usable on the server.
  */
 import type { Iceberg } from "@/lib/types";
 

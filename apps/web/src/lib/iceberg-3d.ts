@@ -1,7 +1,7 @@
 /**
  * Convert sensor fields into metres and normalised Three.js scale factors.
  * The mesh is a 1×1×1 unit box; we scale it so relative proportions reflect
- * inferred length × width × thickness (thickness is a heuristic — SAR gives
+ * inferred length × width × thickness (thickness is a heuristic: SAR gives
  * footprint and often max length, not freeboard).
  */
 
@@ -26,11 +26,11 @@ function clamp(n: number, lo: number, hi: number): number {
 }
 
 export interface BergDimensions {
-  /** Horizontal extent along X (metres) — SAR max length when known */
+  /** Horizontal extent along X (metres): SAR max length when known */
   lengthM: number;
-  /** Horizontal extent along Z (metres) — derived from area ÷ length when needed */
+  /** Horizontal extent along Z (metres): derived from area ÷ length when needed */
   widthM: number;
-  /** Vertical extent along Y (metres) — heuristic slab thickness */
+  /** Vertical extent along Y (metres): heuristic slab thickness */
   thicknessM: number;
 }
 
