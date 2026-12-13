@@ -1,13 +1,11 @@
 import Link from "next/link";
-import { Fragment } from "react";
 
 import { HeroBackdrop } from "@/components/landing/HeroBackdrop";
+import { ProductId } from "@/components/ProductId";
 import { loadIcebergs } from "@/lib/api";
 import { describeScan, summarizeScan } from "@/lib/scan";
 
 export const dynamic = "force-dynamic";
-
-const PRODUCT_ID = "SEAICE_ARC_SEAICE_L4_NRT_OBSERVATIONS_011_007";
 
 // How a detection reaches the map, in order.
 const STEPS = [
@@ -100,18 +98,7 @@ export default async function HomePage() {
         </ol>
         <p className="mt-6 max-w-3xl text-sm text-ink-light">
           The detections are the Copernicus Marine product{" "}
-          <a className="link" href="https://doi.org/10.48670/moi-00129" target="_blank" rel="noreferrer">
-            {PRODUCT_ID.split("_").map((part, i) => (
-              <Fragment key={i}>
-                {i > 0 && (
-                  <>
-                    _<wbr />
-                  </>
-                )}
-                {part}
-              </Fragment>
-            ))}
-          </a>
+          <ProductId />
           , and the coastline that filters out islands is OpenStreetMap&rsquo;s land polygons, under
           the Open Database License.{" "}
           <Link href="/about" className="link">
