@@ -45,7 +45,7 @@ export default async function MapPage() {
           </p>
         </div>
         <div className="flex items-center gap-5">
-          <SizeLegend />
+          {result.status === "ok" && <SizeLegend />}
           <Link href="/dashboard" className="link hidden text-sm sm:inline">
             Numbers for this scan
           </Link>
