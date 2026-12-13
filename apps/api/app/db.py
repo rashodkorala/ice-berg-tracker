@@ -5,7 +5,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorDatabase
-from pymongo import ASCENDING, DESCENDING, GEOSPHERE, IndexModel
+from pymongo import ASCENDING, DESCENDING, IndexModel
 
 from app.config import get_settings
 
@@ -39,10 +39,6 @@ def get_db() -> AsyncIOMotorDatabase:
     return _db
 
 
-def icebergs_collection() -> AsyncIOMotorCollection:
-    return get_db()["icebergs"]
-
-
 def observations_collection() -> AsyncIOMotorCollection:
     return get_db()["observations"]
 
@@ -52,16 +48,9 @@ def photos_collection() -> AsyncIOMotorCollection:
 
 
 async def ensure_indexes() -> None:
-    """Idempotently ensure the MongoDB indexes exist."""
+    """Idempotently ensure the MongoDB indexes exist. Never drops one."""
     db = get_db()
 
-    await db["icebergs"].create_indexes(
-        [
-            IndexModel([("name", ASCENDING)], name="uniq_name", unique=True),
-            IndexModel([("status", ASCENDING)], name="idx_status"),
-            IndexModel([("latest_observation.scan_week", DESCENDING)], name="idx_latest_scan"),
-        ]
-    )
     await db["observations"].create_indexes(
         [
             IndexModel(
@@ -69,7 +58,10 @@ async def ensure_indexes() -> None:
                 name="uniq_name_observed",
                 unique=True,
             ),
-            IndexModel([("location", GEOSPHERE)], name="geo_location"),
+            # The map lists the latest scan, newest first.
+            IndexModel(
+                [("scan_week", DESCENDING), ("observed_at", DESCENDING)], name="idx_scan_week"
+            ),
         ]
     )
     await db["iceberg_photos"].create_indexes(
@@ -80,7 +72,7 @@ async def ensure_indexes() -> None:
             ),
         ]
     )
-    logger.info("MongoDB indexes ensured (icebergs, observations, iceberg_photos)")
+    logger.info("MongoDB indexes ensured (observations, iceberg_photos)")
 
 
 async def close_client() -> None:

@@ -1,14 +1,17 @@
-"""Reads + writes against the `icebergs` and `observations` collections."""
+"""Reads + writes against the `observations` collection, the one store of detections.
+
+Copernicus detections carry no identity, so the API serves each one as an iceberg.
+"""
 from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from pymongo import DeleteOne, UpdateOne
 
-from app.db import icebergs_collection, observations_collection
+from app.db import observations_collection
 from app.models import Iceberg, LatestObservation, Observation
 
 logger = logging.getLogger(__name__)
@@ -18,73 +21,23 @@ logger = logging.getLogger(__name__)
 WRITE_BATCH_OPS = 5_000
 
 
-async def upsert_observations(observations: list[Observation]) -> dict[str, int]:
-    """Idempotently upsert observations + their parent iceberg records.
+async def upsert_observations(observations: list[Observation]) -> int:
+    """Idempotently upsert observations; returns how many were inserted or changed.
 
-    Observations are keyed on (iceberg_name, observed_at) so re-seeding the
-    same satellite week doesn't create duplicates. Iceberg records are keyed
-    on `name` with a denormalized `latest_observation`.
-
-    Returns counts: {"observations_upserted", "icebergs_upserted"}.
+    Observations are keyed on (iceberg_name, observed_at), so re-seeding the same
+    satellite week doesn't create duplicates.
     """
-    if not observations:
-        return {"observations_upserted": 0, "icebergs_upserted": 0}
-
-    obs_ops = [
+    ops = [
         UpdateOne(
             {"iceberg_name": obs.iceberg_name, "observed_at": obs.observed_at},
-            {"$set": _observation_to_doc(obs)},
+            {"$set": obs.model_dump()},
             upsert=True,
         )
         for obs in observations
     ]
-    obs_written = await bulk_write(observations_collection(), obs_ops)
-
-    latest_by_name: dict[str, Observation] = {}
-    for obs in observations:
-        current = latest_by_name.get(obs.iceberg_name)
-        if current is None or obs.observed_at > current.observed_at:
-            latest_by_name[obs.iceberg_name] = obs
-
-    now = datetime.now(UTC)
-    iceberg_ops = [
-        UpdateOne(
-            {"name": name},
-            {
-                "$set": latest_observation_fields(obs, now),
-                "$setOnInsert": {
-                    "name": name,
-                    "status": "tracked",
-                    "created_at": now,
-                },
-            },
-            upsert=True,
-        )
-        for name, obs in latest_by_name.items()
-    ]
-    counts = {
-        "observations_upserted": obs_written,
-        "icebergs_upserted": await bulk_write(icebergs_collection(), iceberg_ops),
-    }
-    logger.info("Upsert complete: %s", counts)
-    return counts
-
-
-def latest_observation_fields(obs: Observation, now: datetime) -> dict[str, Any]:
-    """The fields that make `obs` an iceberg record's latest observation."""
-    return {
-        "latest_observation": LatestObservation(
-            latitude=obs.latitude,
-            longitude=obs.longitude,
-            observed_at=obs.observed_at,
-            area_sqnm=obs.area_sqnm,
-            length_nm=obs.length_nm,
-            width_nm=obs.width_nm,
-            source=obs.source,
-            scan_week=obs.scan_week,
-        ).model_dump(),
-        "updated_at": now,
-    }
+    written = await bulk_write(observations_collection(), ops)
+    logger.info("Upsert complete: %d of %d observations inserted or changed", written, len(ops))
+    return written
 
 
 async def bulk_write(collection: Any, ops: Sequence[UpdateOne | DeleteOne]) -> int:
@@ -101,38 +54,39 @@ async def bulk_write(collection: Any, ops: Sequence[UpdateOne | DeleteOne]) -> i
 
 
 async def _latest_scan_week() -> datetime | None:
-    doc = await icebergs_collection().find_one(
-        {"latest_observation.scan_week": {"$ne": None}},
-        {"latest_observation.scan_week": 1},
-        sort=[("latest_observation.scan_week", -1)],
+    doc = await observations_collection().find_one(
+        {"scan_week": {"$ne": None}}, {"scan_week": 1}, sort=[("scan_week", -1)]
     )
-    return doc["latest_observation"]["scan_week"] if doc else None
+    return doc["scan_week"] if doc else None
 
 
 async def list_icebergs(status: str | None = None) -> list[Iceberg]:
     """Icebergs seen in the latest weekly scan, newest first.
 
-    Records stored before scans were tracked have no `scan_week`; while no record has
-    one, every iceberg is returned.
+    Detections carry no identity, so each stored detection is an iceberg, and all of them
+    are "tracked": any other `status` lists nothing. Should a name repeat within the scan,
+    its newest observation stands for it.
     """
-    query: dict[str, Any] = {}
+    if status and status != "tracked":
+        return []
     latest = await _latest_scan_week()
-    if latest is not None:
-        query["latest_observation.scan_week"] = latest
-    if status:
-        query["status"] = status
-    cursor = icebergs_collection().find(query).sort("latest_observation.observed_at", -1)
-    results: list[Iceberg] = []
+    if latest is None:
+        return []
+    cursor = observations_collection().find({"scan_week": latest}).sort("observed_at", -1)
+    icebergs: dict[str, Iceberg] = {}
     async for doc in cursor:
-        results.append(_doc_to_iceberg(doc))
-    return results
+        obs = _doc_to_observation(doc)
+        icebergs.setdefault(obs.iceberg_name, _observation_to_iceberg(obs))
+    return list(icebergs.values())
 
 
 async def get_iceberg(name: str) -> Iceberg | None:
-    doc = await icebergs_collection().find_one({"name": name})
+    doc = await observations_collection().find_one(
+        {"iceberg_name": name}, sort=[("observed_at", -1)]
+    )
     if doc is None:
         return None
-    return _doc_to_iceberg(doc)
+    return _observation_to_iceberg(_doc_to_observation(doc))
 
 
 async def get_observations(name: str) -> list[Observation]:
@@ -143,18 +97,25 @@ async def get_observations(name: str) -> list[Observation]:
     return results
 
 
-async def count_icebergs() -> int:
-    return await icebergs_collection().count_documents({})
+async def count_observations() -> int:
+    return await observations_collection().count_documents({})
 
 
-def _observation_to_doc(obs: Observation) -> dict[str, Any]:
-    doc = obs.model_dump()
-    return doc
-
-
-def _doc_to_iceberg(doc: dict[str, Any]) -> Iceberg:
-    doc.pop("_id", None)
-    return Iceberg.model_validate(doc)
+def _observation_to_iceberg(obs: Observation) -> Iceberg:
+    return Iceberg(
+        name=obs.iceberg_name,
+        status="tracked",
+        latest_observation=LatestObservation(
+            latitude=obs.latitude,
+            longitude=obs.longitude,
+            observed_at=obs.observed_at,
+            area_sqnm=obs.area_sqnm,
+            length_nm=obs.length_nm,
+            width_nm=obs.width_nm,
+            source=obs.source,
+            scan_week=obs.scan_week,
+        ),
+    )
 
 
 def _doc_to_observation(doc: dict[str, Any]) -> Observation:

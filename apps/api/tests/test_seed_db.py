@@ -26,13 +26,10 @@ FIXTURE_ROWS = 29
 def db(monkeypatch):
     monkeypatch.setattr(seed_db, "configure_logging", lambda level: None)
     writes = {
-        "icebergs_collection": Mock(),
         "observations_collection": Mock(),
         "ensure_indexes": AsyncMock(),
-        "upsert_observations": AsyncMock(
-            return_value={"observations_upserted": 0, "icebergs_upserted": 0}
-        ),
-        "count_icebergs": AsyncMock(return_value=0),
+        "upsert_observations": AsyncMock(return_value=0),
+        "count_observations": AsyncMock(return_value=0),
     }
     for name, mock in writes.items():
         monkeypatch.setattr(seed_db, name, mock)

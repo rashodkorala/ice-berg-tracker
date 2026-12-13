@@ -20,7 +20,7 @@ class GeoPoint(BaseModel):
 
 
 class LatestObservation(BaseModel):
-    """Denormalized sub-document on the iceberg record for fast list queries."""
+    """An iceberg's newest observation, as the iceberg endpoints return it."""
 
     latitude: float
     longitude: float

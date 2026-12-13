@@ -22,9 +22,9 @@ from app.config import get_settings
 from app.data.copernicus_fetcher import CopernicusFetchError, fetch_observations
 from app.data.land_mask import LandMask, LandMaskError
 from app.data.parser import dataframe_to_observations
-from app.db import close_client, ensure_indexes, icebergs_collection, observations_collection
+from app.db import close_client, ensure_indexes, observations_collection
 from app.logging_config import configure_logging
-from app.services.iceberg_service import count_icebergs, upsert_observations
+from app.services.iceberg_service import count_observations, upsert_observations
 
 logger = logging.getLogger("seed_db")
 
@@ -34,7 +34,7 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--wipe",
         action="store_true",
-        help="Drop `icebergs` and `observations` before inserting (clean slate).",
+        help="Drop `observations` before inserting (clean slate).",
     )
     # uv run ... script -- ... forwards args after a `--` separator; Python still
     # receives that lone `--`, which argparse rejects unless we drop it.
@@ -66,18 +66,14 @@ async def seed(args: argparse.Namespace) -> int:
 
     try:
         if args.wipe:
-            logger.warning("--wipe: dropping `icebergs` and `observations` collections")
-            await icebergs_collection().drop()
+            logger.warning("--wipe: dropping the `observations` collection")
             await observations_collection().drop()
 
         await ensure_indexes()
-        counts = await upsert_observations(observations)
-        total = await count_icebergs()
+        written = await upsert_observations(observations)
+        total = await count_observations()
         logger.info(
-            "Seed complete: %d observations upserted, %d icebergs upserted, %d total in DB",
-            counts["observations_upserted"],
-            counts["icebergs_upserted"],
-            total,
+            "Seed complete: %d observations inserted or changed, %d total in DB", written, total
         )
         return 0
     finally:
