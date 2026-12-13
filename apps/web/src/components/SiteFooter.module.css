@@ -1,0 +1,148 @@
+/* The ink-print footer, from the approved mockup's footer view. */
+.foot {
+  position: relative;
+  background: #f6f1e5;
+  margin: 40px 24px 24px;
+  border-radius: 22px;
+  overflow: hidden;
+  color: #22336f;
+  line-height: normal;
+}
+.top {
+  display: grid;
+  grid-template-columns: 1.3fr repeat(3, 0.55fr);
+  gap: 32px;
+  padding: 48px 52px 0;
+  position: relative;
+  z-index: 2;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #22336f;
+  text-decoration: none;
+}
+.brand span {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+.about {
+  font-size: 15px;
+  line-height: 1.55;
+  max-width: 340px;
+  margin-top: 16px;
+}
+.made {
+  margin-top: 28px;
+  font-size: 15px;
+  font-weight: 500;
+}
+.made a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(34, 51, 111, 0.35);
+  text-underline-offset: 2px;
+}
+.top h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+.top ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.top li a {
+  font-size: 14px;
+  color: #3a4b85;
+  text-decoration: none;
+}
+.top li a:hover {
+  color: #1f3a9e;
+  text-decoration: underline;
+}
+.credit {
+  grid-column: 1 / -1;
+  margin: 0 0 24px;
+  max-width: 760px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #3a4b85;
+}
+.credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(58, 75, 133, 0.35);
+}
+.art {
+  position: relative;
+  margin-top: -40px;
+}
+.art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  -webkit-mask-image: linear-gradient(transparent 0%, #000 34%);
+  mask-image: linear-gradient(transparent 0%, #000 34%);
+}
+.cap,
+.placeholder {
+  position: absolute;
+  bottom: 16px;
+  padding: 6px 10px;
+  border-radius: 4px;
+}
+.cap {
+  right: 22px;
+  background: #f6f1e5;
+  color: #1f3a9e;
+}
+.placeholder {
+  left: 22px;
+  background: #e0532c;
+  color: #fff;
+}
+
+@media (max-width: 760px) {
+  .foot {
+    margin: 32px 10px 10px;
+    border-radius: 16px;
+  }
+  .top {
+    grid-template-columns: 1fr 1fr;
+    padding: 30px 24px 0;
+    gap: 26px;
+  }
+  .top > :first-child {
+    grid-column: 1 / -1;
+  }
+  .art {
+    margin-top: 0;
+  }
+  /* The print is wide and short; on a phone, crop it to a taller strip so the two tags fit. */
+  .art img {
+    height: 220px;
+    object-fit: cover;
+    object-position: 30% bottom;
+  }
+  .cap,
+  .placeholder {
+    font-size: 9px;
+  }
+  .cap {
+    right: 12px;
+    bottom: 12px;
+  }
+  .placeholder {
+    left: 12px;
+    bottom: 48px;
+  }
+}

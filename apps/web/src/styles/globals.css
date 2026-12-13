@@ -4,51 +4,91 @@
 @tailwind components;
 @tailwind utilities;
 
+/* The field journal: docs/design/field-journal.md */
+
 :root {
   color-scheme: light;
+  /* The navbar's height, so the landing chart can run under it and the atlas can fill the rest. */
+  --nav-h: 58px;
 }
 
-html,
-body {
-  height: 100%;
+@media (min-width: 761px) {
+  :root {
+    --nav-h: 66px;
+  }
 }
 
 body {
-  @apply bg-paper font-sans text-ink antialiased;
+  @apply bg-paper font-sans text-char antialiased;
+}
+
+/* Paper grain over everything. pointer-events: none keeps it out of the way of every control. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0.5;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .5 0 0 0 0 .42 0 0 0 .22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 :focus-visible {
-  @apply outline outline-2 outline-offset-2 outline-ocean;
+  @apply outline outline-2 outline-offset-2 outline-ink;
 }
 
 @layer components {
-  .card {
-    @apply rounded-lg border border-border bg-white;
+  /* An uppercase mono label: 11px, letter-spacing .14em. */
+  .mono-label {
+    @apply font-mono text-[11px] uppercase tracking-[0.14em];
   }
-  /* Small muted text that names a value or a column, in sentence case. */
-  .small-label {
-    @apply text-sm font-medium text-ink-light;
+  /* Big Shoulders at its Display optical size, for big titles only. */
+  .display {
+    @apply font-display font-extrabold uppercase;
+    font-variation-settings: "opsz" 72;
+  }
+  /* A page title: 48px on phones, 64px from tablets up. */
+  .page-title {
+    @apply display text-[48px] leading-[0.9] text-char md:text-[64px];
   }
   .link {
-    @apply text-ocean-dark underline decoration-ocean/40 underline-offset-2 hover:decoration-ocean-dark;
+    @apply text-ink underline decoration-ink-soft underline-offset-2 hover:decoration-ink;
   }
-  .button-primary {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-navy px-5 text-sm font-medium text-white transition-colors hover:bg-ink;
+  .pill {
+    @apply inline-flex min-h-11 items-center gap-2.5 rounded-full px-[22px] py-[13px] text-[15px] font-medium leading-[normal] no-underline transition-colors;
   }
-  .button-secondary {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-ink/20 bg-white px-5 text-sm font-medium text-ink transition-colors hover:border-ink/40;
+  .pill-dark {
+    @apply pill bg-char text-white hover:bg-ink;
+  }
+  .pill-line {
+    @apply pill border-[1.5px] border-char text-char hover:border-ink hover:text-ink;
+  }
+  .tag {
+    @apply mono-label inline-block rounded-full border-[1.5px] border-char px-3.5 py-[5px] leading-[normal] text-char;
+  }
+  /* A section heading in a long page: a heavier rule, then the title. */
+  .section-title {
+    @apply border-t-[1.5px] border-char pt-3 text-[22px] font-semibold leading-snug text-char;
   }
 }
 
-/* Leaflet, in the site's palette */
+/* Leaflet, in paper and ink */
 .leaflet-container {
   font-family: var(--font-sans), system-ui, sans-serif;
-  background: #e8e8e8;
+  background: #e8e1d2;
+}
+
+/* Esri's light grey canvas, warmed toward the paper so the ink markers read as the subject. */
+.leaflet-tile-pane {
+  filter: sepia(0.32) saturate(0.9) brightness(1.03) contrast(0.92);
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(14, 23, 38, 0.16);
+  border-radius: 6px;
+  border: 1.5px solid #1c1f24;
+  background: #f6f3ec;
+  box-shadow: none;
   padding: 0;
 }
 
@@ -57,12 +97,14 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.4;
-  color: #0e1726;
+  color: #1c1f24;
   width: min(272px, calc(100vw - 64px)) !important;
 }
 
 .leaflet-popup-tip {
-  box-shadow: 0 4px 16px rgba(14, 23, 38, 0.16);
+  background: #f6f3ec;
+  border: 1.5px solid #1c1f24;
+  box-shadow: none;
 }
 
 .leaflet-container a.leaflet-popup-close-button {
@@ -70,22 +112,32 @@ body {
   height: 32px;
   font-size: 20px;
   line-height: 30px;
-  color: #4a5465;
+  color: #62666d;
 }
 
 .leaflet-control-attribution {
   font-size: 10px !important;
-  background: rgba(247, 246, 244, 0.9) !important;
-  color: #4a5465 !important;
+  background: rgba(241, 236, 225, 0.92) !important;
+  color: #62666d !important;
+}
+
+.leaflet-control-attribution a {
+  color: #1f3a9e !important;
+}
+
+.leaflet-bar {
+  border: 1.5px solid #1c1f24 !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
 }
 
 .leaflet-control-zoom a {
-  background: #ffffff !important;
-  color: #0e1726 !important;
-  border-color: #e2e0dc !important;
+  background: #f6f3ec !important;
+  color: #1c1f24 !important;
+  border-color: #cbc2b0 !important;
 }
 
 .leaflet-control-zoom a:hover {
-  background: #e4eef4 !important;
-  color: #134b66 !important;
+  background: #e8e1d2 !important;
+  color: #1f3a9e !important;
 }

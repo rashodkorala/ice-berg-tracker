@@ -12,7 +12,7 @@ import type { Iceberg } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Dashboard | Iceberg Tracker",
+  title: "Weekly report",
 };
 
 function largestByArea(icebergs: Iceberg[], n: number): Iceberg[] {
@@ -24,9 +24,9 @@ function largestByArea(icebergs: Iceberg[], n: number): Iceberg[] {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="card p-5">
-      <div className="small-label">{label}</div>
-      <div className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-ink">{value}</div>
+    <div className="border-t-[1.5px] border-char pt-3">
+      <dt className="mono-label text-muted">{label}</dt>
+      <dd className="mt-2 font-mono text-[28px] font-semibold tabular-nums tracking-[0.02em] text-ink">{value}</dd>
     </div>
   );
 }
@@ -35,8 +35,8 @@ export default async function DashboardPage() {
   const result = await loadIcebergs();
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] px-4 py-10 sm:px-6">
-      <h1 className="text-4xl font-semibold tracking-tight text-ink">This week in numbers</h1>
+    <div className="w-full px-[18px] pb-16 pt-4 min-[761px]:px-10 min-[761px]:pt-8">
+      <h1 className="page-title">Weekly report</h1>
 
       {result.status === "error" ? (
         <StatusMessage
@@ -63,9 +63,11 @@ function Dashboard({ icebergs, scan }: { icebergs: Iceberg[]; scan: ScanSummary 
 
   return (
     <>
-      <p className="mt-3 max-w-2xl text-lg text-ink-light">{describeScan(scan)}, the same scan the map shows.</p>
+      <p className="mt-4 max-w-2xl text-[17px] leading-relaxed text-char">
+        {describeScan(scan)}, the same scan the atlas shows.
+      </p>
 
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <dl className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-3">
         <Stat label="Icebergs" value={formatCount(icebergs.length)} />
         <Stat label="Largest footprint" value={formatArea(largest[0]?.latest_observation?.area_sqnm)} />
         {scan.scanEnding ? (
@@ -73,10 +75,10 @@ function Dashboard({ icebergs, scan }: { icebergs: Iceberg[]; scan: ScanSummary 
         ) : (
           <Stat label="Last seen" value={formatDate(scan.latestSeen)} />
         )}
-      </div>
+      </dl>
 
-      <section className="mt-12" aria-labelledby="breakdown-title">
-        <h2 id="breakdown-title" className="text-2xl font-semibold tracking-tight text-ink">
+      <section className="mt-14" aria-labelledby="breakdown-title">
+        <h2 id="breakdown-title" className="section-title">
           Size and position
         </h2>
         <DashboardCharts
@@ -86,40 +88,40 @@ function Dashboard({ icebergs, scan }: { icebergs: Iceberg[]; scan: ScanSummary 
         />
       </section>
 
-      <section className="mt-12" aria-labelledby="largest-title">
-        <h2 id="largest-title" className="text-2xl font-semibold tracking-tight text-ink">
+      <section className="mt-14" aria-labelledby="largest-title">
+        <h2 id="largest-title" className="section-title">
           Largest icebergs
         </h2>
-        <p className="mt-1 text-sm text-ink-light">The {largest.length} biggest footprints in this scan.</p>
-        <div className="card mt-5 overflow-x-auto">
-          <table className="w-full text-sm tabular-nums">
+        <p className="mt-2 text-[15px] text-muted">The {largest.length} biggest footprints in this scan.</p>
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full text-[15px] tabular-nums">
             <thead>
-              <tr className="border-b border-border text-left">
-                <th className="small-label px-4 py-3 font-medium">Iceberg</th>
-                <th className="small-label px-4 py-3 text-right font-medium">Footprint</th>
-                <th className="small-label px-4 py-3 text-right font-medium">Length</th>
-                <th className="small-label hidden px-4 py-3 font-medium md:table-cell">Seen</th>
-                <th className="small-label hidden px-4 py-3 font-medium lg:table-cell">Position</th>
+              <tr className="border-b-[1.5px] border-char text-left">
+                <th className="mono-label py-3 pr-4 font-normal text-muted">Iceberg</th>
+                <th className="mono-label px-4 py-3 text-right font-normal text-muted">Footprint</th>
+                <th className="mono-label px-4 py-3 text-right font-normal text-muted">Length</th>
+                <th className="mono-label hidden px-4 py-3 font-normal text-muted md:table-cell">Seen</th>
+                <th className="mono-label hidden py-3 pl-4 font-normal text-muted lg:table-cell">Position</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-rule">
               {largest.map((berg) => {
                 const obs = berg.latest_observation!;
                 const size = bergSize(obs);
                 return (
                   <tr key={berg.name}>
-                    <td className="px-4 py-3">
-                      <div className="font-medium text-ink">{size.sizeClass?.name ?? "Iceberg"}</div>
-                      <div className="mt-0.5 break-words font-mono text-xs text-ink-light">{berg.name}</div>
+                    <td className="py-3 pr-4">
+                      <div className="font-semibold text-char">{size.sizeClass?.name ?? "Iceberg"}</div>
+                      <div className="mono-label mt-1 break-all text-[10px] text-muted">{berg.name}</div>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right text-ink">{formatArea(obs.area_sqnm)}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right text-ink">
+                    <td className="whitespace-nowrap px-4 py-3 text-right text-char">{formatArea(obs.area_sqnm)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right text-char">
                       {size.lengthM != null ? formatLength(size.lengthM) : "Not measured"}
                     </td>
-                    <td className="hidden whitespace-nowrap px-4 py-3 text-ink-light md:table-cell">
+                    <td className="hidden whitespace-nowrap px-4 py-3 text-muted md:table-cell">
                       {formatDate(obs.observed_at)}
                     </td>
-                    <td className="hidden whitespace-nowrap px-4 py-3 text-ink-light lg:table-cell">
+                    <td className="hidden whitespace-nowrap py-3 pl-4 text-muted lg:table-cell">
                       {formatLatLon(obs.latitude, obs.longitude)}
                     </td>
                   </tr>

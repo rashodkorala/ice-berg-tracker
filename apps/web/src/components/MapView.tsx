@@ -9,7 +9,7 @@ import { IcebergMarker } from "./IcebergMarker";
 import { useMediaQuery } from "@/lib/use-media-query";
 import type { Iceberg } from "@/lib/types";
 
-const IcebergSizeModal = dynamic(() => import("./IcebergSizeModal"), {
+const BergCard = dynamic(() => import("./berg-card/BergCard"), {
   ssr: false,
 });
 
@@ -91,7 +91,7 @@ export default function MapView({ icebergs }: MapViewProps) {
         <IcebergMarker key={iceberg.name} iceberg={iceberg} onInspect={setInspectTarget} withPopup={!compact} />
       ))}
     </MapContainer>
-    <IcebergSizeModal iceberg={inspectTarget} onClose={() => setInspectTarget(null)} />
+    <BergCard iceberg={inspectTarget} onClose={() => setInspectTarget(null)} />
     </>
   );
 }

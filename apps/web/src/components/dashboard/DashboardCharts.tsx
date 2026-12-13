@@ -6,18 +6,21 @@ import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, 
 import type { LatitudeBandBucket, SizeClassRow } from "@/lib/analytics";
 import { formatCount } from "@/lib/format";
 
-const BAR = "#1B6B93";
-const INK = "#0E1726";
-const INK_LIGHT = "#4A5465";
-const GRID = "#E2E0DC";
-const HOVER = "#E4EEF4";
+// Field journal colours (tailwind.config.ts): Recharts takes them as values, not classes.
+const INK = "#1F3A9E";
+const CHAR = "#1C1F24";
+const MUTED = "#62666D";
+const RULE = "#CBC2B0";
+const PAPER_2 = "#E8E1D2";
+const SHEET = "#F6F3EC";
+const MONO = "var(--font-mono), ui-monospace, monospace";
 
 function ChartCard({ title, description, children }: { title: string; description: string; children: ReactNode }) {
   return (
-    <figure className="card p-5 sm:p-6">
+    <figure className="border-t border-rule pt-4">
       <figcaption>
-        <h3 className="text-lg font-semibold tracking-tight text-ink">{title}</h3>
-        <p className="mt-1 text-sm text-ink-light">{description}</p>
+        <h3 className="mono-label text-char">{title}</h3>
+        <p className="mt-2 text-[15px] text-muted">{description}</p>
       </figcaption>
       {children}
     </figure>
@@ -32,28 +35,35 @@ function HorizontalBars({ rows, unit }: { rows: Row[]; unit: string }) {
     <div className="mt-5 w-full" style={{ height: rows.length * 40 + 24 }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={rows} layout="vertical" margin={{ left: 0, right: 48, top: 0, bottom: 0 }}>
-          <CartesianGrid stroke={GRID} horizontal={false} />
-          <XAxis type="number" allowDecimals={false} stroke={GRID} tick={{ fill: INK_LIGHT, fontSize: 12 }} />
+          <CartesianGrid stroke={RULE} strokeDasharray="2 4" horizontal={false} />
+          <XAxis
+            type="number"
+            allowDecimals={false}
+            stroke={RULE}
+            tick={{ fill: MUTED, fontSize: 11, fontFamily: MONO }}
+          />
           <YAxis
             type="category"
             dataKey="label"
             width={84}
-            stroke={GRID}
+            stroke={CHAR}
             tickLine={false}
-            tick={{ fill: INK, fontSize: 13 }}
+            tick={{ fill: CHAR, fontSize: 13 }}
           />
           <Tooltip
-            cursor={{ fill: HOVER }}
+            cursor={{ fill: PAPER_2 }}
             formatter={(v: number) => [`${formatCount(v)} ${unit}`, null]}
             separator=""
-            contentStyle={{ borderRadius: 8, border: `1px solid ${GRID}`, fontSize: 13 }}
+            contentStyle={{ borderRadius: 4, border: `1.5px solid ${CHAR}`, background: SHEET, fontSize: 13 }}
           />
-          <Bar dataKey="count" fill={BAR} radius={[0, 4, 4, 0]} maxBarSize={24} isAnimationActive={false}>
+          <Bar dataKey="count" fill={INK} maxBarSize={18} isAnimationActive={false}>
             <LabelList
               dataKey="count"
               position="right"
               fill={INK}
               fontSize={12}
+              fontFamily={MONO}
+              fontWeight={600}
               formatter={(v: number) => formatCount(v)}
             />
           </Bar>
@@ -76,7 +86,7 @@ export function DashboardCharts({
   const northFirst = [...latitudeBands].reverse();
 
   return (
-    <div className="mt-6 grid items-start gap-4 lg:grid-cols-2">
+    <div className="mt-6 grid items-start gap-x-10 gap-y-8 lg:grid-cols-2">
       <ChartCard
         title="Size class"
         description={
@@ -92,7 +102,7 @@ export function DashboardCharts({
         {northFirst.length > 0 ? (
           <HorizontalBars rows={northFirst} unit="icebergs" />
         ) : (
-          <p className="mt-5 text-sm text-ink-light">No positions in this scan.</p>
+          <p className="mt-5 text-[15px] text-muted">No positions in this scan.</p>
         )}
       </ChartCard>
     </div>

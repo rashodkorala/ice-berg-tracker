@@ -28,10 +28,16 @@ export function formatDate(iso: string | null | undefined): string {
   return d ? DATE_FORMAT.format(d) : "Unknown";
 }
 
-/** "12 Dec 2026, 08:54 UTC". */
+/** "08:54", in UTC. */
+export function formatTime(iso: string | null | undefined): string {
+  const d = parseDate(iso);
+  return d ? TIME_FORMAT.format(d) : "Unknown";
+}
+
+/** "12 Dec 2026 · 08:54 UTC". */
 export function formatDateTime(iso: string | null | undefined): string {
   const d = parseDate(iso);
-  return d ? `${DATE_FORMAT.format(d)}, ${TIME_FORMAT.format(d)} UTC` : "Unknown";
+  return d ? `${DATE_FORMAT.format(d)} · ${TIME_FORMAT.format(d)} UTC` : "Unknown";
 }
 
 // 1 sq nm = 1,852² m² = 3,429,904 m²
@@ -80,19 +86,25 @@ export function dataStaleWarning(
   return null;
 }
 
-const FEED_NAMES: Record<Feed, string> = {
-  iw: "Sentinel-1, IW mode",
-  ew: "Sentinel-1, EW mode",
-  rcm: "RADARSAT Constellation",
+const FEEDS: Record<Feed, { satellite: string; name: string }> = {
+  iw: { satellite: "Sentinel-1", name: "Sentinel-1 · IW mode" },
+  ew: { satellite: "Sentinel-1", name: "Sentinel-1 · EW mode" },
+  rcm: { satellite: "RADARSAT", name: "RADARSAT Constellation" },
 };
 
-/** The satellite and mode that saw a detection. */
+/** The satellite and mode that saw a detection: "Sentinel-1 · IW mode". */
 export function formatFeed(feed: Feed): string {
-  return FEED_NAMES[feed];
+  return FEEDS[feed].name;
 }
 
+/** The satellite alone: "Sentinel-1". */
+export function satelliteOf(feed: Feed): string {
+  return FEEDS[feed].satellite;
+}
+
+/** "70.94° N 52.73° W". */
 export function formatLatLon(lat: number, lon: number): string {
-  const lat_s = `${Math.abs(lat).toFixed(2)}°${lat >= 0 ? "N" : "S"}`;
-  const lon_s = `${Math.abs(lon).toFixed(2)}°${lon >= 0 ? "E" : "W"}`;
-  return `${lat_s}, ${lon_s}`;
+  const latText = `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? "N" : "S"}`;
+  const lonText = `${Math.abs(lon).toFixed(2)}° ${lon >= 0 ? "E" : "W"}`;
+  return `${latText} ${lonText}`;
 }

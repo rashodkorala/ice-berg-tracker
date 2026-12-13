@@ -14,19 +14,26 @@ import {
 
 import type { LearningCurve } from "@/lib/types";
 
-// Validated with the dataviz palette checker against the white card surface.
+// Field journal colours (tailwind.config.ts). The two series differ in colour and in dash, so
+// they stay apart without the orange the rulebook keeps for "you are here".
 const SERIES = [
-  { key: "train", name: "Training chips", color: "#2370cd" },
-  { key: "stop", name: "Held-back chips", color: "#e76624" },
+  { key: "train", name: "Training chips", color: "#1F3A9E", dash: undefined },
+  { key: "stop", name: "Held-back chips", color: "#1C1F24", dash: "5 4" },
 ] as const;
-const INK = "#0E1726";
-const INK_LIGHT = "#4A5465";
-const GRID = "#E2E0DC";
+const CHAR = "#1C1F24";
+const MUTED = "#62666D";
+const RULE = "#CBC2B0";
+const SHEET = "#F6F3EC";
+const MONO = "var(--font-mono), ui-monospace, monospace";
 
 type Row = { epoch: number; train: number; stop: number };
 
-function LineKey({ color }: { color: string }) {
-  return <span className="inline-block h-0.5 w-4 rounded" style={{ backgroundColor: color }} />;
+function LineKey({ color, dash }: { color: string; dash?: string }) {
+  return (
+    <svg viewBox="0 0 18 4" className="h-1 w-[18px]" aria-hidden="true">
+      <path d="M0 2h18" stroke={color} strokeWidth="2" strokeDasharray={dash} />
+    </svg>
+  );
 }
 
 function CurveTooltip({
@@ -40,15 +47,15 @@ function CurveTooltip({
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="card px-3 py-2 text-xs">
-      <div className="text-ink-light">Epoch {label}</div>
+    <div className="rounded-[4px] border-[1.5px] border-char bg-sheet px-3 py-2 text-xs">
+      <div className="mono-label text-[10px] text-muted">Epoch {label}</div>
       {SERIES.map((s) => {
         const value = payload.find((p) => p.dataKey === s.key)?.value;
         return (
           <div key={s.key} className="mt-1 flex items-center gap-2">
-            <LineKey color={s.color} />
-            <span className="font-semibold tabular-nums text-ink">{value?.toFixed(3)}</span>
-            <span className="text-ink-light">{s.name}</span>
+            <LineKey color={s.color} dash={s.dash} />
+            <span className="font-mono font-semibold tabular-nums text-char">{value?.toFixed(3)}</span>
+            <span className="text-muted">{s.name}</span>
           </div>
         );
       })}
@@ -74,18 +81,18 @@ export function LearningCurves({
   const ticks = [1, ...Array.from({ length: Math.floor(rows.length / 10) }, (_, i) => (i + 1) * 10)];
 
   return (
-    <div className="card p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-ink-light">
+    <div className="border-t border-rule pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-rule pb-3">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
           {SERIES.map((s) => (
             <span key={s.key} className="flex items-center gap-2">
-              <LineKey color={s.color} />
+              <LineKey color={s.color} dash={s.dash} />
               {s.name}
             </span>
           ))}
         </div>
         <div className="flex items-center gap-1" role="group" aria-label="Fold">
-          <span className="small-label mr-1" aria-hidden="true">
+          <span className="mono-label mr-1 text-muted" aria-hidden="true">
             Fold
           </span>
           {curves.map((_, i) => (
@@ -95,10 +102,8 @@ export function LearningCurves({
               aria-pressed={i === fold}
               aria-label={`Fold ${i + 1}`}
               onClick={() => setFold(i)}
-              className={`h-9 w-9 rounded-full text-sm tabular-nums transition-colors ${
-                i === fold
-                  ? "bg-navy text-white"
-                  : "text-ink-light hover:bg-ocean-light hover:text-ocean-dark"
+              className={`h-9 w-9 rounded-full font-mono text-sm tabular-nums transition-colors ${
+                i === fold ? "bg-char text-white" : "text-muted hover:bg-paper-2 hover:text-ink"
               }`}
             >
               {i + 1}
@@ -110,32 +115,34 @@ export function LearningCurves({
       <div className="mt-4 h-[280px] w-full">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={rows} margin={{ left: 0, right: 12, top: 16, bottom: 8 }}>
-            <CartesianGrid stroke={GRID} vertical={false} />
+            <CartesianGrid stroke={RULE} strokeDasharray="2 4" vertical={false} />
             <XAxis
               dataKey="epoch"
               type="number"
               domain={[1, rows.length]}
               ticks={ticks}
-              stroke={GRID}
-              tick={{ fill: INK_LIGHT, fontSize: 12 }}
-              label={{ value: "Epoch", position: "insideBottomRight", offset: -4, fill: INK_LIGHT, fontSize: 12 }}
+              stroke={CHAR}
+              tick={{ fill: MUTED, fontSize: 11, fontFamily: MONO }}
+              label={{ value: "EPOCH", position: "insideBottomRight", offset: -4, fill: MUTED, fontSize: 10, fontFamily: MONO }}
             />
             <YAxis
               domain={[0, "auto"]}
-              stroke={GRID}
+              stroke={RULE}
               width={40}
-              tick={{ fill: INK_LIGHT, fontSize: 12 }}
+              tick={{ fill: MUTED, fontSize: 11, fontFamily: MONO }}
               tickFormatter={(v: number) => v.toFixed(1)}
             />
-            <Tooltip content={<CurveTooltip />} cursor={{ stroke: INK_LIGHT, strokeWidth: 1 }} />
+            <Tooltip content={<CurveTooltip />} cursor={{ stroke: MUTED, strokeWidth: 1 }} />
             <ReferenceLine
               x={best}
-              stroke={INK_LIGHT}
+              stroke={MUTED}
+              strokeDasharray="2 4"
               label={{
                 value: `kept: epoch ${best}`,
                 position: best > rows.length / 2 ? "insideTopRight" : "insideTopLeft",
-                fill: INK,
-                fontSize: 12,
+                fill: CHAR,
+                fontSize: 11,
+                fontFamily: MONO,
               }}
             />
             {SERIES.map((s) => (
@@ -145,8 +152,9 @@ export function LearningCurves({
                 name={s.name}
                 stroke={s.color}
                 strokeWidth={2}
+                strokeDasharray={s.dash}
                 dot={false}
-                activeDot={{ r: 4, stroke: "#ffffff", strokeWidth: 2 }}
+                activeDot={{ r: 4, stroke: SHEET, strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             ))}
@@ -155,24 +163,24 @@ export function LearningCurves({
       </div>
 
       <details className="mt-3 text-sm">
-        <summary className="cursor-pointer text-ink-light hover:text-ocean-dark">
+        <summary className="mono-label cursor-pointer text-muted hover:text-ink">
           Fold {fold + 1} as a table
         </summary>
         <div className="mt-2 max-h-64 overflow-y-auto">
           <table className="w-full text-xs tabular-nums">
-            <thead className="sticky top-0 bg-white">
-              <tr className="border-b border-border text-left">
-                <th className="small-label py-1 pr-4">Epoch</th>
-                <th className="small-label py-1 pr-4">Training loss</th>
-                <th className="small-label py-1">Held-back loss</th>
+            <thead className="sticky top-0 bg-paper">
+              <tr className="border-b border-char text-left">
+                <th className="mono-label py-1 pr-4 font-normal text-muted">Epoch</th>
+                <th className="mono-label py-1 pr-4 font-normal text-muted">Training loss</th>
+                <th className="mono-label py-1 font-normal text-muted">Held-back loss</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border">
+            <tbody className="divide-y divide-rule">
               {rows.map((r) => (
-                <tr key={r.epoch} className={r.epoch === best ? "bg-ocean-light" : undefined}>
-                  <td className="py-1 pr-4 text-ink">{r.epoch}</td>
-                  <td className="py-1 pr-4 text-ink">{r.train.toFixed(3)}</td>
-                  <td className="py-1 text-ink">{r.stop.toFixed(3)}</td>
+                <tr key={r.epoch} className={r.epoch === best ? "bg-paper-2" : undefined}>
+                  <td className="py-1 pr-4 text-char">{r.epoch}</td>
+                  <td className="py-1 pr-4 text-char">{r.train.toFixed(3)}</td>
+                  <td className="py-1 text-char">{r.stop.toFixed(3)}</td>
                 </tr>
               ))}
             </tbody>

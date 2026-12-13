@@ -1,0 +1,333 @@
+/* The landing poster, ported from the approved mockup's landing view. */
+.poster {
+  position: relative;
+  min-height: 900px;
+  line-height: normal;
+  overflow: hidden;
+  /* The chart runs up under the transparent navbar. */
+  margin-top: calc(-1 * var(--nav-h));
+}
+.foldV,
+.foldH {
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+}
+.foldV {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.035), rgba(255, 255, 255, 0.5), rgba(0, 0, 0, 0.02));
+}
+.foldH {
+  left: 0;
+  right: 0;
+  top: 56%;
+  height: 2px;
+  background: linear-gradient(rgba(0, 0, 0, 0.035), rgba(255, 255, 255, 0.5), rgba(0, 0, 0, 0.02));
+}
+.grid {
+  display: grid;
+  grid-template-columns: 360px 1fr 380px;
+  gap: 24px;
+  padding: calc(var(--nav-h) + 8px) 40px 40px;
+  min-height: calc(var(--nav-h) + 820px);
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+.grid > * {
+  pointer-events: auto;
+}
+.chartWrap {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+/* The chart. Sizes in it are multiplied by --u, CSS pixels per chart km, set by AlleyChart. */
+.chart {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.chart path {
+  vector-effect: non-scaling-stroke;
+}
+.land {
+  fill: none;
+  stroke: #1f3a9e;
+  stroke-width: 1.3px;
+  stroke-linejoin: round;
+}
+.ring {
+  fill: none;
+  stroke: #1f3a9e;
+  stroke-width: 1px;
+  opacity: 0.6;
+}
+.ringDotted {
+  stroke-dasharray: 1.5 4;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+.tick {
+  fill: #f1ece1;
+  stroke: #1f3a9e;
+  stroke-width: calc(1.5px * var(--u));
+}
+.berg {
+  fill: #1f3a9e;
+}
+.lbl {
+  font: 600 calc(12px * var(--u)) var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.1em;
+  fill: #1f3a9e;
+  paint-order: stroke;
+  stroke: #f1ece1;
+  stroke-width: calc(5px * var(--u));
+  stroke-linejoin: round;
+}
+.lblDark {
+  fill: #1c1f24;
+}
+.current {
+  fill: none;
+  stroke: #e0532c;
+  stroke-width: 2px;
+  stroke-dasharray: 8 6;
+}
+.place {
+  font: 500 calc(11px * var(--u)) var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.45em;
+  fill: #1f3a9e;
+  opacity: 0.5;
+}
+.town {
+  fill: #1c1f24;
+}
+.lead {
+  stroke: #1c1f24;
+  stroke-width: 1px;
+  stroke-dasharray: 2 4;
+  fill: none;
+}
+
+/* Left column */
+.left {
+  display: flex;
+  flex-direction: column;
+  padding-top: 40px;
+}
+.intro {
+  font-size: 22px;
+  line-height: 1.4;
+  max-width: 320px;
+  background: #f1ece1;
+  box-shadow: 0 0 0 10px #f1ece1;
+}
+.ctas {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 28px;
+}
+.instrument {
+  margin: 44px 0 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 20px;
+  max-width: 340px;
+  background: #f1ece1;
+  box-shadow: 0 0 0 10px #f1ece1;
+}
+.instrument dt {
+  color: #62666d;
+  font-size: 10px;
+}
+.instrument dd {
+  margin: 4px 0 0;
+  color: #1f3a9e;
+  line-height: 1.4;
+}
+.samples {
+  margin-top: auto;
+  padding-top: 32px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.sample {
+  display: block;
+  border: 1.5px solid #1c1f24;
+  padding: 6px;
+  background: #f1ece1;
+  color: #1c1f24;
+  text-decoration: none;
+}
+.sample:hover {
+  border-color: #1f3a9e;
+  color: #1f3a9e;
+}
+.sample img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+.sample div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 6px;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+}
+
+/* Right column */
+.right {
+  grid-column: 3;
+  text-align: right;
+  padding-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.title {
+  font-size: 128px;
+  line-height: 0.86;
+  letter-spacing: -0.01em;
+  color: #1c1f24;
+}
+.sub {
+  margin-top: 18px;
+  font-size: 16px;
+  line-height: 1.45;
+  max-width: 330px;
+}
+.figures {
+  display: contents;
+}
+.right .surveyTag {
+  margin-top: 16px;
+}
+.count {
+  margin-top: 18px;
+  font: 500 15px var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.obs {
+  margin-top: 30px;
+  width: 330px;
+  text-align: left;
+  background: #f1ece1;
+  box-shadow: 0 0 0 12px #f1ece1;
+  border-top: 1.5px solid #1c1f24;
+  padding-top: 14px;
+}
+.obs p {
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.metrics {
+  margin: 16px 0 0;
+  display: grid;
+  gap: 10px;
+}
+.metrics div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 12px;
+  align-items: baseline;
+}
+.metrics dt {
+  font: 600 18px var(--font-mono), ui-monospace, monospace;
+  color: #1f3a9e;
+  white-space: nowrap;
+}
+.metrics dd {
+  margin: 0;
+  font: 400 11px var(--font-mono), ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #62666d;
+}
+.scalebar {
+  margin-top: auto;
+  padding-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.bar {
+  height: 6px;
+  display: flex;
+  border: 1.5px solid #1c1f24;
+}
+.bar span {
+  display: block;
+  height: 100%;
+}
+.bar span:nth-child(odd) {
+  background: #1c1f24;
+}
+
+/* Phone: title and observation first, then the chart as a block, then the rest. */
+@media (max-width: 760px) {
+  .poster {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    margin-top: 0;
+  }
+  .grid {
+    display: contents;
+  }
+  .right {
+    order: 1;
+    grid-column: auto;
+    padding: 4px 18px 0;
+    align-items: flex-start;
+    text-align: left;
+  }
+  .chartWrap {
+    order: 2;
+    position: relative;
+    inset: auto;
+    height: 460px;
+    margin-top: 12px;
+  }
+  .left {
+    order: 3;
+    padding: 8px 18px 40px;
+  }
+  .title {
+    font-size: 84px;
+  }
+  .obs {
+    width: auto;
+    align-self: stretch;
+    box-shadow: none;
+  }
+  .instrument {
+    box-shadow: none;
+  }
+  .intro {
+    font-size: 19px;
+  }
+  .scalebar,
+  .foldV {
+    display: none;
+  }
+  .samples {
+    margin-top: 28px;
+    padding-top: 0;
+  }
+}
