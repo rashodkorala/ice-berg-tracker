@@ -50,7 +50,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-[1600px] px-6 py-10">
-      <div className="eyebrow">Dashboard</div>
+      <div className="small-label">Dashboard</div>
       <h1 className="mt-2 font-medium text-4xl text-ink">Analytics</h1>
       <p className="mt-3 max-w-2xl text-ink-light">
         <strong>{icebergs.length.toLocaleString()}</strong> iceberg detections in the latest
@@ -67,7 +67,7 @@ export default async function DashboardPage() {
           { label: "Last SAR window", value: formatDate(mostRecent) },
         ].map(({ label, value }) => (
           <div key={label} className="card p-5">
-            <div className="eyebrow">{label}</div>
+            <div className="small-label">{label}</div>
             <div className="mt-1 font-medium text-2xl text-ink">{value}</div>
           </div>
         ))}
@@ -94,10 +94,10 @@ export default async function DashboardPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left">
-                <th className="eyebrow pb-2 pr-6">Name</th>
-                <th className="eyebrow pb-2 pr-6">Area</th>
-                <th className="eyebrow pb-2 pr-6">Last observed</th>
-                <th className="eyebrow pb-2">Source</th>
+                <th className="small-label pb-2 pr-6">Name</th>
+                <th className="small-label pb-2 pr-6">Area</th>
+                <th className="small-label pb-2 pr-6">Last observed</th>
+                <th className="small-label pb-2">Source</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

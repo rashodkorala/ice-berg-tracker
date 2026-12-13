@@ -1,7 +1,7 @@
 export default function AboutPage() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-16">
-      <div className="eyebrow">About</div>
+      <div className="small-label">About</div>
       <h1 className="mt-2 font-medium text-4xl text-ink">Iceberg alley, from orbit.</h1>
 
       <div className="prose prose-neutral mt-6 space-y-5 text-ink-light">

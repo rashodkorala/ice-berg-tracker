@@ -4,31 +4,22 @@ import "@/styles/globals.css";
 
 import { googleSans, googleSansCode } from "@/app/fonts";
 import { Navbar } from "@/components/Navbar";
+import { SiteFooter } from "@/components/SiteFooter";
 
 export const metadata: Metadata = {
   title: "Iceberg Tracker",
   description:
-    "Real-time locations and sizes of North Atlantic icebergs, from Copernicus Sentinel-1 SAR detections published by the Copernicus Marine Service.",
+    "Icebergs in the Arctic and NW Atlantic, detected by satellite radar and mapped every week from Copernicus Marine Sentinel-1 data.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${googleSans.variable} ${googleSansCode.variable}`}>
-      <body className="min-h-screen bg-paper text-ink">
+      <body className="min-h-screen">
         <div className="flex min-h-screen flex-col">
           <Navbar />
-          <main className="flex-1">{children}</main>
-          <footer className="border-t border-border bg-paper">
-            <div className="mx-auto flex max-w-[1600px] flex-col gap-1 px-6 py-4 text-xs text-ink-light sm:flex-row sm:items-center sm:justify-between sm:gap-0">
-              <span>
-                Generated using E.U. Copernicus Marine Service Information;{" "}
-                <a className="underline decoration-border hover:text-ocean-dark" href="https://doi.org/10.48670/moi-00129" target="_blank" rel="noreferrer">
-                  doi.org/10.48670/moi-00129
-                </a>
-              </span>
-              <span className="eyebrow">v0.1</span>
-            </div>
-          </footer>
+          <main id="content" className="flex flex-1 flex-col">{children}</main>
+          <SiteFooter />
         </div>
       </body>
     </html>

@@ -71,7 +71,7 @@ function BergPhotosSection({ icebergName }: BergPhotosSectionProps) {
 
   return (
     <div className="mt-6 border-t border-border pt-4">
-      <div className="eyebrow">Community photos</div>
+      <div className="small-label">Community photos</div>
       <p className="mt-2 text-xs leading-relaxed text-ink-light">
         User-contributed sightings (JPEG, PNG, or WebP). These are not satellite SAR products; uploads
         are checked for size and basic image validity only on this MVP.
@@ -192,7 +192,7 @@ export default function IcebergSizeModal({ iceberg, onClose }: IcebergSizeModalP
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <div className="eyebrow">Relative scale</div>
+            <div className="small-label">Relative scale</div>
             <h2 id="berg-size-title" className="mt-1 font-medium text-2xl text-ink">
               {iceberg.name}
             </h2>

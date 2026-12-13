@@ -85,7 +85,7 @@ export function LearningCurves({
           ))}
         </div>
         <div className="flex items-center gap-1" role="group" aria-label="Fold">
-          <span className="eyebrow mr-1" aria-hidden="true">
+          <span className="small-label mr-1" aria-hidden="true">
             Fold
           </span>
           {curves.map((_, i) => (
@@ -162,9 +162,9 @@ export function LearningCurves({
           <table className="w-full text-xs tabular-nums">
             <thead className="sticky top-0 bg-white">
               <tr className="border-b border-border text-left">
-                <th className="eyebrow py-1 pr-4">Epoch</th>
-                <th className="eyebrow py-1 pr-4">Training loss</th>
-                <th className="eyebrow py-1">Held-back loss</th>
+                <th className="small-label py-1 pr-4">Epoch</th>
+                <th className="small-label py-1 pr-4">Training loss</th>
+                <th className="small-label py-1">Held-back loss</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

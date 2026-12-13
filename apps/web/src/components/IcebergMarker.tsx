@@ -43,7 +43,7 @@ export function IcebergMarker({ iceberg, onInspect }: IcebergMarkerProps) {
         autoPanPadding={[20, 56]}
       >
         <div className="max-w-[min(280px,85vw)] min-w-[200px]">
-          <div className="eyebrow mb-1">{iceberg.status}</div>
+          <div className="small-label mb-1">{iceberg.status}</div>
           <div className="break-words font-medium text-lg leading-snug text-ink">
             {iceberg.name}
           </div>

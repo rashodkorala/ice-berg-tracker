@@ -19,7 +19,7 @@ async function loadPage(): Promise<{ data: IcebergListResponse | null; error: st
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="flex flex-col">
-      <span className="eyebrow">{label}</span>
+      <span className="small-label">{label}</span>
       <span className="mt-1 font-medium text-2xl text-ink">{value}</span>
       {sub && <span className="mt-0.5 text-xs text-ink-light">{sub}</span>}
     </div>
@@ -58,7 +58,7 @@ export default async function HomePage() {
       {/* ── Hero ─────────────────────────────────────────────────────── */}
       <section className="border-b border-border bg-paper">
         <div className="mx-auto max-w-[1600px] px-6 py-10">
-          <div className="eyebrow">Live tracker · North Atlantic · Updated weekly</div>
+          <div className="small-label">Live tracker · North Atlantic · Updated weekly</div>
           <h1 className="mt-2 max-w-3xl font-medium text-4xl leading-tight text-ink md:text-display">
             Iceberg alley, from orbit.
           </h1>
@@ -89,7 +89,7 @@ export default async function HomePage() {
       <section className="relative isolate h-[75vh] min-h-[560px] w-full border-b border-border">
         {error ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-paper px-6 text-center">
-            <div className="eyebrow text-ink-light">Unable to load data</div>
+            <div className="small-label text-ink-light">Unable to load data</div>
             <p className="max-w-md text-sm text-ink-light">{error}</p>
             <p className="max-w-md text-xs text-ink-light">
               Make sure the backend is running on <code>:8000</code> and that MongoDB is
@@ -107,7 +107,7 @@ export default async function HomePage() {
       <section className="mx-auto w-full max-w-[1600px] px-6 py-10">
         <div className="flex items-baseline justify-between border-b border-border pb-3">
           <h2 className="font-medium text-2xl text-ink">Active detections</h2>
-          <span className="eyebrow">{icebergs.length.toLocaleString()} icebergs · top 12 by area</span>
+          <span className="small-label">{icebergs.length.toLocaleString()} icebergs · top 12 by area</span>
         </div>
 
         {icebergs.length === 0 ? (

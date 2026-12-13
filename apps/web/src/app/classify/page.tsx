@@ -32,7 +32,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const NUM = "whitespace-nowrap py-2.5 pr-4 text-ink last:pr-0 sm:pr-6";
-const NUM_HEAD = "eyebrow whitespace-nowrap pb-2 pr-4 last:pr-0 sm:pr-6";
+const NUM_HEAD = "small-label whitespace-nowrap pb-2 pr-4 last:pr-0 sm:pr-6";
 
 function ScoreCells({ score, className = "" }: { score: CvScore; className?: string }) {
   return (
@@ -47,7 +47,7 @@ function ScoreHead({ first }: { first: string }) {
   return (
     <thead>
       <tr className="border-b border-border text-left">
-        <th className="eyebrow pb-2 pr-4 sm:pr-6">{first}</th>
+        <th className="small-label pb-2 pr-4 sm:pr-6">{first}</th>
         <th className={NUM_HEAD}>Log loss</th>
         <th className={NUM_HEAD}>Accuracy</th>
       </tr>
@@ -70,18 +70,18 @@ function ConfusionTable({ confusion }: { confusion: Confusion }) {
         <thead>
           <tr className="border-b border-border">
             <th className="pb-2 pr-4" />
-            <th className="eyebrow px-4 pb-2 text-right">Called ship</th>
-            <th className="eyebrow px-4 pb-2 text-right">Called iceberg</th>
+            <th className="small-label px-4 pb-2 text-right">Called ship</th>
+            <th className="small-label px-4 pb-2 text-right">Called iceberg</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
           <tr>
-            <th className="eyebrow py-3 pr-4 text-left">Ship</th>
+            <th className="small-label py-3 pr-4 text-left">Ship</th>
             {cell(confusion.ship_as_ship, ships, true)}
             {cell(confusion.ship_as_iceberg, ships, false)}
           </tr>
           <tr>
-            <th className="eyebrow py-3 pr-4 text-left">Iceberg</th>
+            <th className="small-label py-3 pr-4 text-left">Iceberg</th>
             {cell(confusion.iceberg_as_ship, bergs, false)}
             {cell(confusion.iceberg_as_iceberg, bergs, true)}
           </tr>
@@ -103,7 +103,7 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
           { label: "Labelled chips", value: card.n_chips.toLocaleString() },
         ].map(({ label, value }) => (
           <div key={label} className="card p-5">
-            <div className="eyebrow">{label}</div>
+            <div className="small-label">{label}</div>
             <div className="mt-1 font-medium text-2xl text-ink">{value}</div>
           </div>
         ))}
@@ -194,7 +194,7 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
           <table className="w-full text-sm tabular-nums">
             <thead>
               <tr className="border-b border-border text-left">
-                <th className="eyebrow pb-2 pr-6">Variant</th>
+                <th className="small-label pb-2 pr-6">Variant</th>
                 <th className={`${NUM_HEAD} hidden sm:table-cell`}>Log loss</th>
                 <th className={`${NUM_HEAD} hidden sm:table-cell`}>Accuracy</th>
                 <th className={`${NUM_HEAD} hidden sm:table-cell`}>Stopped at</th>
@@ -328,7 +328,7 @@ export default async function ClassifyPage() {
 
   return (
     <div className="mx-auto max-w-3xl px-6 py-16">
-      <div className="eyebrow">Classifier</div>
+      <div className="small-label">Classifier</div>
       <h1 className="mt-2 font-medium text-4xl text-ink">Iceberg or ship?</h1>
       <p className="mt-6 text-ink-light">
         On a radar image of the sea, an iceberg and a ship both show up as a bright speck. This
@@ -337,7 +337,7 @@ export default async function ClassifyPage() {
       </p>
 
       <aside className="card mt-8 border-l-4 border-l-ocean p-5">
-        <div className="eyebrow">What it is not</div>
+        <div className="small-label">What it is not</div>
         <p className="mt-2 text-ink">
           It does not classify the icebergs on the map.
         </p>

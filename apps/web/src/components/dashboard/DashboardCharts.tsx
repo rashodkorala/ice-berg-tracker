@@ -31,7 +31,7 @@ function ChartCard({
   return (
     <div className="card overflow-hidden border border-border p-5 shadow-card">
       <div className="border-b border-border pb-3">
-        <div className="eyebrow">Visualization</div>
+        <div className="small-label">Visualization</div>
         <h3 className="mt-1 font-medium text-xl text-ink">{title}</h3>
         {description && <p className="mt-2 text-xs text-ink-light">{description}</p>}
       </div>
