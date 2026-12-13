@@ -5,12 +5,12 @@ Iceberg Tracker puts them on a map, week by week, from space.
 
 **Live:** [iceberg-tracker-web.onrender.com](https://iceberg-tracker-web.onrender.com)
 
-The data are Sentinel-1 synthetic aperture radar (SAR) iceberg detections from the Copernicus Marine Service.
+The data are synthetic aperture radar (SAR) iceberg detections from Sentinel-1 and the RADARSAT Constellation, published by the Copernicus Marine Service.
 Radar sees through cloud and polar night, so detection works year-round.
 
 ## What it does
 
-- **Map:** every iceberg the satellite detected in the latest weekly scan, sized by its radar footprint.
+- **Map:** every iceberg Sentinel-1 IW detected in the latest weekly scan, sized by its radar footprint.
 - **3D size viewer:** click a berg to see a block scaled to its length and width from the radar, with an estimated thickness (radar only sees the surface, so thickness is a labelled guess).
 - **Dashboard:** how many bergs, how big, and how far south, for the latest scan.
 - **Community photos:** visitors can attach a photo to a berg, stored in S3-compatible storage.
@@ -20,25 +20,29 @@ Radar sees through cloud and polar night, so detection works year-round.
 ## How it works
 
 ```
-Copernicus Marine (Sentinel-1 IW mosaics)
+Copernicus Marine (Sentinel-1 IW, Sentinel-1 EW and RADARSAT mosaics)
         │  weekly GitHub Action, Sunday 06:00 UTC
         ▼
-seed: download Saturday-ending mosaics → read shapefiles → drop ship-like detections
-      → drop detections on land → name → upsert
+seed: download each feed's Saturday-ending mosaics → read shapefiles
+      → drop ship-like detections → drop detections on land → name → tag feed → upsert
         │
         ▼
 MongoDB Atlas (free tier) ──► FastAPI (Render) ──► Next.js + React-Leaflet + React Three Fiber (Render)
 ```
 
-1. Copernicus publishes a 7-day rolling mosaic of iceberg detections every day.
-   The seed takes the ones ending on Saturdays, so weekly scans never overlap.
+1. Copernicus publishes three iceberg detection feeds: Sentinel-1 IW, Sentinel-1 EW and the RADARSAT Constellation (RCM).
+   Each publishes a mosaic every day, holding the latest look at each area over the last 7 days (IW) or about 4 days (EW and RCM).
+   The seed takes each feed's mosaic ending on Saturday, so weekly scans never overlap.
 2. Each detection is a point with position, area, length and radar backscatter.
    Detections within 2 km of a ship's AIS position are dropped, since they are most likely the ship.
 3. Detections on land are dropped too: Copernicus reports some islands and rocks as icebergs.
    A detection goes if its point lies on or inside an OpenStreetMap land polygon.
 4. Detections have no IDs, so each gets a name from its date and position, such as `NA-20261203-59.7349N-43.9336W`.
    Re-running the seed updates the same records instead of duplicating them.
-5. The API serves only the newest scan to the map; all of 2026 stays in the database for analysis.
+5. Every detection is stored with the feed that saw it: `iw`, `ew` or `rcm`.
+6. The map shows only the newest IW scan; all of 2026 stays in the database for analysis.
+   The feeds overlap, so one berg can appear in two or three of them, a little apart.
+   Until detections of the same berg are merged across feeds, showing more than one would draw some bergs twice.
 
 ## Build notes
 
@@ -181,7 +185,7 @@ pnpm dev                        # API on :8000, web on :3000
 The seed refuses to run without the land mask, which goes to `apps/api/data/land_mask.parquet` unless `LAND_MASK_PATH` says otherwise.
 Pass `--osm-zip <path>` to build it from a `land-polygons-split-4326.zip` you already downloaded.
 
-Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them), `pnpm --filter api slim-database` (one-off migration, see below).
+Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them), `pnpm --filter api slim-database` and `pnpm --filter api tag-iw-feed` (one-off migrations, see below).
 
 ## Deploy
 
@@ -198,13 +202,17 @@ A database seeded before `observations` became the only store needs the one-off 
 Deploy the API first, then run the migration: the API before it reads the `icebergs` collection that the migration drops.
 [`apps/api/README.md`](apps/api/README.md#one-off-migration-slim-the-database) has the steps.
 
+A database seeded before observations carried a feed needs the one-off `tag-iw-feed` migration, which marks them as IW.
+Run it with `--apply` before deploying the API that reads the feed, and once more after.
+[`apps/api/README.md`](apps/api/README.md#one-off-migration-tag-stored-observations-as-iw) has the steps.
+
 Photo uploads (`POST /api/icebergs/{name}/photos`) need an S3-compatible bucket: set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `S3_BUCKET` on the API, plus `S3_ENDPOINT_URL` and `S3_PUBLIC_BASE_URL` for R2 or a CDN.
 Without them, uploads return `503` and the site runs radar-only.
 
 ## Data and credits
 
 Generated using E.U. Copernicus Marine Service Information; <https://doi.org/10.48670/moi-00129>.
-Dataset `cmems_sat-si_arc_berg-point_nrt_iw_d`: Sentinel-1 IW SAR iceberg detections over the Arctic and NW Atlantic.
+Datasets `cmems_sat-si_arc_berg-point_nrt_iw_d` (Sentinel-1 IW), `cmems_sat-si_arc_berg-point_nrt_ew_d` (Sentinel-1 EW) and `cmems_obs-si_arc_phy_berg-point-mos-rcmln_nrt_l3_P1D_irr` (RADARSAT Constellation): SAR iceberg detections over the Arctic and NW Atlantic.
 Land polygons © OpenStreetMap contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/), from [osmdata.openstreetmap.de](https://osmdata.openstreetmap.de/data/land-polygons.html).
 Basemap tiles © Esri, with data from Esri, HERE, Garmin and © OpenStreetMap contributors.
 
