@@ -33,7 +33,9 @@ dev = [
 ]
 ingest = [
     "copernicusmarine>=2.5.2",
+    "pyarrow>=21.0",
     "pyshp>=3.1.14",
+    "shapely>=2.1",
 ]
 
 [tool.uv]

@@ -12,6 +12,8 @@ weekly scans do not overlap.
 
 Detections have no persistent ID, so each gets a name from its date and position, such as
 `NA-20260416-50.2134N-53.4217W`.
+
+Copernicus reports some islands and rocks as icebergs, so detections on land are dropped.
 """
 from __future__ import annotations
 
@@ -24,6 +26,8 @@ from typing import Any
 import copernicusmarine
 import pandas as pd
 import shapefile
+
+from app.data.land_mask import LandMask
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +46,7 @@ def fetch_observations(
     *,
     weeks: int,
     ship_filter_km: float,
+    land_mask: LandMask,
     username: str,
     password: str,
     today: date | None = None,
@@ -49,7 +54,8 @@ def fetch_observations(
     """Fetch the last `weeks` Saturday-ending scans, one row per detection.
 
     A week with no file is skipped with a warning. Raises `CopernicusFetchError` when the
-    login is missing, when no week has a file, or when the files hold no detections.
+    login is missing, when no week has a file, or when the files hold no detections, and
+    `LandMaskError` when a detection lies outside the land mask.
     """
     if not username or not password:
         raise CopernicusFetchError(
@@ -64,7 +70,9 @@ def fetch_observations(
             paths = _download(_mosaic_filter(saturday), Path(tmp), username, password)
             if not paths:
                 logger.warning("No IW mosaic ends on %s; skipping that week", saturday)
-            frames.extend(_read_mosaic(path, saturday, ship_filter_km) for path in paths)
+            frames.extend(
+                _read_mosaic(path, saturday, ship_filter_km, land_mask) for path in paths
+            )
 
     if not frames:
         raise CopernicusFetchError(
@@ -72,7 +80,9 @@ def fetch_observations(
         )
     df = pd.concat(frames, ignore_index=True)
     if df.empty:
-        raise CopernicusFetchError("The IW mosaics hold no detections after the ship filter.")
+        raise CopernicusFetchError(
+            "The IW mosaics hold no detections after the ship and land filters."
+        )
 
     # MongoDB keys observations on (name, time). Names carry 4 decimals (~11 m), so two
     # detections share a key only when the mosaic repeats one; keep one of them.
@@ -108,8 +118,11 @@ def _download(filter: str, out_dir: Path, username: str, password: str) -> list[
     return [file.file_path for file in response.files]
 
 
-def _read_mosaic(zip_path: Path, scan_week: date, ship_filter_km: float) -> pd.DataFrame:
-    """One row per detection, dropping those within `ship_filter_km` of a ship's AIS track.
+def _read_mosaic(
+    zip_path: Path, scan_week: date, ship_filter_km: float, land_mask: LandMask
+) -> pd.DataFrame:
+    """One row per detection, dropping those within `ship_filter_km` of a ship's AIS track
+    and those whose point lies on land.
 
     `ais_chk` is "NA" when no AIS data covered the detection, else the distance in km to
     the nearest ship. Detections that close to a ship are most likely the ship.
@@ -118,16 +131,26 @@ def _read_mosaic(zip_path: Path, scan_week: date, ship_filter_km: float) -> pd.D
     with shapefile.Reader(f"{zip_path}/{zip_path.stem}.shp") as reader:
         records = [record.as_dict() for record in reader.iterRecords()]
 
-    rows = [
-        _record_to_row(record, scan_week)
+    off_ships = [
+        record
         for record in records
         if record["ais_chk"] == "NA" or float(record["ais_chk"]) >= ship_filter_km
     ]
+    on_land = land_mask.on_land(
+        [float(record["lat"]) for record in off_ships],
+        [float(record["lon"]) for record in off_ships],
+    )
+    rows = [
+        _record_to_row(record, scan_week)
+        for record, land in zip(off_ships, on_land, strict=True)
+        if not land
+    ]
     logger.info(
-        "Scan ending %s: %d detections, %d dropped as ships",
+        "Scan ending %s: %d detections, %d dropped as ships, %d dropped as land",
         scan_week,
         len(rows),
-        len(records) - len(rows),
+        len(records) - len(off_ships),
+        int(on_land.sum()),
     )
     return pd.DataFrame(rows)
 

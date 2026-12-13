@@ -8,7 +8,8 @@ Usage:
     uv runs as `python -m scripts.seed_db -- --wipe`; the lone `--` is stripped so
     argparse receives only `--wipe`.
 
-Exits non-zero, before touching the database, when the fetch fails or yields no rows.
+Exits non-zero, before touching the database, when the land mask (LAND_MASK_PATH) is
+missing or does not cover a detection, or when the fetch fails or yields no rows.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ import sys
 
 from app.config import get_settings
 from app.data.copernicus_fetcher import CopernicusFetchError, fetch_observations
+from app.data.land_mask import LandMask, LandMaskError
 from app.data.parser import dataframe_to_observations
 from app.db import close_client, ensure_indexes, icebergs_collection, observations_collection
 from app.logging_config import configure_logging
@@ -49,10 +51,11 @@ async def seed(args: argparse.Namespace) -> int:
         df = fetch_observations(
             weeks=settings.iceberg_weeks,
             ship_filter_km=settings.ship_filter_km,
+            land_mask=LandMask.open(settings.land_mask_path),
             username=settings.copernicusmarine_service_username,
             password=settings.copernicusmarine_service_password,
         )
-    except CopernicusFetchError as exc:
+    except (CopernicusFetchError, LandMaskError) as exc:
         logger.error("Fetch failed, nothing written: %s", exc)
         return 1
 
