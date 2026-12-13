@@ -1,5 +1,8 @@
 export type IcebergStatus = "tracked" | "grounded" | "disintegrated";
 
+/** The Copernicus detection feed that saw a berg: Sentinel-1 IW or EW, or RADARSAT (rcm). */
+export type Feed = "iw" | "ew" | "rcm";
+
 export interface LatestObservation {
   latitude: number;
   longitude: number;
@@ -8,6 +11,7 @@ export interface LatestObservation {
   length_nm?: number | null;
   width_nm?: number | null;
   source?: string | null;
+  feed: Feed;
 }
 
 export interface Iceberg {
@@ -38,6 +42,7 @@ export interface Observation {
   width_nm: number | null;
   area_sqnm: number | null;
   source: string;
+  feed: Feed;
 }
 
 export interface IcebergPhoto {
