@@ -37,6 +37,7 @@ def _stored(
         "width_nm": 0.2,
         "area_sqnm": 0.07,
         "source": "copernicus",
+        "feed": "iw",
         "scan_week": scan_week,
     }
 
@@ -55,6 +56,7 @@ def _as_iceberg(doc: dict[str, Any]) -> Iceberg:
             length_nm=doc["length_nm"],
             width_nm=doc["width_nm"],
             source=doc["source"],
+            feed=doc["feed"],
             scan_week=doc["scan_week"],
         ),
     )
@@ -133,6 +135,7 @@ async def test_upsert_stores_each_detection_once_with_only_its_own_fields(observ
         "width_nm": 0.2,
         "area_sqnm": 0.07,
         "source": "copernicus",
+        "feed": "iw",
         "scan_week": LATEST_SCAN.date(),
         # Shapefile fields the seed reads but does not keep.
         "sigma0_hh": -3.2,
@@ -153,6 +156,7 @@ async def test_upsert_stores_each_detection_once_with_only_its_own_fields(observ
         "width_nm": 0.2,
         "area_sqnm": 0.07,
         "source": "copernicus",
+        "feed": "iw",
         "scan_week": LATEST_SCAN,
     }
 
@@ -180,6 +184,7 @@ def test_the_list_endpoint_keeps_its_wire_shape(observations, monkeypatch):
                     "length_nm": 0.4,
                     "width_nm": 0.2,
                     "source": "copernicus",
+                    "feed": "iw",
                     "scan_week": "2026-04-25T00:00:00Z",
                 },
                 "created_at": None,

@@ -61,7 +61,10 @@ def served(monkeypatch) -> list[str]:
     """Replace the toolbox download; returns the names of the files it served."""
     names: list[str] = []
 
-    def fake_download(filter: str, out_dir: Path, username: str, password: str) -> list[Path]:
+    def fake_download(
+        dataset_id: str, filter: str, out_dir: Path, username: str, password: str
+    ) -> list[Path]:
+        assert dataset_id == "cmems_sat-si_arc_berg-point_nrt_iw_d"
         assert (username, password) == (LOGIN["username"], LOGIN["password"])
         paths = []
         for key in LISTING:
@@ -103,6 +106,7 @@ def test_maps_a_detection_to_nautical_units_and_a_synthetic_name(served, land):
     assert row["area_sqnm"] == pytest.approx(1978.46958190137 / 1852**2)
     assert row["width_nm"] is None
     assert row["source"] == "copernicus"
+    assert row["feed"] == "iw"
 
 
 def test_observations_can_be_written_to_mongodb(served, land):

@@ -20,6 +20,7 @@ def test_dataframe_to_observations_valid():
                 "width_nm": 25.0,
                 "area_sqnm": 1000.0,
                 "source": "test",
+                "feed": "iw",
             }
         ]
     )
@@ -30,6 +31,7 @@ def test_dataframe_to_observations_valid():
     assert obs.location.coordinates == [-52.3, -68.5]
     assert obs.area_sqnm == 1000.0
     assert obs.source == "test"
+    assert obs.feed == "iw"
 
 
 def test_dataframe_to_observations_drops_invalid_rows():
@@ -41,6 +43,7 @@ def test_dataframe_to_observations_drops_invalid_rows():
                 "latitude": -68.5,
                 "longitude": -52.3,
                 "source": "test",
+                "feed": "iw",
             },
             {
                 "iceberg_name": "",
@@ -48,6 +51,7 @@ def test_dataframe_to_observations_drops_invalid_rows():
                 "latitude": None,
                 "longitude": None,
                 "source": "test",
+                "feed": "iw",
             },
         ]
     )

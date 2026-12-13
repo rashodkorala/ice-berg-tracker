@@ -117,6 +117,7 @@ def _observation_to_iceberg(obs: Observation) -> Iceberg:
             length_nm=obs.length_nm,
             width_nm=obs.width_nm,
             source=obs.source,
+            feed=obs.feed,
             scan_week=obs.scan_week,
         ),
     )

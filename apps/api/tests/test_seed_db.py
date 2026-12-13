@@ -95,7 +95,9 @@ def copernicus(monkeypatch) -> list[str]:
     """
     served: list[str] = []
 
-    def download(filter: str, out_dir: Path, username: str, password: str) -> list[Path]:
+    def download(
+        dataset_id: str, filter: str, out_dir: Path, username: str, password: str
+    ) -> list[Path]:
         served.append(FIXTURE.name)
         return [Path(shutil.copy(FIXTURE, out_dir / FIXTURE.name))]
 

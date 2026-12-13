@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 import tempfile
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -28,11 +29,32 @@ import pandas as pd
 import shapefile
 
 from app.data.land_mask import LandMask
+from app.models import FeedKey
 
 logger = logging.getLogger(__name__)
 
-DATASET_ID = "cmems_sat-si_arc_berg-point_nrt_iw_d"
 SOURCE = "copernicus"
+
+
+@dataclass(frozen=True)
+class Feed:
+    """One Copernicus point-detection dataset the seed fetches."""
+
+    key: FeedKey
+    dataset_id: str
+    # Files are named `<file_prefix>_<start YYYYMMDDHHMM>-<end YYYYMMDDHHMM>.zip`.
+    file_prefix: str
+    label: str
+
+
+FEEDS: tuple[Feed, ...] = (
+    Feed(
+        key="iw",
+        dataset_id="cmems_sat-si_arc_berg-point_nrt_iw_d",
+        file_prefix="iceberg_point_iw_mosaic",
+        label="Sentinel-1 IW",
+    ),
+)
 
 M_PER_NM = 1852.0
 SQM_PER_SQNM = M_PER_NM * M_PER_NM
@@ -66,13 +88,19 @@ def fetch_observations(
     saturdays = _last_saturdays(weeks, today or datetime.now(UTC).date())
     frames: list[pd.DataFrame] = []
     with tempfile.TemporaryDirectory() as tmp:
-        for saturday in saturdays:
-            paths = _download(_mosaic_filter(saturday), Path(tmp), username, password)
-            if not paths:
-                logger.warning("No IW mosaic ends on %s; skipping that week", saturday)
-            frames.extend(
-                _read_mosaic(path, saturday, ship_filter_km, land_mask) for path in paths
-            )
+        for feed in FEEDS:
+            for saturday in saturdays:
+                paths = _download(
+                    feed.dataset_id, _mosaic_filter(feed, saturday), Path(tmp), username, password
+                )
+                if not paths:
+                    logger.warning(
+                        "No %s mosaic ends on %s; skipping that week", feed.label, saturday
+                    )
+                frames.extend(
+                    _read_mosaic(path, feed, saturday, ship_filter_km, land_mask)
+                    for path in paths
+                )
 
     if not frames:
         raise CopernicusFetchError(
@@ -101,13 +129,15 @@ def _last_saturdays(weeks: int, today: date) -> list[date]:
     return [last - timedelta(weeks=i) for i in range(weeks)]
 
 
-def _mosaic_filter(window_end: date) -> str:
-    return f"*{window_end:%Y/%m}/iceberg_point_iw_mosaic_*-{window_end:%Y%m%d}*"
+def _mosaic_filter(feed: Feed, window_end: date) -> str:
+    return f"*{window_end:%Y/%m}/{feed.file_prefix}_*-{window_end:%Y%m%d}*"
 
 
-def _download(filter: str, out_dir: Path, username: str, password: str) -> list[Path]:
+def _download(
+    dataset_id: str, filter: str, out_dir: Path, username: str, password: str
+) -> list[Path]:
     response = copernicusmarine.get(
-        dataset_id=DATASET_ID,
+        dataset_id=dataset_id,
         username=username,
         password=password,
         filter=filter,
@@ -119,7 +149,7 @@ def _download(filter: str, out_dir: Path, username: str, password: str) -> list[
 
 
 def _read_mosaic(
-    zip_path: Path, scan_week: date, ship_filter_km: float, land_mask: LandMask
+    zip_path: Path, feed: Feed, scan_week: date, ship_filter_km: float, land_mask: LandMask
 ) -> pd.DataFrame:
     """One row per detection, dropping those within `ship_filter_km` of a ship's AIS track
     and those whose point lies on land.
@@ -141,12 +171,13 @@ def _read_mosaic(
         [float(record["lon"]) for record in off_ships],
     )
     rows = [
-        _record_to_row(record, scan_week)
+        _record_to_row(record, feed, scan_week)
         for record, land in zip(off_ships, on_land, strict=True)
         if not land
     ]
     logger.info(
-        "Scan ending %s: %d detections, %d dropped as ships, %d dropped as land",
+        "%s scan ending %s: %d detections kept, %d dropped as ships, %d dropped as land",
+        feed.label,
         scan_week,
         len(rows),
         len(records) - len(off_ships),
@@ -155,7 +186,7 @@ def _read_mosaic(
     return pd.DataFrame(rows)
 
 
-def _record_to_row(record: dict[str, Any], scan_week: date) -> dict[str, Any]:
+def _record_to_row(record: dict[str, Any], feed: Feed, scan_week: date) -> dict[str, Any]:
     observed_at = datetime.strptime(record["RECDAT"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
     lat, lon = float(record["lat"]), float(record["lon"])
     return {
@@ -167,6 +198,7 @@ def _record_to_row(record: dict[str, Any], scan_week: date) -> dict[str, Any]:
         "width_nm": None,
         "area_sqnm": float(record["BRGARE"]) / SQM_PER_SQNM,
         "source": SOURCE,
+        "feed": feed.key,
         "scan_week": scan_week,
     }
 

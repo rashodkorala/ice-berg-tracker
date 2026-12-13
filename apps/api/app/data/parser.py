@@ -51,6 +51,7 @@ def dataframe_to_observations(df: pd.DataFrame) -> list[Observation]:
                 width_nm=_scrub(record.get("width_nm")),
                 area_sqnm=_scrub(record.get("area_sqnm")),
                 source=record.get("source"),
+                feed=record.get("feed"),
                 scan_week=record.get("scan_week"),
             )
             observations.append(obs)
