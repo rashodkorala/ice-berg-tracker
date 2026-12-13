@@ -1,18 +1,27 @@
 """Turn a picture into a two-colour dithered print, cobalt ink on paper, for the website.
 
-The footer's harbour print and the landing page's three page samples are made with this.
+The footer's print is made with this.
 
 usage (from apps/api):
-    uv run python scripts/dither_print.py IN OUT WIDTH [atkinson|bayer] [--crop W:H]
+    uv run python scripts/dither_print.py IN OUT WIDTH [atkinson|bayer] [--crop W:H [--at X:Y]]
+        [--local PERCENT] [--gamma G]
 
 WIDTH is the output width in pixels; the height keeps the picture's proportions, or the W:H
-proportions when --crop is given (cut from the top centre, where a page's title sits).
+proportions when --crop is given. The crop window is as large as the picture allows and, like
+CSS object-position, --at places it: X and Y are the share of the spare width and height left
+before the window, from 0 (left, top) to 1 (right, bottom). Without --at it is cut from the top
+centre (0.5:0).
+
+A photo with no sky is mostly midtones, which print as an even blue slab that swallows the
+details. --local sharpens the picture over a 20 px radius by PERCENT, so a house stands out from
+the grass around it, and --gamma below 1 lightens the midtones so less ink is printed.
+Both are off by default.
 """
 
 import argparse
 
 import numpy as np
-from PIL import Image, ImageEnhance, ImageOps
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 INK = (31, 58, 158)  # field journal "ink", #1F3A9E
 PAPER = (243, 238, 227)
@@ -47,26 +56,35 @@ def main():
     ap.add_argument("out")
     ap.add_argument("width", type=int)
     ap.add_argument("method", nargs="?", default="atkinson", choices=["atkinson", "bayer"])
-    ap.add_argument("--crop", help="cut to these proportions from the top centre, e.g. 3:2")
+    ap.add_argument("--crop", help="cut to these proportions, e.g. 3:2")
+    ap.add_argument("--at", default="0.5:0", help="where the crop sits, X:Y from 0 to 1")
+    ap.add_argument("--local", type=int, default=0, help="local contrast in percent, e.g. 80")
+    ap.add_argument("--gamma", type=float, default=1.0, help="below 1 lightens midtones, e.g. 0.55")
     args = ap.parse_args()
 
     im = Image.open(args.src).convert("L")
     if args.crop:
         cw, ch = (float(n) for n in args.crop.split(":"))
-        target_h = round(im.width * ch / cw)
-        if target_h <= im.height:
-            im = im.crop((0, 0, im.width, target_h))
-        else:
-            target_w = round(im.height * cw / ch)
-            left = (im.width - target_w) // 2
-            im = im.crop((left, 0, left + target_w, im.height))
+        at_x, at_y = (float(n) for n in args.at.split(":"))
+        if not (0 <= at_x <= 1 and 0 <= at_y <= 1):
+            ap.error("--at X and Y must each be between 0 and 1")
+        target_w, target_h = im.width, round(im.width * ch / cw)
+        if target_h > im.height:
+            target_w, target_h = round(im.height * cw / ch), im.height
+        left = int((im.width - target_w) * at_x)
+        top = int((im.height - target_h) * at_y)
+        im = im.crop((left, top, left + target_w, top + target_h))
     im = im.resize((args.width, round(im.height * args.width / im.width)), Image.LANCZOS)
+    if args.local:
+        im = im.filter(ImageFilter.UnsharpMask(radius=20, percent=args.local, threshold=0))
     im = ImageOps.autocontrast(im, cutoff=1)
     im = ImageEnhance.Contrast(im).enhance(1.25)
-    grey = np.asarray(im, dtype=np.float32) / 255.0
+    grey = (np.asarray(im, dtype=np.float32) / 255.0) ** args.gamma
     on = atkinson(grey) if args.method == "atkinson" else bayer(grey)
-    rgb = np.where(on[..., None], np.array(INK, np.uint8), np.array(PAPER, np.uint8))
-    Image.fromarray(rgb.astype(np.uint8)).save(args.out, optimize=True)
+    # Two colours need one bit a pixel: a palette PNG is about half the size of an RGB one.
+    printed = Image.fromarray(on.astype(np.uint8))
+    printed.putpalette([*PAPER, *INK])
+    printed.save(args.out, optimize=True, bits=1)
     print(f"{args.out}: {on.shape[1]} x {on.shape[0]}, {on.mean():.0%} ink")
 
 

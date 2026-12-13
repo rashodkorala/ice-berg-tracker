@@ -6,12 +6,10 @@ import { BRAND, SECTIONS, TAGLINE } from "@/components/site";
 import styles from "./SiteFooter.module.css";
 
 /**
- * The harbour print at the foot of every page, made with apps/api/scripts/dither_print.py at
- * 1100 px wide. It is a placeholder until the owner's own photo replaces it; until then
- * FOOTER_IMAGE_IS_PLACEHOLDER keeps the page saying so.
+ * The owner's photograph of Torbay at the foot of every page, printed with
+ * apps/api/scripts/dither_print.py at 1100 px wide (the command is in docs/design/field-journal.md).
  */
-const FOOTER_IMAGE = "/img/footer-harbour.png";
-const FOOTER_IMAGE_IS_PLACEHOLDER = true;
+const FOOTER_IMAGE = "/img/footer-torbay.png";
 
 const DATA_LINKS = [
   { href: "https://doi.org/10.48670/moi-00129", label: "Copernicus Marine" },
@@ -86,11 +84,13 @@ export function SiteFooter() {
       <div className={styles.art}>
         {/* A dithered print shown at its own pixels: next/image would resample it. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={FOOTER_IMAGE} alt="St. John's harbour, printed in blue ink" width={1100} height={330} />
-        {FOOTER_IMAGE_IS_PLACEHOLDER && (
-          <span className={`${styles.placeholder} mono-label`}>Placeholder · your photo goes here</span>
-        )}
-        <span className={`${styles.cap} mono-label`}>St. John&rsquo;s · 47.56° N 52.71° W</span>
+        <img
+          src={FOOTER_IMAGE}
+          alt="Houses above the breakwater in Torbay, Newfoundland, printed in blue ink"
+          width={1100}
+          height={440}
+        />
+        <span className={`${styles.cap} mono-label`}>Torbay · 47.66° N 52.73° W</span>
       </div>
     </footer>
   );

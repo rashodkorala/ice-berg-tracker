@@ -81,34 +81,34 @@
   text-decoration: underline;
   text-decoration-color: rgba(58, 75, 133, 0.35);
 }
+/* The print is never shrunk: shrinking a dither drops its dots. Narrower than the print, it
+   shows at its own pixels, centred and cut at the sides; wider, it fills the footer. */
 .art {
   position: relative;
   margin-top: -40px;
-}
-.art img {
-  display: block;
-  width: 100%;
-  height: auto;
-  image-rendering: pixelated;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  overflow: hidden;
   -webkit-mask-image: linear-gradient(transparent 0%, #000 34%);
   mask-image: linear-gradient(transparent 0%, #000 34%);
 }
-.cap,
-.placeholder {
-  position: absolute;
-  bottom: 16px;
-  padding: 6px 10px;
-  border-radius: 4px;
+.art img {
+  display: block;
+  flex: none;
+  width: max(100%, 1100px);
+  max-width: none;
+  height: auto;
+  image-rendering: pixelated;
 }
 .cap {
+  position: absolute;
+  bottom: 16px;
   right: 22px;
+  padding: 6px 10px;
+  border-radius: 4px;
   background: #f6f1e5;
   color: #1f3a9e;
-}
-.placeholder {
-  left: 22px;
-  background: #e0532c;
-  color: #fff;
 }
 
 @media (max-width: 760px) {
@@ -124,25 +124,14 @@
   .top > :first-child {
     grid-column: 1 / -1;
   }
+  /* On a phone, keep the houses, the ramp and the sea, and leave out the hilltop. */
   .art {
     margin-top: 0;
-  }
-  /* The print is wide and short; on a phone, crop it to a taller strip so the two tags fit. */
-  .art img {
-    height: 220px;
-    object-fit: cover;
-    object-position: 30% bottom;
-  }
-  .cap,
-  .placeholder {
-    font-size: 9px;
+    height: 340px;
   }
   .cap {
+    font-size: 9px;
     right: 12px;
     bottom: 12px;
-  }
-  .placeholder {
-    left: 12px;
-    bottom: 48px;
   }
 }
