@@ -5,7 +5,7 @@ These live in a single module for Phase 1; we'll split later if they grow.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -59,7 +59,6 @@ class Observation(BaseModel):
     # Midnight UTC of the Saturday the weekly scan ended; the map shows the latest scan.
     # None only on records stored before scans were tracked.
     scan_week: datetime | None = None
-    raw_data: dict[str, Any] | None = None
 
     @property
     def latitude(self) -> float:

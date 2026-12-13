@@ -38,7 +38,6 @@ export interface Observation {
   width_nm: number | null;
   area_sqnm: number | null;
   source: string;
-  raw_data?: Record<string, unknown> | null;
 }
 
 export interface IcebergPhoto {
