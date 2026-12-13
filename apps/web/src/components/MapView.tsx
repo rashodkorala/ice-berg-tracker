@@ -16,8 +16,7 @@ interface MapViewProps {
   icebergs: Iceberg[];
 }
 
-// Fallback view if the DB is empty: the NW Atlantic iceberg alley so an empty
-// state still looks locally relevant for users in Newfoundland/Labrador.
+// The view before the bergs' bounds are fitted: the NW Atlantic, Iceberg Alley's waters.
 const FALLBACK_CENTER: LatLngExpression = [55, -52];
 const FALLBACK_ZOOM = 4;
 // Esri's keyless light gray canvas: a base layer plus a separate place-name layer drawn on top.
@@ -68,6 +67,12 @@ export default function MapView({ icebergs }: MapViewProps) {
       minZoom={2}
       maxZoom={10}
       worldCopyJump
+      // Web Mercator ends near 85 degrees; stop the view from drifting into the blank beyond.
+      maxBounds={[
+        [-85, -Infinity],
+        [85, Infinity],
+      ]}
+      maxBoundsViscosity={1}
       scrollWheelZoom
       className="h-full w-full"
       attributionControl

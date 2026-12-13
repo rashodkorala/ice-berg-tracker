@@ -41,6 +41,19 @@ export async function fetchIcebergs(): Promise<IcebergListResponse> {
   return request<IcebergListResponse>("/api/icebergs");
 }
 
+export type IcebergsResult =
+  | { status: "ok"; data: IcebergListResponse }
+  | { status: "error"; message: string };
+
+/** The latest scan, or why it could not be loaded, for pages that show either. */
+export async function loadIcebergs(): Promise<IcebergsResult> {
+  try {
+    return { status: "ok", data: await fetchIcebergs() };
+  } catch (err) {
+    return { status: "error", message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 export async function fetchIceberg(name: string): Promise<Iceberg> {
   return request<Iceberg>(`/api/icebergs/${encodeURIComponent(name)}`);
 }
