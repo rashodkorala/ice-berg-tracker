@@ -2,23 +2,25 @@ import type { Metadata } from "next";
 
 import "@/styles/globals.css";
 
-import { googleSans, googleSansCode } from "@/app/fonts";
+import { bigShoulders, googleSans, googleSansCode } from "@/app/fonts";
 import { Navbar } from "@/components/Navbar";
+import { BRAND, TAGLINE } from "@/components/site";
 import { SiteFooter } from "@/components/SiteFooter";
 
 export const metadata: Metadata = {
-  title: "Iceberg Tracker",
-  description:
-    "Icebergs in the Arctic and NW Atlantic, detected by satellite radar and mapped every week from Copernicus Marine Sentinel-1 data.",
+  title: { default: BRAND, template: `%s | ${BRAND}` },
+  description: `${TAGLINE} Icebergs detected by Sentinel-1 radar, from Copernicus Marine data.`,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${googleSans.variable} ${googleSansCode.variable}`}>
+    <html lang="en" className={`${googleSans.variable} ${googleSansCode.variable} ${bigShoulders.variable}`}>
       <body className="min-h-screen">
         <div className="flex min-h-screen flex-col">
           <Navbar />
-          <main id="content" className="flex flex-1 flex-col">{children}</main>
+          <main id="content" className="flex flex-1 flex-col">
+            {children}
+          </main>
           <SiteFooter />
         </div>
       </body>
