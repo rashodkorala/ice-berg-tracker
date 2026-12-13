@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
 import { DashboardCharts } from "@/components/dashboard/DashboardCharts";
+import { LargestIcebergs } from "@/components/dashboard/LargestIcebergs";
 import { StatusMessage } from "@/components/StatusMessage";
 import { computeLatitudeBands, computeSizeClasses } from "@/lib/analytics";
 import { loadIcebergs } from "@/lib/api";
-import { formatArea, formatCount, formatDate, formatLatLon } from "@/lib/format";
-import { bergSize, formatLength } from "@/lib/iceberg-size";
+import { formatArea, formatCount, formatDate } from "@/lib/format";
 import { describeScan, summarizeScan, type ScanSummary } from "@/lib/scan";
 import type { Iceberg } from "@/lib/types";
 
@@ -92,44 +92,10 @@ function Dashboard({ icebergs, scan }: { icebergs: Iceberg[]; scan: ScanSummary 
         <h2 id="largest-title" className="section-title">
           Largest icebergs
         </h2>
-        <p className="mt-2 text-[15px] text-muted">The {largest.length} biggest footprints in this scan.</p>
-        <div className="mt-5 overflow-x-auto">
-          <table className="w-full text-[15px] tabular-nums">
-            <thead>
-              <tr className="border-b-[1.5px] border-char text-left">
-                <th className="mono-label py-3 pr-4 font-normal text-muted">Iceberg</th>
-                <th className="mono-label px-4 py-3 text-right font-normal text-muted">Footprint</th>
-                <th className="mono-label px-4 py-3 text-right font-normal text-muted">Length</th>
-                <th className="mono-label hidden px-4 py-3 font-normal text-muted md:table-cell">Seen</th>
-                <th className="mono-label hidden py-3 pl-4 font-normal text-muted lg:table-cell">Position</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-rule">
-              {largest.map((berg) => {
-                const obs = berg.latest_observation!;
-                const size = bergSize(obs);
-                return (
-                  <tr key={berg.name}>
-                    <td className="py-3 pr-4">
-                      <div className="font-semibold text-char">{size.sizeClass?.name ?? "Iceberg"}</div>
-                      <div className="mono-label mt-1 break-all text-[10px] text-muted">{berg.name}</div>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right text-char">{formatArea(obs.area_sqnm)}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right text-char">
-                      {size.lengthM != null ? formatLength(size.lengthM) : "Not measured"}
-                    </td>
-                    <td className="hidden whitespace-nowrap px-4 py-3 text-muted md:table-cell">
-                      {formatDate(obs.observed_at)}
-                    </td>
-                    <td className="hidden whitespace-nowrap py-3 pl-4 text-muted lg:table-cell">
-                      {formatLatLon(obs.latitude, obs.longitude)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <p className="mt-2 text-[15px] text-muted">
+          The {largest.length} biggest footprints in this scan. Open one to see its card, then step through the rest.
+        </p>
+        <LargestIcebergs icebergs={largest} />
       </section>
     </>
   );

@@ -37,6 +37,36 @@
   border-radius: 999px;
   color: #1c1f24;
 }
+.stepper {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #1c1f24;
+}
+.stepper button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+}
+.stepper button:hover:not(:disabled) {
+  background: #e8e1d2;
+}
+.stepper button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.stepCount {
+  padding: 0 6px;
+  color: #62666d;
+  white-space: nowrap;
+}
 .close:hover {
   background: #e8e1d2;
 }
@@ -210,6 +240,13 @@
   .close {
     top: 8px;
     right: 8px;
+  }
+  .stepper {
+    top: 8px;
+    left: 8px;
+  }
+  .stepWord {
+    display: none;
   }
   .title {
     font-size: 48px;
