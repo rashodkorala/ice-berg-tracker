@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
 
-import { AtlasHeader, MapArea, ReportLink } from "@/components/AtlasHeader";
-import { Map } from "@/components/Map";
-import { StatusMessage } from "@/components/StatusMessage";
+import { Map, type MapScan } from "@/components/Map";
 import { countOffCoast } from "@/lib/alley";
-import { loadIcebergs } from "@/lib/api";
+import { loadIcebergs, type IcebergsResult } from "@/lib/api";
 import { formatCount, formatDate } from "@/lib/format";
 import { summarizeScan, type ScanSummary } from "@/lib/scan";
 
@@ -43,38 +41,26 @@ function describeCoastAndSurvey(coast: number, scan: ScanSummary): string {
   return `${counts} Select a dot to see its size.`;
 }
 
-export default async function MapPage() {
-  const result = await loadIcebergs();
+/** What the map page shows for one scan: the map with its sentence, an empty scan, or why it failed. */
+function toMapScan(result: IcebergsResult): MapScan {
+  if (result.status === "error") return { status: "error", message: result.message };
+  if (result.data.count === 0) return { status: "empty" };
+  return {
+    status: "ok",
+    icebergs: result.data.icebergs,
+    total: result.data.count,
+    summary: describeCoastAndSurvey(countOffCoast(result.data.icebergs), summarizeScan(result.data)),
+  };
+}
+
+// Not async: the page's frame, map area included, goes out at once and the scan streams into it, so the
+// map area is the same element before and after the scan arrives (the front page's transition lands on it).
+export default function MapPage() {
+  const scan = loadIcebergs().then(toMapScan);
 
   return (
     <div className="flex flex-col min-[640px]:h-[calc(100dvh-var(--nav-h))]">
-      {result.status === "ok" && result.data.count > 0 ? (
-        <Map
-          icebergs={result.data.icebergs}
-          total={result.data.count}
-          summary={describeCoastAndSurvey(countOffCoast(result.data.icebergs), summarizeScan(result.data))}
-          legend={<SizeLegend />}
-        />
-      ) : (
-        <>
-          <AtlasHeader summary="Icebergs detected by Sentinel-1 radar in the latest weekly scan." actions={<ReportLink />} />
-          <MapArea>
-            {result.status === "error" ? (
-              <StatusMessage
-                title="The map data could not be loaded"
-                action={{ href: "/map", label: "Try again" }}
-                detail={result.message}
-              >
-                The data server did not answer. It sleeps when idle and can take a minute to wake up.
-              </StatusMessage>
-            ) : (
-              <StatusMessage title="No icebergs in the latest scan">
-                The weekly scan has no detections to show yet. New scans arrive every Sunday.
-              </StatusMessage>
-            )}
-          </MapArea>
-        </>
-      )}
+      <Map scan={scan} legend={<SizeLegend />} />
     </div>
   );
 }

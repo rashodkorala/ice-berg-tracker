@@ -102,7 +102,7 @@ export default function HomePage() {
               <SurveyFigures survey={survey} />
             </Suspense>
             <div className={styles.ctas}>
-              <ToMapLink className="pill-dark">
+              <ToMapLink className="pill-dark" preloadsMapPage>
                 Explore the map <Arrow />
               </ToMapLink>
               <Link className="pill-line" href="/dashboard">

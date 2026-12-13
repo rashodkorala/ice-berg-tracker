@@ -45,10 +45,35 @@ export type IcebergsResult =
   | { status: "ok"; data: IcebergListResponse }
   | { status: "error"; message: string };
 
-/** The latest scan, or why it could not be loaded, for pages that show either. */
+// The scan changes once a week, so the pages share one server-side copy of it for this long.
+// Next's own data caches serve an expired entry while they refetch, and keep serving it when the
+// refetch fails, so an API outage could hide behind old data for good; this cache never does that.
+const SCAN_CACHE_SECONDS = 300;
+
+let cachedScan: { data: IcebergListResponse; fetchedAtMs: number } | null = null;
+let scanInFlight: Promise<IcebergListResponse> | null = null;
+
+/** The scan, from memory while a successful copy is younger than the window; a failure is never kept. */
+function cachedIcebergs(): Promise<IcebergListResponse> {
+  if (cachedScan && Date.now() - cachedScan.fetchedAtMs < SCAN_CACHE_SECONDS * 1000) {
+    return Promise.resolve(cachedScan.data);
+  }
+  // Pages rendering at the same moment share one request instead of each downloading the scan.
+  scanInFlight ??= fetchIcebergs()
+    .then((data) => {
+      cachedScan = { data, fetchedAtMs: Date.now() };
+      return data;
+    })
+    .finally(() => {
+      scanInFlight = null;
+    });
+  return scanInFlight;
+}
+
+/** The latest scan, or why it could not be loaded, for pages that show either. Server only. */
 export async function loadIcebergs(): Promise<IcebergsResult> {
   try {
-    return { status: "ok", data: await fetchIcebergs() };
+    return { status: "ok", data: await cachedIcebergs() };
   } catch (err) {
     return { status: "error", message: err instanceof Error ? err.message : String(err) };
   }

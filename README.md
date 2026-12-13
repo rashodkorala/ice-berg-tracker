@@ -47,6 +47,10 @@ MongoDB Atlas (free tier) ──► FastAPI (Render) ──► Next.js + React-L
 6. The map shows only the newest IW scan; all of 2026 stays in the database for analysis.
    The feeds overlap, so one berg can appear in two or three of them, a little apart.
    Until detections of the same berg are merged across feeds, showing more than one would draw some bergs twice.
+7. The website's server downloads the latest scan from the API once and shares it between the front page, the map and the weekly report for 5 minutes (`SCAN_CACHE_SECONDS` in `apps/web/src/lib/api.ts`).
+   A failed or non-OK answer is never kept, so when the API is down the pages say so as soon as the 5 minutes are up.
+   The front page also preloads the map page with its scan, which the browser keeps for up to 5 minutes.
+   So after the Sunday ingest a visitor can see the previous scan for up to 10 minutes.
 
 ## Build notes
 

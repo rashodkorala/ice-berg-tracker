@@ -7,6 +7,8 @@ import { MapContainer, TileLayer, useMap } from "react-leaflet";
 
 import { IcebergMarker } from "./IcebergMarker";
 import { coastSubjectBounds } from "@/lib/alley";
+import { announceMapDrawn } from "@/lib/map-drawn";
+import { MAP_TILE_ORIGIN } from "@/lib/map-tiles";
 import { useMediaQuery, useReducedMotion } from "@/lib/use-media-query";
 import type { Iceberg } from "@/lib/types";
 
@@ -34,7 +36,9 @@ function fitOptions(map: LeafletMap): FitBoundsOptions {
 }
 
 // Esri's keyless light gray canvas: a base layer plus a separate place-name layer drawn on top.
-const ESRI_CANVAS = "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas";
+const ESRI_CANVAS = `${MAP_TILE_ORIGIN}/ArcGIS/rest/services/Canvas`;
+// Leaflet fires "load" when every tile in view has arrived.
+const BASE_TILE_EVENTS = { load: announceMapDrawn };
 
 function computeBounds(icebergs: Iceberg[]): LatLngBoundsExpression | null {
   const coords: [number, number][] = [];
@@ -109,6 +113,7 @@ export default function MapView({ icebergs, framing }: MapViewProps) {
         url={`${ESRI_CANVAS}/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`}
         attribution='Tiles &copy; <a href="https://www.esri.com/">Esri</a> - Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         maxNativeZoom={16}
+        eventHandlers={BASE_TILE_EVENTS}
       />
       <TileLayer url={`${ESRI_CANVAS}/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`} maxNativeZoom={16} />
       <FlyToFraming bounds={bounds} />

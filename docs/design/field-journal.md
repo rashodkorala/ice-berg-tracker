@@ -52,8 +52,10 @@ The mockup's surfaces (landing poster, berg card, footer) keep the browser's `no
 ## Motion
 
 Pages stand still; the only animations are colour changes on hover, the map flying between the coast and the whole survey, and one transition.
-The transition plays when "Explore the map" or the whole-survey line on the front page is clicked: it turns the coast chart into the map page, like turning to a larger plate of the same chart.
-In the first half the front page's words fade out while the chart moves and resizes into the map page's place below the nav; in the second half the chart cross-fades into the map page.
+The transition plays when "Explore the map" or the whole-survey line on the front page is clicked: it turns the coast chart into the map, like turning to a larger plate of the same chart.
+In the first half the front page's words fade out while the chart moves and resizes into the map's own rectangle; in the second half the chart cross-fades into the drawn map, and the map page's header fades in over the whole turn.
+The front page preloads the map page with its scan and the map's code, so the turn can start on the drawn map.
+The turn waits for the map's first tiles for at most 600ms (`MAP_DRAWN_LIMIT_MS` in `apps/web/src/components/landing/ToMapLink.tsx`); past that it plays into the map page as it is, and the scan and tiles fill the map area in place.
 It lasts 550ms on one ease, `cubic-bezier(0.4, 0, 0.2, 1)`, set as `--turn-duration` and `--turn-easing` in `apps/web/src/styles/globals.css`, with no bounce, blur or overshoot.
 It applies to those two links only; the nav, the footer, other pages and the browser's Back button navigate plainly.
 Browsers without view transitions, and visitors who ask for reduced motion, get the plain navigation.

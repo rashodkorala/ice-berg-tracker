@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { startTransition, useLayoutEffect, useRef, type ReactNode } from "react";
+import { startTransition, useEffect, type ReactNode } from "react";
+import { preconnect } from "react-dom";
 
-// The old page stays frozen on screen until /map is in the DOM, which is the map's loading shell
-// at once when it is prefetched. If it takes longer than this, the turn plays into whatever is on screen.
-const ROUTE_COMMIT_LIMIT_MS = 2000;
+import { loadMapView } from "@/components/Map";
+import { nextMapDrawn } from "@/lib/map-drawn";
+import { MAP_TILE_ORIGIN } from "@/lib/map-tiles";
+
+// From the click, the front page stays frozen on screen until the map has drawn, so the wait is capped:
+// with the map preloaded it draws well inside this; without, the turn lands on the map page as it is at
+// the cap, and the scan and tiles fill the map area during and after the turn.
+const MAP_DRAWN_LIMIT_MS = 600;
 
 // Every link on the front page shares one turn: a click while one plays changes nothing.
 let turning = false;
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 function wantsPlainNavigation(): boolean {
   return !document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -23,12 +25,27 @@ function wantsPlainNavigation(): boolean {
  * A link to the map that turns the front page's coast chart into the map with a view transition.
  * Modified clicks, unsupported browsers and reduced motion get the plain link.
  */
-export function ToMapLink({ className, children }: { className?: string; children: ReactNode }) {
+export function ToMapLink({
+  className,
+  preloadsMapPage = false,
+  children,
+}: {
+  className?: string;
+  /**
+   * Downloads the whole map page, scan included, so the turn can land on the drawn map. One link per page:
+   * links to the same page share what one downloads, but two asking at once each download it.
+   */
+  preloadsMapPage?: boolean;
+  children: ReactNode;
+}) {
   const router = useRouter();
-  const resolveFrontPageLeft = useRef<(() => void) | null>(null);
 
-  // The front page unmounts in the commit that puts /map in the DOM.
-  useLayoutEffect(() => () => resolveFrontPageLeft.current?.(), []);
+  useEffect(() => {
+    preconnect(MAP_TILE_ORIGIN);
+    loadMapView().catch(() => {
+      // Nothing to recover: the map page loads the same code itself and shows its own failure.
+    });
+  }, []);
 
   function turnToMap(navigation: { preventDefault(): void }) {
     if (wantsPlainNavigation()) return;
@@ -36,17 +53,17 @@ export function ToMapLink({ className, children }: { className?: string; childre
     if (turning) return;
     turning = true;
 
-    const frontPageLeft = new Promise<void>((resolve) => {
-      resolveFrontPageLeft.current = resolve;
-    });
+    const stopWaiting = new AbortController();
+    // Listen before navigating, so a map that draws quickly is not missed.
+    const mapDrawn = nextMapDrawn(stopWaiting.signal);
     const root = document.documentElement;
-    // Names the chart and the map page (globals.css) for this transition only.
+    // Names the chart and the map area (globals.css) for this transition only.
     root.dataset.transition = "to-map";
 
     const transition = document.startViewTransition(async () => {
       startTransition(() => router.push("/map"));
-      // No wait for the map's tiles: the new picture is live, so the map draws in during the turn.
-      await Promise.race([frontPageLeft, delay(ROUTE_COMMIT_LIMIT_MS)]);
+      setTimeout(() => stopWaiting.abort(), MAP_DRAWN_LIMIT_MS);
+      await mapDrawn;
     });
 
     const settle = () => {
@@ -59,7 +76,8 @@ export function ToMapLink({ className, children }: { className?: string; childre
   }
 
   return (
-    <Link href="/map" className={className} onNavigate={turnToMap}>
+    // `prefetch` true downloads the page with its data; left out, only what renders before the data.
+    <Link href="/map" prefetch={preloadsMapPage || undefined} className={className} onNavigate={turnToMap}>
       {children}
     </Link>
   );
