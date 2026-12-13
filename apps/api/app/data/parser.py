@@ -52,7 +52,6 @@ def dataframe_to_observations(df: pd.DataFrame) -> list[Observation]:
                 area_sqnm=_scrub(record.get("area_sqnm")),
                 source=record.get("source"),
                 scan_week=record.get("scan_week"),
-                raw_data=record,
             )
             observations.append(obs)
         except (ValidationError, ValueError, TypeError) as exc:
