@@ -19,9 +19,9 @@ const SERIES = [
   { key: "train", name: "Training chips", color: "#2370cd" },
   { key: "stop", name: "Held-back chips", color: "#e76624" },
 ] as const;
-const INK = "#2C2C2C";
-const INK_LIGHT = "#6B6B6B";
-const GRID = "#E0DCD7";
+const INK = "#0E1726";
+const INK_LIGHT = "#4A5465";
+const GRID = "#E2E0DC";
 
 type Row = { epoch: number; train: number; stop: number };
 
@@ -85,7 +85,7 @@ export function LearningCurves({
           ))}
         </div>
         <div className="flex items-center gap-1" role="group" aria-label="Fold">
-          <span className="eyebrow mr-1" aria-hidden="true">
+          <span className="small-label mr-1" aria-hidden="true">
             Fold
           </span>
           {curves.map((_, i) => (
@@ -95,9 +95,9 @@ export function LearningCurves({
               aria-pressed={i === fold}
               aria-label={`Fold ${i + 1}`}
               onClick={() => setFold(i)}
-              className={`h-7 w-7 rounded-sm text-xs tabular-nums transition-colors ${
+              className={`h-9 w-9 rounded-full text-sm tabular-nums transition-colors ${
                 i === fold
-                  ? "bg-ocean-dark text-white"
+                  ? "bg-navy text-white"
                   : "text-ink-light hover:bg-ocean-light hover:text-ocean-dark"
               }`}
             >
@@ -162,9 +162,9 @@ export function LearningCurves({
           <table className="w-full text-xs tabular-nums">
             <thead className="sticky top-0 bg-white">
               <tr className="border-b border-border text-left">
-                <th className="eyebrow py-1 pr-4">Epoch</th>
-                <th className="eyebrow py-1 pr-4">Training loss</th>
-                <th className="eyebrow py-1">Held-back loss</th>
+                <th className="small-label py-1 pr-4">Epoch</th>
+                <th className="small-label py-1 pr-4">Training loss</th>
+                <th className="small-label py-1">Held-back loss</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">

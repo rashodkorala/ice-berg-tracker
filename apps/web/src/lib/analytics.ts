@@ -1,47 +1,22 @@
 /**
- * Derived metrics for dashboards — pure functions usable on the server.
+ * Derived metrics for dashboards: pure functions usable on the server.
  */
+import { SIZE_CLASSES, nmToMetres, sizeClassForLength } from "@/lib/iceberg-size";
 import type { Iceberg } from "@/lib/types";
 
-export const SQ_NM_TO_KM2 = 3.429904;
+export type SizeClassRow = { label: string; count: number };
 
-export function toKm2(sqnm: number): number {
-  return sqnm * SQ_NM_TO_KM2;
-}
-
-export type SizeBucketRow = {
-  key: string;
-  label: string;
-  /** Human-readable SAR footprint interval */
-  range: string;
-  count: number;
-};
-
-export function computeSizeBuckets(icebergs: Iceberg[]): {
-  buckets: SizeBucketRow[];
-  totalWithArea: number;
-} {
-  const withArea = icebergs.filter((b) => b.latest_observation?.area_sqnm != null);
-  const areas = withArea.map((b) => toKm2(b.latest_observation!.area_sqnm!));
-  const totalWithArea = areas.length;
-
-  // Decades of SAR footprint area: the median detection is a few thousand m².
-  const defs: { key: string; label: string; range: string; ok: (a: number) => boolean }[] = [
-    { key: "tiny", label: "Tiny", range: "< 1,000 m²", ok: (a) => a < 0.001 },
-    { key: "small", label: "Small", range: "1,000–10,000 m²", ok: (a) => a >= 0.001 && a < 0.01 },
-    { key: "medium", label: "Medium", range: "10,000–100,000 m²", ok: (a) => a >= 0.01 && a < 0.1 },
-    { key: "large", label: "Large", range: "> 100,000 m²", ok: (a) => a >= 0.1 },
-  ];
-
-  // Rows go to a client component, so they must not carry the `ok` function.
-  const buckets: SizeBucketRow[] = defs.map(({ key, label, range, ok }) => ({
-    key,
-    label,
-    range,
-    count: areas.filter(ok).length,
-  }));
-
-  return { buckets, totalWithArea };
+/** How many bergs fall in each International Ice Patrol size class, by their radar length. */
+export function computeSizeClasses(icebergs: Iceberg[]): { rows: SizeClassRow[]; shortestM: number | null } {
+  const lengths = icebergs
+    .map((b) => nmToMetres(b.latest_observation?.length_nm))
+    .filter((m): m is number => m != null);
+  const rows = SIZE_CLASSES.map((c) => ({ label: c.shortName, count: 0 }));
+  for (const m of lengths) {
+    const c = sizeClassForLength(m);
+    if (c) rows[SIZE_CLASSES.indexOf(c)].count += 1;
+  }
+  return { rows, shortestM: lengths.length > 0 ? Math.min(...lengths) : null };
 }
 
 export type LatitudeBandBucket = { label: string; count: number };

@@ -1,191 +1,157 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import { ProductId } from "@/components/ProductId";
+
+export const metadata: Metadata = {
+  title: "About | Iceberg Tracker",
+};
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="mt-12">
+      <h2 className="text-2xl font-semibold tracking-tight text-ink">{title}</h2>
+      <div className="mt-4 space-y-4">{children}</div>
+    </section>
+  );
+}
+
+function External({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <a className="link" href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  );
+}
+
 export default function AboutPage() {
   return (
-    <div className="mx-auto max-w-3xl px-6 py-16">
-      <div className="eyebrow">About</div>
-      <h1 className="mt-2 font-serif text-4xl text-ink">Iceberg alley, from orbit.</h1>
+    <article className="mx-auto w-full max-w-2xl px-4 py-12 text-base leading-relaxed text-ink sm:px-6 sm:py-16">
+      <h1 className="text-4xl font-semibold tracking-tight">About the tracker</h1>
+      <p className="mt-6 text-lg leading-relaxed">
+        Every spring, icebergs calved off Greenland&rsquo;s glaciers drift south on the Labrador
+        Current into iceberg alley, the stretch of ocean between Labrador, Newfoundland and the
+        Grand Banks. Iceberg Tracker puts them on a map, week by week, from space.
+      </p>
 
-      <div className="prose prose-neutral mt-6 space-y-5 text-ink-light">
+      <Section title="Where the data comes from">
         <p>
-          Every spring, icebergs calved off western Greenland drift south on the
-          Labrador Current into the shipping lanes between Newfoundland and the
-          Grand Banks — the stretch of ocean known as{" "}
-          <em>iceberg alley</em>. This site follows them, week by week, from
-          space.
+          The detections come from synthetic aperture radar on the Sentinel-1 satellites and the
+          RADARSAT Constellation, published by the Copernicus Marine Service as{" "}
+          <ProductId />
+          . Radar sees through cloud and the polar night, so detection works all year.
         </p>
-
         <p>
-          Observations come from the Copernicus Marine Service product{" "}
-          <a
-            className="text-ocean-dark underline decoration-border"
-            href="https://doi.org/10.48670/moi-00129"
-            target="_blank"
-            rel="noreferrer"
-          >
-            SAR Sea Ice Berg Concentration and Individual Icebergs Observed with
-            Sentinel-1 &amp; RCM
-          </a>
-          . The tracker uses its Sentinel-1 IW dataset, which detects icebergs in Copernicus{" "}
-          <a
-            className="text-ocean-dark underline decoration-border"
-            href="https://sentiwiki.copernicus.eu/web/sentinel-1"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Sentinel-1
-          </a>{" "}
-          SAR imagery and publishes a 7-day mosaic of detections every day.
-          Synthetic aperture radar sees through cloud and polar night, so
-          detection works year-round.
+          Each detection is a point with a position, an area, a length and a radar brightness.
+          There are no images and no identities.
         </p>
+      </Section>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">How it works</h2>
-        <ol className="list-decimal space-y-2 pl-6">
+      <Section title="How a detection reaches the map">
+        <ol className="list-decimal space-y-3 pl-6 marker:text-ink-light">
           <li>
-            Every Sunday a scheduled job downloads the mosaics that end on each
-            of the last four Saturdays, one per week.
+            Every Sunday at 06:00 UTC a scheduled job downloads each feed&rsquo;s mosaic ending
+            on Saturday, so weekly scans never overlap.
           </li>
           <li>
-            Detections within 2&nbsp;km of a known ship AIS track are dropped,
-            because those are almost certainly vessels, not ice.
+            Detections within 2 km of a ship&rsquo;s AIS position are dropped, since they are
+            most likely the ship.
           </li>
           <li>
-            Area (m²) and max length (m) are converted to nautical units and
-            upserted into MongoDB.
+            Detections on land are dropped too: Copernicus reports some islands and rocks as
+            icebergs. A detection goes if its point lies on or inside an OpenStreetMap land
+            polygon.
           </li>
           <li>
-            The Next.js front-end draws each detection from the latest weekly
-            scan as a marker.
+            Each detection is named from its date and position, such as{" "}
+            <code className="break-words font-mono text-sm">NA-20261203-59.7349N-43.9336W</code>, so
+            loading the same scan twice updates records instead of duplicating them.
+          </li>
+          <li>
+            The map shows the newest scan from Sentinel-1&rsquo;s IW mode. Detections from its
+            extra-wide (EW) mode and from RADARSAT are stored too. The feeds overlap, so one berg
+            can appear in two or three of them, a little apart; they join the map once those
+            detections can be merged.
           </li>
         </ol>
+      </Section>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">Community photos</h2>
+      <Section title="What a dot is, and is not">
         <p>
-          From the iceberg detail view you can upload sighting snapshots (JPEG, PNG,
-          or WebP). Photos are anonymous and displayed immediately — they come from
-          users, not SAR. The site reserves the right to remove abusive or infringing
-          material if reported.
+          A dot is one detection in one week. The satellite cannot tell whether a berg seen next
+          week is the same one, so the tracker does not guess.
         </p>
-
-        <h2 className="mt-10 font-serif text-2xl text-ink">About the IDs</h2>
         <p>
-          Unlike the named Antarctic giants (A23A, A68, &hellip;), SAR-detected
-          bergs off Newfoundland are anonymous: each weekly scan is a fresh
-          snapshot. Every detection is its own record, named from its
-          observation date and coordinates, e.g.{" "}
-          <code>NA-20260416-50.2134N-53.4217W</code>, so re-running the importer
-          never creates duplicates. The satellite cannot tell whether two
-          detections a week apart are the same berg, so the tracker does not
-          guess.
+          An early version linked detections week to week by nearest neighbour and drew drift
+          paths. To test them, one week&rsquo;s positions were shuffled within 1 degree cells,
+          keeping the density but destroying identity. The linker matched 47% of real detections
+          and 49% of shuffled ones: the paths were chance pairings, so they were removed.
         </p>
+      </Section>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">Data quality</h2>
+      <Section title="Size and height">
         <p>
-          Every berg popup carries inline data-quality notes:
+          Length and footprint area come from the radar. Height does not: the berg card estimates
+          it from length with the International Ice Patrol&rsquo;s North Atlantic size classes,
+          and says so. The 3D view draws an ellipse with the measured length and area at the
+          middle height of the class, beside a 300 m container ship for scale. It is an
+          illustration, not the berg&rsquo;s real shape.
         </p>
-        <ul className="list-disc space-y-2 pl-6">
-          <li>
-            <strong>Synthetic ID:</strong> SAR detections have no persistent
-            satellite identifier. The name encodes the detection&rsquo;s date
-            and position, so the same berg seen in two weekly scans appears
-            under two names.
-          </li>
-          <li>
-            <strong>Staleness warnings:</strong> amber for data older than
-            30&nbsp;days, red for data older than one year.
-          </li>
-          <li>
-            <strong>Thickness:</strong> not measured by SAR. The 3-D viewer
-            uses a heuristic (≈ 32 % of the shorter footprint dimension, capped
-            at 420&nbsp;m).
-          </li>
-        </ul>
+      </Section>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">Why it matters</h2>
+      <Section title="Visitor photos">
         <p>
-          Bergs in the alley are a navigation hazard for the transatlantic
-          shipping lanes and the offshore oil platforms on the Grand Banks.
-          They&rsquo;re also a quiet, beautiful signal of a changing cryosphere
-          — the more meltwater Greenland&rsquo;s glaciers shed, the more
-          calving events feed the current.
+          From a berg&rsquo;s detail view you can add a photo of it (JPEG, PNG or WebP). Photos
+          are anonymous unless you add a name, appear straight away, and come from people, not the
+          satellite. Abusive or infringing photos may be removed when reported.
         </p>
+      </Section>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">Stack</h2>
-        <ul className="list-disc space-y-1 pl-6">
-          <li>Next.js 15 · Tailwind · React-Leaflet on the front-end</li>
-          <li>FastAPI · MongoDB Atlas · pandas on the back-end</li>
-          <li>Turborepo + pnpm workspaces</li>
-          <li>
-            <a
-              className="text-ocean-dark underline decoration-border"
-              href="https://github.com/rashodkorala/ice-berg-tracker"
-              target="_blank"
-              rel="noreferrer"
-            >
-              Source on GitHub
-            </a>
-          </li>
-        </ul>
+      <Section title="Why it matters">
+        <p>
+          Bergs in the alley are a hazard for the transatlantic shipping lanes and the offshore
+          platforms on the Grand Banks. They are also a signal of a changing Arctic: the more ice
+          Greenland&rsquo;s glaciers shed, the more bergs the current carries south.
+        </p>
+      </Section>
 
-        <h2 className="mt-10 font-serif text-2xl text-ink">Colophon</h2>
+      <Section title="Who made it">
         <p>
           Built by{" "}
-          <a
-            className="text-ocean-dark underline decoration-border"
-            href="https://www.rashodkorala.com"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Rashod
-          </a>{" "}
-          in Newfoundland. Get in touch:
-        </p>
-        <ul className="list-disc space-y-1 pl-6">
-          <li>
-            Web ·{" "}
-            <a
-              className="text-ocean-dark underline decoration-border"
-              href="https://www.rashodkorala.com"
-              target="_blank"
-              rel="noreferrer"
-            >
-              rashodkorala.com
-            </a>
-          </li>
-          <li>
-            Email ·{" "}
-            <a
-              className="text-ocean-dark underline decoration-border"
-              href="mailto:hello@rashodkorala.com"
-            >
-              hello@rashodkorala.com
-            </a>
-          </li>
-          <li>
-            GitHub ·{" "}
-            <a
-              className="text-ocean-dark underline decoration-border"
-              href="https://github.com/rashodkorala"
-              target="_blank"
-              rel="noreferrer"
-            >
-              @rashodkorala
-            </a>
-          </li>
-        </ul>
-
-        <p className="mt-10 text-xs text-ink-light">
-          Generated using E.U. Copernicus Marine Service Information;{" "}
-          <a
-            className="underline decoration-border"
-            href="https://doi.org/10.48670/moi-00129"
-            target="_blank"
-            rel="noreferrer"
-          >
-            https://doi.org/10.48670/moi-00129
+          <External href="https://www.rashodkorala.com">Rashod</External> in Newfoundland, with
+          Next.js, FastAPI and MongoDB. The{" "}
+          <External href="https://github.com/rashodkorala/ice-berg-tracker">source is on GitHub</External>{" "}
+          under the MIT license. Questions or corrections:{" "}
+          <a className="link" href="mailto:hello@rashodkorala.com">
+            hello@rashodkorala.com
           </a>
-          . Site code MIT.
+          .
         </p>
-      </div>
-    </div>
+        <p>
+          The site also has a write-up of a{" "}
+          <Link className="link" href="/classify">
+            small neural network that tells icebergs from ships
+          </Link>{" "}
+          in radar images.
+        </p>
+      </Section>
+
+      <Section title="Credits">
+        <p className="text-sm text-ink-light">
+          Generated using E.U. Copernicus Marine Service Information;{" "}
+          <External href="https://doi.org/10.48670/moi-00129">doi.org/10.48670/moi-00129</External>.
+          Land polygons &copy; OpenStreetMap contributors, available under the{" "}
+          <External href="https://opendatacommons.org/licenses/odbl/">Open Database License</External>, from{" "}
+          <External href="https://osmdata.openstreetmap.de/data/land-polygons.html">osmdata.openstreetmap.de</External>.
+          Basemap tiles &copy; Esri, with data from Esri, HERE, Garmin and &copy; OpenStreetMap
+          contributors. Size classes from the{" "}
+          <External href="https://www.navcen.uscg.gov/sites/default/files/pdf/iip/Iceberg_Formation.pdf">
+            International Ice Patrol
+          </External>
+          . Typefaces Google Sans and Google Sans Code, under the SIL Open Font License.
+        </p>
+      </Section>
+    </article>
   );
 }

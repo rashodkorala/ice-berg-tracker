@@ -10,9 +10,11 @@ Radar sees through cloud and polar night, so detection works year-round.
 
 ## What it does
 
-- **Map:** every iceberg Sentinel-1 IW detected in the latest weekly scan, sized by its radar footprint.
-- **3D size viewer:** click a berg to see a block scaled to its length and width from the radar, with an estimated thickness (radar only sees the surface, so thickness is a labelled guess).
-- **Dashboard:** how many bergs, how big, and how far south, for the latest scan.
+- **Front page:** what the site shows and how a detection reaches the map, with the latest scan's count and date from the API.
+- **Map** (`/map`): every iceberg Sentinel-1 IW detected in the latest weekly scan, sized by its radar footprint.
+- **Berg card and 3D size view:** click a berg for its International Ice Patrol size class, length, area, date and satellite.
+  The 3D view draws it in blocks beside a 300 m container ship: the outline matches the radar's length and area, and the height is the middle of the size class, so the view is labelled illustrative.
+- **Dashboard:** how many bergs, which size classes, and how far north, for the latest scan.
 - **Community photos:** visitors can attach a photo to a berg, stored in S3-compatible storage.
 - **Iceberg or ship classifier:** a small CNN that looks at a 75 by 75 pixel radar chip and says which one it is, with a [write-up page](https://iceberg-tracker-web.onrender.com/classify) on how far to trust it.
   It does not classify the bergs on the map: Copernicus gives points, not images.
@@ -161,7 +163,7 @@ Training code is in [`ml/`](ml/README.md); the build guide is [docs/plans/2026-1
 | Backend (`apps/api`) | Python, FastAPI, Motor (async MongoDB), pandas, uv |
 | Ingest | `copernicusmarine` toolbox, pyshp, Shapely, PyArrow, GitHub Actions |
 | Database | MongoDB Atlas (M0 free tier) |
-| Frontend (`apps/web`) | Next.js 15, Tailwind, React-Leaflet, React Three Fiber, Recharts |
+| Frontend (`apps/web`) | Next.js 15, Tailwind, React-Leaflet, React Three Fiber, Recharts; Google Sans (SIL Open Font License, self-hosted) |
 | Classifier | PyTorch for training (`ml/`), ONNX Runtime for serving |
 | Basemap | Esri World Light Gray Canvas |
 | Hosting | Render (API and web), Turborepo + pnpm monorepo |
@@ -185,7 +187,7 @@ pnpm dev                        # API on :8000, web on :3000
 The seed refuses to run without the land mask, which goes to `apps/api/data/land_mask.parquet` unless `LAND_MASK_PATH` says otherwise.
 Pass `--osm-zip <path>` to build it from a `land-polygons-split-4326.zip` you already downloaded.
 
-Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them), `pnpm --filter api slim-database` and `pnpm --filter api tag-iw-feed` (one-off migrations, see below).
+Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm --filter web lint` (ESLint), `pnpm --filter web typecheck`, `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them), `pnpm --filter api slim-database` and `pnpm --filter api tag-iw-feed` (one-off migrations, see below).
 
 ## Deploy
 
@@ -215,6 +217,7 @@ Generated using E.U. Copernicus Marine Service Information; <https://doi.org/10.
 Datasets `cmems_sat-si_arc_berg-point_nrt_iw_d` (Sentinel-1 IW), `cmems_sat-si_arc_berg-point_nrt_ew_d` (Sentinel-1 EW) and `cmems_obs-si_arc_phy_berg-point-mos-rcmln_nrt_l3_P1D_irr` (RADARSAT Constellation): SAR iceberg detections over the Arctic and NW Atlantic.
 Land polygons © OpenStreetMap contributors, available under the [Open Database License](https://opendatacommons.org/licenses/odbl/), from [osmdata.openstreetmap.de](https://osmdata.openstreetmap.de/data/land-polygons.html).
 Basemap tiles © Esri, with data from Esri, HERE, Garmin and © OpenStreetMap contributors.
+Iceberg size classes from the International Ice Patrol ([Iceberg Formation](https://www.navcen.uscg.gov/sites/default/files/pdf/iip/Iceberg_Formation.pdf), U.S. Coast Guard Navigation Center).
 
 Built by Rashod in Newfoundland ([rashodkorala.com](https://www.rashodkorala.com) · [hello@rashodkorala.com](mailto:hello@rashodkorala.com) · [@rashodkorala](https://github.com/rashodkorala)).
 Site code is MIT-licensed.

@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { LearningCurves } from "@/components/classify/LearningCurves";
@@ -5,6 +7,10 @@ import { fetchModelCard } from "@/lib/api";
 import type { Confusion, CvScore, ModelCard, VariantResult } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Classifier | Iceberg Tracker",
+};
 
 const link = "text-ocean-dark underline decoration-border";
 
@@ -24,15 +30,15 @@ function median(values: number[]) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-14">
-      <h2 className="border-b border-border pb-3 font-serif text-2xl text-ink">{title}</h2>
-      <div className="mt-4 space-y-4 text-ink-light">{children}</div>
+    <section className="mt-12">
+      <h2 className="text-2xl font-semibold tracking-tight text-ink">{title}</h2>
+      <div className="mt-4 space-y-4 leading-relaxed text-ink">{children}</div>
     </section>
   );
 }
 
 const NUM = "whitespace-nowrap py-2.5 pr-4 text-ink last:pr-0 sm:pr-6";
-const NUM_HEAD = "eyebrow whitespace-nowrap pb-2 pr-4 last:pr-0 sm:pr-6";
+const NUM_HEAD = "small-label whitespace-nowrap pb-2 pr-4 last:pr-0 sm:pr-6";
 
 function ScoreCells({ score, className = "" }: { score: CvScore; className?: string }) {
   return (
@@ -47,7 +53,7 @@ function ScoreHead({ first }: { first: string }) {
   return (
     <thead>
       <tr className="border-b border-border text-left">
-        <th className="eyebrow pb-2 pr-4 sm:pr-6">{first}</th>
+        <th className="small-label pb-2 pr-4 sm:pr-6">{first}</th>
         <th className={NUM_HEAD}>Log loss</th>
         <th className={NUM_HEAD}>Accuracy</th>
       </tr>
@@ -60,7 +66,7 @@ function ConfusionTable({ confusion }: { confusion: Confusion }) {
   const bergs = confusion.iceberg_as_ship + confusion.iceberg_as_iceberg;
   const cell = (n: number, of: number, right: boolean) => (
     <td className={`px-4 py-3 text-right ${right ? "bg-ocean-light" : ""}`}>
-      <div className="font-serif text-xl text-ink">{n.toLocaleString()}</div>
+      <div className="text-xl font-semibold text-ink">{n.toLocaleString("en-GB")}</div>
       <div className="text-xs text-ink-light">{((n / of) * 100).toFixed(1)}% of {of}</div>
     </td>
   );
@@ -70,18 +76,18 @@ function ConfusionTable({ confusion }: { confusion: Confusion }) {
         <thead>
           <tr className="border-b border-border">
             <th className="pb-2 pr-4" />
-            <th className="eyebrow px-4 pb-2 text-right">Called ship</th>
-            <th className="eyebrow px-4 pb-2 text-right">Called iceberg</th>
+            <th className="small-label px-4 pb-2 text-right">Called ship</th>
+            <th className="small-label px-4 pb-2 text-right">Called iceberg</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
           <tr>
-            <th className="eyebrow py-3 pr-4 text-left">Ship</th>
+            <th className="small-label py-3 pr-4 text-left">Ship</th>
             {cell(confusion.ship_as_ship, ships, true)}
             {cell(confusion.ship_as_iceberg, ships, false)}
           </tr>
           <tr>
-            <th className="eyebrow py-3 pr-4 text-left">Iceberg</th>
+            <th className="small-label py-3 pr-4 text-left">Iceberg</th>
             {cell(confusion.iceberg_as_ship, bergs, false)}
             {cell(confusion.iceberg_as_iceberg, bergs, true)}
           </tr>
@@ -103,8 +109,8 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
           { label: "Labelled chips", value: card.n_chips.toLocaleString() },
         ].map(({ label, value }) => (
           <div key={label} className="card p-5">
-            <div className="eyebrow">{label}</div>
-            <div className="mt-1 font-serif text-2xl text-ink">{value}</div>
+            <div className="small-label">{label}</div>
+            <div className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-ink">{value}</div>
           </div>
         ))}
       </div>
@@ -194,7 +200,7 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
           <table className="w-full text-sm tabular-nums">
             <thead>
               <tr className="border-b border-border text-left">
-                <th className="eyebrow pb-2 pr-6">Variant</th>
+                <th className="small-label pb-2 pr-6">Variant</th>
                 <th className={`${NUM_HEAD} hidden sm:table-cell`}>Log loss</th>
                 <th className={`${NUM_HEAD} hidden sm:table-cell`}>Accuracy</th>
                 <th className={`${NUM_HEAD} hidden sm:table-cell`}>Stopped at</th>
@@ -206,7 +212,7 @@ function Results({ card, chosen }: { card: ModelCard; chosen: VariantResult }) {
                   <td className="py-2.5 pr-0 text-ink sm:pr-6">
                     {v.label}
                     {v.name === card.chosen_variant && (
-                      <span className="ml-2 whitespace-nowrap rounded bg-ocean-dark px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-widest text-white">
+                      <span className="ml-2 whitespace-nowrap rounded-full bg-navy px-2 py-0.5 text-xs font-medium text-white">
                         Chosen
                       </span>
                     )}
@@ -327,21 +333,17 @@ export default async function ClassifyPage() {
   const chosen = card?.variants.find((v) => v.name === card.chosen_variant);
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-16">
-      <div className="eyebrow">Classifier</div>
-      <h1 className="mt-2 font-serif text-4xl text-ink">Iceberg or ship?</h1>
-      <p className="mt-6 text-ink-light">
+    <div className="mx-auto w-full max-w-3xl px-4 py-12 sm:px-6 sm:py-16">
+      <h1 className="text-4xl font-semibold tracking-tight text-ink">Iceberg or ship?</h1>
+      <p className="mt-6 text-lg leading-relaxed text-ink">
         On a radar image of the sea, an iceberg and a ship both show up as a bright speck. This
         page is about a small neural network that looks at a 75 by 75 pixel radar chip and says
         which one it is, and about how far to trust it.
       </p>
 
-      <aside className="card mt-8 border-l-4 border-l-ocean p-5">
-        <div className="eyebrow">What it is not</div>
-        <p className="mt-2 text-ink">
-          It does not classify the icebergs on the map.
-        </p>
-        <p className="mt-2 text-sm text-ink-light">
+      <aside className="mt-8 rounded-lg bg-tint-ice p-5">
+        <h2 className="text-base font-semibold text-ink">It does not classify the icebergs on the map</h2>
+        <p className="mt-2 text-sm text-ink">
           Copernicus publishes each detection as a point with a position, a size and a few
           brightness numbers, not as an image, so there is nothing for this model to look at.
           Running it on live detections would mean downloading the Sentinel-1 scenes and
@@ -352,9 +354,12 @@ export default async function ClassifyPage() {
       {card && chosen ? (
         <Results card={card} chosen={chosen} />
       ) : (
-        <p className="card mt-10 p-5 text-sm text-ink-light">
-          The results could not be loaded: the API did not answer. Try again in a minute; the
-          free server sleeps when idle.
+        <p role="status" className="card mt-10 p-5 text-sm text-ink-light">
+          The model&rsquo;s results could not be loaded: the data server did not answer. It
+          sleeps when idle and can take a minute to wake up.{" "}
+          <Link href="/classify" className="link">
+            Try again
+          </Link>
         </p>
       )}
 

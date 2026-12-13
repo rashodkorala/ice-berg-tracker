@@ -12,6 +12,8 @@ export interface LatestObservation {
   width_nm?: number | null;
   source?: string | null;
   feed: Feed;
+  /** Midnight UTC of the Saturday the weekly scan ended; null on records from before scans were tracked. */
+  scan_week?: string | null;
 }
 
 export interface Iceberg {
