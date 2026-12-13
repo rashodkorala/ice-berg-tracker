@@ -18,8 +18,10 @@ class FakeCursor:
     def __init__(self, docs: list[dict[str, Any]]) -> None:
         self._docs = docs
 
-    def sort(self, key: str, direction: int) -> FakeCursor:
-        self._docs = _sorted(self._docs, [(key, direction)])
+    def sort(self, key: str | list[tuple[str, int]], direction: int | None = None) -> FakeCursor:
+        # Like Motor: either one key and its direction, or a list of (key, direction) pairs.
+        keys = key if isinstance(key, list) else [(key, direction)]
+        self._docs = _sorted(self._docs, keys)
         return self
 
     def limit(self, count: int) -> FakeCursor:

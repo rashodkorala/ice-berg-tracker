@@ -87,6 +87,14 @@ async def test_lists_the_latest_scan_newest_first_one_entry_per_iceberg(observat
     ]
 
 
+async def test_lists_icebergs_seen_at_the_same_moment_by_name(observations):
+    # One satellite pass stamps every berg it sees with the same time.
+    same_pass = [_stored(name, 23, LATEST_SCAN) for name in ("Q", "E", "K")]
+    observations.docs.extend(same_pass)
+    listed = [iceberg.name for iceberg in await iceberg_service.list_icebergs()]
+    assert listed == ["E", "K", "Q", "C", "B"]
+
+
 async def test_every_stored_detection_is_tracked(observations):
     tracked = await iceberg_service.list_icebergs(status="tracked")
     assert [iceberg.name for iceberg in tracked] == ["C", "B"]

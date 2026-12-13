@@ -61,7 +61,7 @@ async def _latest_scan_week() -> datetime | None:
 
 
 async def list_icebergs(status: str | None = None) -> list[Iceberg]:
-    """Icebergs seen in the latest weekly scan, newest first.
+    """Icebergs seen in the latest weekly scan, newest first, then by name.
 
     Detections carry no identity, so each stored detection is an iceberg, and all of them
     are "tracked": any other `status` lists nothing. Should a name repeat within the scan,
@@ -72,7 +72,11 @@ async def list_icebergs(status: str | None = None) -> list[Iceberg]:
     latest = await _latest_scan_week()
     if latest is None:
         return []
-    cursor = observations_collection().find({"scan_week": latest}).sort("observed_at", -1)
+    # One satellite pass stamps every berg it sees with the same time, so the name breaks
+    # ties and the list comes out in the same order on every request.
+    cursor = observations_collection().find({"scan_week": latest}).sort(
+        [("observed_at", -1), ("iceberg_name", 1)]
+    )
     icebergs: dict[str, Iceberg] = {}
     async for doc in cursor:
         obs = _doc_to_observation(doc)
