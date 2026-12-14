@@ -24,7 +24,7 @@ import logging
 import tempfile
 import zipfile
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -84,10 +84,14 @@ class CopernicusFetchError(RuntimeError):
 
 @dataclass(frozen=True)
 class CopernicusLogin:
-    """A Copernicus Marine login; making one without both parts raises."""
+    """A Copernicus Marine login; making one without both parts raises.
 
-    username: str
-    password: str
+    Neither part is in its repr, so a log line or traceback that prints one leaks neither:
+    the username can be an email address.
+    """
+
+    username: str = field(repr=False)
+    password: str = field(repr=False)
 
     def __post_init__(self) -> None:
         if not self.username or not self.password:

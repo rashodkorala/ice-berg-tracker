@@ -271,6 +271,14 @@ def test_a_login_needs_both_parts(login):
         CopernicusLogin(**{"username": "user", "password": "secret", **login})
 
 
+def test_a_login_prints_neither_part():
+    login = CopernicusLogin("someone@example.org", "hunter2-secret")
+
+    for printed in (repr(login), str(login), f"{login!r}"):
+        assert "someone@example.org" not in printed
+        assert "hunter2-secret" not in printed
+
+
 def test_the_window_is_the_days_ending_today_oldest_first():
     assert lookback_dates(date(2026, 12, 14), 3) == [
         date(2026, 12, 12),
