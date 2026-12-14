@@ -51,8 +51,7 @@ export default function AboutPage() {
       <Section title="How a detection reaches the map">
         <ol className="list-decimal space-y-3 pl-6 marker:font-mono marker:text-sm marker:text-muted">
           <li>
-            Every Sunday at 06:00 UTC a scheduled job downloads each feed&rsquo;s mosaic ending
-            on Saturday, so weekly scans never overlap.
+            Twice a day a scheduled job downloads each feed&rsquo;s newest daily scan.
           </li>
           <li>
             Detections within 2 km of a ship&rsquo;s AIS position are dropped, since they are

@@ -51,7 +51,7 @@ export default async function DashboardPage() {
         </StatusMessage>
       ) : result.data.count === 0 ? (
         <StatusMessage title="No icebergs in the latest scan">
-          The weekly scan has no detections yet. New scans arrive every Sunday.
+          The latest scan has no detections yet. New scans arrive every day.
         </StatusMessage>
       ) : (
         <Dashboard icebergs={result.data.icebergs} scan={summarizeScan(result.data)} />

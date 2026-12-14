@@ -109,7 +109,7 @@ function MapHeader({
 }) {
   const result = use(scan);
   if (result.status !== "ok") {
-    return <AtlasHeader summary="Icebergs detected by Sentinel-1 radar in the latest weekly scan." actions={<ReportLink />} />;
+    return <AtlasHeader summary="Icebergs detected by Sentinel-1 radar in the latest scan." actions={<ReportLink />} />;
   }
 
   const onCoast = framing === "coast";
@@ -149,7 +149,7 @@ function MapBody({ scan, framing }: { scan: Promise<MapScan>; framing: Framing }
   }
   return (
     <StatusMessage title="No icebergs in the latest scan">
-      The weekly scan has no detections to show yet. New scans arrive every Sunday.
+      The latest scan has no detections to show yet. New scans arrive every day.
     </StatusMessage>
   );
 }
