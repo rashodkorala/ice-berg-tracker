@@ -1,7 +1,9 @@
-# Downloads the last ICEBERG_WEEKS weekly Copernicus Marine iceberg scans of each feed
-# (Sentinel-1 IW and EW, RADARSAT) and upserts them into MongoDB (same as
-# `pnpm --filter api seed`), dropping detections on land. A feed with no file for any of
-# those weeks fails the run after the other feeds are written.
+# Stores each feed's daily Copernicus Marine iceberg scans (Sentinel-1 IW and EW,
+# RADARSAT) from the last SCAN_LOOKBACK_DAYS UTC dates that are not stored yet, dropping
+# detections on land (same as `pnpm --filter api seed`). Each scan is registered once all
+# its detections are written, so the map moves to it only when it is complete. A failed
+# scan, or a feed with no stored scan in the window, fails the run after everything else
+# is written.
 # Repository secrets: MONGODB_URI, COPERNICUSMARINE_SERVICE_USERNAME,
 # COPERNICUSMARINE_SERVICE_PASSWORD (see README).
 
@@ -9,9 +11,16 @@ name: Seed Copernicus Marine -> MongoDB
 
 on:
   workflow_dispatch:
+    inputs:
+      lookback_days:
+        description: "UTC dates to look over, ending today (default SCAN_LOOKBACK_DAYS, 7). Raise it to backfill."
+        required: false
+        type: string
   schedule:
-    # Sundays 06:00 UTC, so the mosaic whose window ends Saturday morning is out.
-    - cron: "0 6 * * 0"
+    # A feed publishes the file for a date on that date, between about 02:00 and 21:00 UTC.
+    # The 16:00 run stores most of them; the 23:00 run stores the late ones. A file not out
+    # yet is not an error: a later run stores it while its date is in the window.
+    - cron: "0 16,23 * * *"
 
 concurrency:
   group: seed-copernicus-mongodb
@@ -21,7 +30,9 @@ jobs:
   seed:
     runs-on: ubuntu-latest
     # A cache miss downloads 930 MB of OpenStreetMap land polygons before seeding. The seed
-    # itself downloads 3 feeds x ICEBERG_WEEKS mosaics of roughly 10 to 25 MB each.
+    # itself downloads one mosaic of roughly 10 to 25 MB per new scan: up to 3 feeds x
+    # SCAN_LOOKBACK_DAYS on a backfill, a few on a scheduled run. Each scan is registered as
+    # it is stored, so a backfill that runs out of time carries on from there next run.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -78,4 +89,18 @@ jobs:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           COPERNICUSMARINE_SERVICE_USERNAME: ${{ secrets.COPERNICUSMARINE_SERVICE_USERNAME }}
           COPERNICUSMARINE_SERVICE_PASSWORD: ${{ secrets.COPERNICUSMARINE_SERVICE_PASSWORD }}
-        run: uv run --frozen --no-dev --group ingest python -m scripts.seed_db
+          # Empty on a scheduled run. Passed through the environment, never pasted into the
+          # script, so the input cannot inject shell.
+          LOOKBACK_DAYS: ${{ inputs.lookback_days }}
+        run: |
+          # Set only when given: the seed rejects an empty SCAN_LOOKBACK_DAYS.
+          if [ -n "$LOOKBACK_DAYS" ]; then
+            case "$LOOKBACK_DAYS" in
+              *[!0-9]* | 0*)
+                echo "::error::lookback_days must be a whole number of days, 1 or more; got '$LOOKBACK_DAYS'."
+                exit 1
+                ;;
+            esac
+            export SCAN_LOOKBACK_DAYS="$LOOKBACK_DAYS"
+          fi
+          uv run --frozen --no-dev --group ingest python -m scripts.seed_db
