@@ -6,12 +6,15 @@ and raises on anything else, so a query it does not understand fails instead of 
 from __future__ import annotations
 
 import copy
+from collections import Counter
 from types import SimpleNamespace
 from typing import Any
 
 import bson
 from bson import ObjectId
-from pymongo import DeleteOne, UpdateOne
+from pymongo import DeleteOne, IndexModel, UpdateOne
+
+from app import db as app_db
 
 
 class FakeCursor:
@@ -70,25 +73,53 @@ class FakeCollection:
                     deleted += 1
             elif found is not None:
                 before = copy.deepcopy(found)
-                _apply_update(found, op._doc)
+                _apply_update(found, op._doc, inserting=False)
                 modified += found != before
             elif op._upsert:
                 doc = {"_id": ObjectId(), **op._filter}
-                _apply_update(doc, op._doc)
+                _apply_update(doc, op._doc, inserting=True)
                 self.docs.append(doc)
                 upserted += 1
         return SimpleNamespace(
             deleted_count=deleted, modified_count=modified, upserted_count=upserted
         )
 
+    async def update_one(self, filter: dict[str, Any], update: dict[str, Any], upsert=False):
+        return await self.bulk_write([UpdateOne(filter, update, upsert=upsert)])
+
     async def update_many(self, filter: dict[str, Any], update: dict[str, Any]):
         modified = 0
         for doc in self.docs:
             if _matches(doc, filter):
                 before = copy.deepcopy(doc)
-                _apply_update(doc, update)
+                _apply_update(doc, update, inserting=False)
                 modified += doc != before
         return SimpleNamespace(modified_count=modified)
+
+    def aggregate(self, pipeline: list[dict[str, Any]]) -> FakeCursor:
+        """Only a $match, then a $group counting documents by fields: {"_id": {name: "$field",
+        ...}, "count": {"$sum": 1}}."""
+        if [list(stage) for stage in pipeline] != [["$match"], ["$group"]]:
+            raise NotImplementedError(f"pipeline {pipeline}")
+        match, group = pipeline[0]["$match"], pipeline[1]["$group"]
+        if set(group) != {"_id", "count"} or group["count"] != {"$sum": 1}:
+            raise NotImplementedError(f"group {group}")
+        counts: Counter[tuple[Any, ...]] = Counter(
+            tuple(doc.get(ref.removeprefix("$")) for ref in group["_id"].values())
+            for doc in self.docs
+            if _matches(doc, match)
+        )
+        return FakeCursor(
+            [
+                {"_id": dict(zip(group["_id"], values, strict=True)), "count": count}
+                for values, count in counts.items()
+            ]
+        )
+
+    async def create_indexes(self, indexes: list[IndexModel]) -> list[str]:
+        names = [index.document["name"] for index in indexes]
+        self.indexes.extend(name for name in names if name not in self.indexes)
+        return names
 
     async def index_information(self) -> dict[str, Any]:
         return {name: {} for name in self.indexes}
@@ -139,6 +170,10 @@ def _field_matches(doc: dict[str, Any], key: str, wanted: Any) -> bool:
             ok = present == arg
         elif op == "$gt":
             ok = present and value is not None and value > arg
+        elif op == "$gte":
+            ok = present and value is not None and value >= arg
+        elif op == "$lte":
+            ok = present and value is not None and value <= arg
         else:
             raise NotImplementedError(f"filter operator {op}")
         if not ok:
@@ -146,15 +181,29 @@ def _field_matches(doc: dict[str, Any], key: str, wanted: Any) -> bool:
     return True
 
 
-def _apply_update(doc: dict[str, Any], update: dict[str, Any]) -> None:
+def _apply_update(doc: dict[str, Any], update: dict[str, Any], *, inserting: bool) -> None:
     for op, fields in update.items():
-        if op == "$set":
+        if op == "$set" or (op == "$setOnInsert" and inserting):
             doc.update(copy.deepcopy(fields))
+        elif op == "$setOnInsert":
+            continue
         elif op == "$unset":
             for field in fields:
                 doc.pop(field, None)
+        elif op in ("$min", "$max"):
+            for field, value in fields.items():
+                if field not in doc or _beyond(op, value, doc[field]):
+                    doc[field] = value
         else:
             raise NotImplementedError(f"update operator {op}")
+
+
+def _beyond(op: str, value: Any, current: Any) -> bool:
+    """Whether $min or $max replaces `current` with `value`."""
+    # MongoDB orders null before every other value.
+    if current is None:
+        return op == "$max"
+    return value < current if op == "$min" else value > current
 
 
 def _sorted(docs: list[dict[str, Any]], keys: list[tuple[str, int]]) -> list[dict[str, Any]]:
@@ -166,3 +215,9 @@ def _sorted(docs: list[dict[str, Any]], keys: list[tuple[str, int]]) -> list[dic
             reverse=direction < 0,
         )
     return docs
+
+
+def use_fake_database(monkeypatch: Any, db: FakeDatabase) -> FakeDatabase:
+    """Make app.db hand out `db`, so every collection the app opens is this in-memory one."""
+    monkeypatch.setattr(app_db, "_db", db)
+    return db

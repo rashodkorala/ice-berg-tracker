@@ -34,11 +34,12 @@ class Settings(BaseSettings):
     copernicusmarine_service_password: str = Field(
         default="", alias="COPERNICUSMARINE_SERVICE_PASSWORD"
     )
-    iceberg_weeks: int = Field(
-        default=4,
+    scan_lookback_days: int = Field(
+        default=7,
         ge=1,
-        alias="ICEBERG_WEEKS",
-        description="How many Saturday-ending weekly scans the seed fetches.",
+        alias="SCAN_LOOKBACK_DAYS",
+        description="How many UTC dates, ending today, the seed looks over for scans it has "
+        "not stored yet.",
     )
     ship_filter_km: float = Field(
         default=2.0,

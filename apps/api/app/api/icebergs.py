@@ -40,8 +40,7 @@ async def list_icebergs(
         description="Optional status filter: tracked | grounded | disintegrated",
     ),
 ) -> IcebergListResponse:
-    icebergs = await iceberg_service.list_icebergs(status=status)
-    return IcebergListResponse(count=len(icebergs), icebergs=icebergs)
+    return await iceberg_service.list_icebergs(status=status)
 
 
 @router.get("/{name}/photos", response_model=PhotosListResponse)

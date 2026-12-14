@@ -45,7 +45,7 @@ export type IcebergsResult =
   | { status: "ok"; data: IcebergListResponse }
   | { status: "error"; message: string };
 
-// The scan changes once a week, so the pages share one server-side copy of it for this long.
+// The scan changes at most a few times a day, so the pages share one server-side copy of it for this long.
 // Next's own data caches serve an expired entry while they refetch, and keep serving it when the
 // refetch fails, so an API outage could hide behind old data for good; this cache never does that.
 const SCAN_CACHE_SECONDS = 300;
