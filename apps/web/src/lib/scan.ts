@@ -1,11 +1,12 @@
-import { formatCount, formatDate } from "@/lib/format";
-import type { IcebergListResponse } from "@/lib/types";
+// Relative imports with extensions, so `node --test` can load this module.
+import { formatCount, formatDate } from "./format.ts";
+import type { IcebergListResponse } from "./types.ts";
 
 export interface ScanSummary {
   count: number;
-  /** When the weekly scan ended (ISO), or null if no berg carries a scan week. */
+  /** The date the scan's window ended (ISO), or null when the response names no scan. */
   scanEnding: string | null;
-  /** The newest detection in the scan (ISO), for when there is no scan week. */
+  /** The newest detection in the scan (ISO), for when no scan is named. */
   latestSeen: string | null;
 }
 
@@ -14,11 +15,10 @@ function latest(values: (string | null | undefined)[]): string | null {
 }
 
 export function summarizeScan(response: IcebergListResponse): ScanSummary {
-  const observations = response.icebergs.map((b) => b.latest_observation);
   return {
     count: response.count,
-    scanEnding: latest(observations.map((o) => o?.scan_week)),
-    latestSeen: latest(observations.map((o) => o?.observed_at)),
+    scanEnding: response.scan?.scan_date ?? null,
+    latestSeen: latest(response.icebergs.map((b) => b.latest_observation?.observed_at)),
   };
 }
 

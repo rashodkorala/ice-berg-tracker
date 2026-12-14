@@ -12,8 +12,6 @@ export interface LatestObservation {
   width_nm?: number | null;
   source?: string | null;
   feed: Feed;
-  /** Midnight UTC of the Saturday the weekly scan ended; null on records from before scans were tracked. */
-  scan_week?: string | null;
 }
 
 export interface Iceberg {
@@ -26,9 +24,18 @@ export interface Iceberg {
   updated_at: string | null;
 }
 
+/** A scan: everything one feed published with a window ending on one UTC date. */
+export interface ScanKey {
+  feed: Feed;
+  /** Midnight UTC of the date the scan's window ended. */
+  scan_date: string;
+}
+
 export interface IcebergListResponse {
   count: number;
   icebergs: Iceberg[];
+  /** The scan the list is drawn from: null while none is registered, absent from an API older than daily scans. */
+  scan?: ScanKey | null;
 }
 
 export interface GeoPoint {

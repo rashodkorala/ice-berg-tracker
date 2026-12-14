@@ -1,7 +1,7 @@
 import type { Feed } from "./types";
 
-// Dates are shown in UTC, the time zone of the scan weeks and of the dates inside berg names.
-// In a browser west of Greenwich, a local date would put a Saturday scan on the Friday.
+// Dates are shown in UTC, the time zone of scan dates and of the dates inside berg names.
+// In a browser west of Greenwich, a local date would put a scan on the day before.
 const DATE_FORMAT = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -69,7 +69,7 @@ export function ageInDays(iso: string | null | undefined): number | null {
  * or null if it is recent enough not to warrant a warning.
  *
  * Thresholds:
- *  - SAR scans are weekly → warn after 30 days; escalate after 365 days
+ *  - SAR scans are daily → warn after 30 days; escalate after 365 days
  */
 export function dataStaleWarning(
   iso: string | null | undefined,

@@ -1,6 +1,6 @@
 /**
  * Where each town's label goes on the landing chart, so no label covers one of this week's bergs.
- * Everything here is in CSS pixels on the chart: the bergs change every week, so each label tries a
+ * Everything here is in CSS pixels on the chart: the bergs change with every scan, so each label tries a
  * few spots around its town and takes the first one that is clear.
  */
 
