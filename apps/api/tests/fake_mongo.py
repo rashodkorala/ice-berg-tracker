@@ -11,7 +11,9 @@ from typing import Any
 
 import bson
 from bson import ObjectId
-from pymongo import DeleteOne, UpdateOne
+from pymongo import DeleteOne, IndexModel, UpdateOne
+
+from app import db as app_db
 
 
 class FakeCursor:
@@ -81,6 +83,9 @@ class FakeCollection:
             deleted_count=deleted, modified_count=modified, upserted_count=upserted
         )
 
+    async def update_one(self, filter: dict[str, Any], update: dict[str, Any], upsert=False):
+        return await self.bulk_write([UpdateOne(filter, update, upsert=upsert)])
+
     async def update_many(self, filter: dict[str, Any], update: dict[str, Any]):
         modified = 0
         for doc in self.docs:
@@ -89,6 +94,11 @@ class FakeCollection:
                 _apply_update(doc, update)
                 modified += doc != before
         return SimpleNamespace(modified_count=modified)
+
+    async def create_indexes(self, indexes: list[IndexModel]) -> list[str]:
+        names = [index.document["name"] for index in indexes]
+        self.indexes.extend(name for name in names if name not in self.indexes)
+        return names
 
     async def index_information(self) -> dict[str, Any]:
         return {name: {} for name in self.indexes}
@@ -139,6 +149,10 @@ def _field_matches(doc: dict[str, Any], key: str, wanted: Any) -> bool:
             ok = present == arg
         elif op == "$gt":
             ok = present and value is not None and value > arg
+        elif op == "$gte":
+            ok = present and value is not None and value >= arg
+        elif op == "$lte":
+            ok = present and value is not None and value <= arg
         else:
             raise NotImplementedError(f"filter operator {op}")
         if not ok:
@@ -153,8 +167,20 @@ def _apply_update(doc: dict[str, Any], update: dict[str, Any]) -> None:
         elif op == "$unset":
             for field in fields:
                 doc.pop(field, None)
+        elif op in ("$min", "$max"):
+            for field, value in fields.items():
+                if field not in doc or _beyond(op, value, doc[field]):
+                    doc[field] = value
         else:
             raise NotImplementedError(f"update operator {op}")
+
+
+def _beyond(op: str, value: Any, current: Any) -> bool:
+    """Whether $min or $max replaces `current` with `value`."""
+    # MongoDB orders null before every other value.
+    if current is None:
+        return op == "$max"
+    return value < current if op == "$min" else value > current
 
 
 def _sorted(docs: list[dict[str, Any]], keys: list[tuple[str, int]]) -> list[dict[str, Any]]:
@@ -166,3 +192,9 @@ def _sorted(docs: list[dict[str, Any]], keys: list[tuple[str, int]]) -> list[dic
             reverse=direction < 0,
         )
     return docs
+
+
+def use_fake_database(monkeypatch: Any, db: FakeDatabase) -> FakeDatabase:
+    """Make app.db hand out `db`, so every collection the app opens is this in-memory one."""
+    monkeypatch.setattr(app_db, "_db", db)
+    return db

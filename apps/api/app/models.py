@@ -4,14 +4,66 @@ These live in a single module for Phase 1; we'll split later if they grow.
 """
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Annotated, Literal
+from datetime import UTC, date, datetime, time, timedelta
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
 
 IcebergStatus = Literal["tracked", "grounded", "disintegrated"]
 # Which Copernicus detection feed saw a berg; app/data/copernicus_fetcher.py lists them.
 FeedKey = Literal["iw", "ew", "rcm"]
+
+
+def midnight_utc(day: date) -> datetime:
+    """How a scan date is stored: BSON has datetimes but no dates."""
+    return datetime.combine(day, time(), tzinfo=UTC)
+
+
+def _date_to_midnight_utc(value: Any) -> Any:
+    # A datetime is also a date, so only a bare date is widened.
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return midnight_utc(value)
+    return value
+
+
+def _require_midnight_utc(value: datetime) -> datetime:
+    if value.utcoffset() != timedelta(0) or value.time() != time():
+        raise ValueError(f"a scan date is midnight UTC, not {value.isoformat()}")
+    return value
+
+
+# The UTC date a scan's mosaic window ends, as midnight UTC. A bare date is widened.
+ScanDate = Annotated[
+    datetime, BeforeValidator(_date_to_midnight_utc), AfterValidator(_require_midnight_utc)
+]
+
+
+class ScanKey(BaseModel):
+    """One scan: everything one feed published with a window ending on one UTC date."""
+
+    model_config = ConfigDict(frozen=True)
+
+    feed: FeedKey
+    scan_date: ScanDate
+
+
+class Scan(ScanKey):
+    """A scan whose observations are all stored: its row in the `scans` registry.
+
+    The row is written only after every observation of the scan, so a registered scan is
+    complete and may be shown.
+    """
+
+    # The mosaic files it came from; empty for scans migrated from the weekly era.
+    files: tuple[str, ...]
+    # Detections stored for it, after the ship and land filters and with repeats merged.
+    detections: int = Field(ge=0)
+    # None for scans migrated from the weekly era, whose ingest time is not known.
+    ingested_at: datetime | None
+
+    @property
+    def key(self) -> ScanKey:
+        return ScanKey(feed=self.feed, scan_date=self.scan_date)
 
 
 class GeoPoint(BaseModel):
@@ -32,7 +84,6 @@ class LatestObservation(BaseModel):
     width_nm: float | None = None
     source: str | None = None  # "copernicus" for current records
     feed: FeedKey
-    scan_week: datetime | None = None  # see Observation.scan_week
 
 
 class Iceberg(BaseModel):
@@ -60,9 +111,12 @@ class Observation(BaseModel):
     area_sqnm: float | None = None
     source: str  # the provider, "copernicus"
     feed: FeedKey
-    # Midnight UTC of the Saturday the weekly scan ended; the map shows the latest scan.
-    # None only on records stored before scans were tracked.
-    scan_week: datetime | None = None
+    # The earliest and latest stored scans of its feed that listed this detection. A
+    # detection stays in a feed's daily files for one unbroken run of days, so it belongs to
+    # every scan in between. The ingest sets both; None only on records stored before scans
+    # were tracked.
+    first_scan_date: ScanDate | None = None
+    last_scan_date: ScanDate | None = None
 
     @property
     def latitude(self) -> float:
@@ -76,6 +130,8 @@ class Observation(BaseModel):
 class IcebergListResponse(BaseModel):
     count: int
     icebergs: list[Iceberg]
+    # The scan the list is drawn from; None while no scan of the map's feed is registered.
+    scan: ScanKey | None
 
 
 class IcebergPhoto(BaseModel):

@@ -14,7 +14,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from app.api import classify as classify_router
 from app.api import icebergs as icebergs_router
 from app.config import get_settings
-from app.db import close_client, ensure_indexes, get_client
+from app.db import close_client, ensure_indexes, get_client, get_db
 from app.logging_config import configure_logging
 from app.models import HealthResponse
 from app.rate_limit import limiter
@@ -32,7 +32,7 @@ async def lifespan(app: FastAPI):
 
     async def _ensure_indexes_bg():
         try:
-            await ensure_indexes()
+            await ensure_indexes(get_db())
         except Exception as exc:
             logger.error("Index setup failed (continuing anyway): %s", exc)
 

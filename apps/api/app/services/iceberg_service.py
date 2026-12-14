@@ -1,4 +1,5 @@
-"""Reads + writes against the `observations` collection, the one store of detections.
+"""Reads + writes against `observations`, the one store of detections, and `scans`, the
+registry of scans whose detections are all stored.
 
 Copernicus detections carry no identity, so the API serves each one as an iceberg.
 """
@@ -6,13 +7,22 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from pymongo import DeleteOne, UpdateOne
 
-from app.db import observations_collection
-from app.models import FeedKey, Iceberg, LatestObservation, Observation
+from app.db import observations_collection, scans_collection
+from app.models import (
+    FeedKey,
+    Iceberg,
+    IcebergListResponse,
+    LatestObservation,
+    Observation,
+    Scan,
+    ScanKey,
+    midnight_utc,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -25,24 +35,58 @@ WRITE_BATCH_OPS = 5_000
 # shows the other feeds once detections of one berg are merged across them.
 MAP_FEED: FeedKey = "iw"
 
+# Written only with $min and $max, so the order scans arrive in never matters.
+_SCAN_INTERVAL = {"first_scan_date", "last_scan_date"}
 
-async def upsert_observations(observations: list[Observation]) -> int:
-    """Idempotently upsert observations; returns how many were inserted or changed.
 
-    Observations are keyed on (iceberg_name, observed_at), so re-seeding the same
-    satellite week doesn't create duplicates.
+async def ingest_scan(
+    scan: ScanKey, files: Sequence[str], observations: list[Observation]
+) -> Scan:
+    """Store one scan's observations, then register the scan; returns its registry row.
+
+    Observations are keyed on (iceberg_name, observed_at), so a detection that several
+    scans list is one document whose first and last scan dates widen to take each of them
+    in, and storing a scan again changes nothing. The registry row goes in only after
+    every observation, so a run that stops partway leaves the scan unregistered, unseen
+    by the API, and for the next run to store again.
     """
+    written = await _upsert_observations(scan.scan_date, observations)
+    registered = Scan(
+        feed=scan.feed,
+        scan_date=scan.scan_date,
+        files=tuple(files),
+        detections=len(observations),
+        ingested_at=datetime.now(UTC),
+    )
+    await scans_collection().update_one(
+        {"feed": scan.feed, "scan_date": scan.scan_date},
+        {"$set": registered.model_dump()},
+        upsert=True,
+    )
+    logger.info(
+        "Registered the %s scan ending %s: %d detections, %d observations inserted or changed",
+        scan.feed,
+        scan.scan_date.date(),
+        registered.detections,
+        written,
+    )
+    return registered
+
+
+async def _upsert_observations(scan_date: datetime, observations: list[Observation]) -> int:
     ops = [
         UpdateOne(
             {"iceberg_name": obs.iceberg_name, "observed_at": obs.observed_at},
-            {"$set": obs.model_dump()},
+            {
+                "$set": obs.model_dump(exclude=_SCAN_INTERVAL),
+                "$min": {"first_scan_date": scan_date},
+                "$max": {"last_scan_date": scan_date},
+            },
             upsert=True,
         )
         for obs in observations
     ]
-    written = await bulk_write(observations_collection(), ops)
-    logger.info("Upsert complete: %d of %d observations inserted or changed", written, len(ops))
-    return written
+    return await bulk_write(observations_collection(), ops)
 
 
 async def bulk_write(collection: Any, ops: Sequence[UpdateOne | DeleteOne]) -> int:
@@ -58,30 +102,48 @@ async def bulk_write(collection: Any, ops: Sequence[UpdateOne | DeleteOne]) -> i
     return written
 
 
-async def _latest_scan_week() -> datetime | None:
-    doc = await observations_collection().find_one(
-        {"feed": MAP_FEED, "scan_week": {"$ne": None}},
-        {"scan_week": 1},
-        sort=[("scan_week", -1)],
+async def registered_scans(since: date) -> set[ScanKey]:
+    """The registered scans whose date is `since` or later."""
+    cursor = scans_collection().find(
+        {"scan_date": {"$gte": midnight_utc(since)}}, {"feed": 1, "scan_date": 1}
     )
-    return doc["scan_week"] if doc else None
+    return {ScanKey(feed=doc["feed"], scan_date=doc["scan_date"]) async for doc in cursor}
 
 
-async def list_icebergs(status: str | None = None) -> list[Iceberg]:
-    """Icebergs the map feed saw in its latest weekly scan, newest first, then by name.
+async def newest_scan(feed: FeedKey) -> Scan | None:
+    doc = await scans_collection().find_one({"feed": feed}, sort=[("scan_date", -1)])
+    if doc is None:
+        return None
+    doc.pop("_id", None)
+    return Scan.model_validate(doc)
+
+
+async def list_icebergs(status: str | None = None) -> IcebergListResponse:
+    """The icebergs of the map feed's newest registered scan, newest first, then by name.
 
     Detections carry no identity, so each stored detection is an iceberg, and all of them
     are "tracked": any other `status` lists nothing. Should a name repeat within the scan,
     its newest observation stands for it.
     """
-    if status and status != "tracked":
-        return []
-    latest = await _latest_scan_week()
-    if latest is None:
-        return []
-    # One satellite pass stamps every berg it sees with the same time, so the name breaks
-    # ties and the list comes out in the same order on every request.
-    cursor = observations_collection().find({"feed": MAP_FEED, "scan_week": latest}).sort(
+    newest = await newest_scan(MAP_FEED)
+    scan = newest.key if newest else None
+    icebergs = await _icebergs_in(scan) if scan and status in (None, "", "tracked") else []
+    return IcebergListResponse(count=len(icebergs), icebergs=icebergs, scan=scan)
+
+
+async def _icebergs_in(scan: ScanKey) -> list[Iceberg]:
+    # A scan lists its feed's detections whose interval holds its date. While a newer scan
+    # is half stored, the rows it shares with this one already carry the newer last date
+    # and still match; the rows only it lists start after this date and do not.
+    cursor = observations_collection().find(
+        {
+            "feed": scan.feed,
+            "first_scan_date": {"$lte": scan.scan_date},
+            "last_scan_date": {"$gte": scan.scan_date},
+        }
+    ).sort(
+        # One satellite pass stamps every berg it sees with the same time, so the name
+        # breaks ties and the list comes out in the same order on every request.
         [("observed_at", -1), ("iceberg_name", 1)]
     )
     icebergs: dict[str, Iceberg] = {}
@@ -125,7 +187,6 @@ def _observation_to_iceberg(obs: Observation) -> Iceberg:
             width_nm=obs.width_nm,
             source=obs.source,
             feed=obs.feed,
-            scan_week=obs.scan_week,
         ),
     )
 

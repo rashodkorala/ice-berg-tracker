@@ -39,28 +39,45 @@ def get_db() -> AsyncIOMotorDatabase:
     return _db
 
 
+OBSERVATIONS = "observations"
+SCANS = "scans"
+
+
 def observations_collection() -> AsyncIOMotorCollection:
-    return get_db()["observations"]
+    return get_db()[OBSERVATIONS]
+
+
+def scans_collection() -> AsyncIOMotorCollection:
+    """The registry of fully ingested scans, one document per (feed, scan_date)."""
+    return get_db()[SCANS]
 
 
 def photos_collection() -> AsyncIOMotorCollection:
     return get_db()["iceberg_photos"]
 
 
-async def ensure_indexes() -> None:
+async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     """Idempotently ensure the MongoDB indexes exist. Never drops one."""
-    db = get_db()
-
-    await db["observations"].create_indexes(
+    await db[OBSERVATIONS].create_indexes(
         [
             IndexModel(
                 [("iceberg_name", ASCENDING), ("observed_at", ASCENDING)],
                 name="uniq_name_observed",
                 unique=True,
             ),
-            # The map lists the latest scan, newest first.
+            # The map lists one scan's detections: its feed's rows whose last scan is on or
+            # after the scan. For the newest scan that range holds little more than the scan.
             IndexModel(
-                [("scan_week", DESCENDING), ("observed_at", DESCENDING)], name="idx_scan_week"
+                [("feed", ASCENDING), ("last_scan_date", ASCENDING)], name="idx_feed_last_scan"
+            ),
+        ]
+    )
+    await db[SCANS].create_indexes(
+        [
+            IndexModel(
+                [("feed", ASCENDING), ("scan_date", ASCENDING)],
+                name="uniq_feed_scan_date",
+                unique=True,
             ),
         ]
     )
@@ -72,7 +89,7 @@ async def ensure_indexes() -> None:
             ),
         ]
     )
-    logger.info("MongoDB indexes ensured (observations, iceberg_photos)")
+    logger.info("MongoDB indexes ensured (observations, scans, iceberg_photos)")
 
 
 async def close_client() -> None:
