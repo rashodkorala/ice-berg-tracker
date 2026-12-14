@@ -12,7 +12,7 @@ Radar sees through cloud and polar night, so detection works year-round.
 
 - **Front page:** a survey poster of Iceberg Alley, the coast from Hopedale to Torbay, with this week's detections on an OpenStreetMap chart and an observation computed from them: how many, how far south, and the nearest to a town.
   The chart's coastline and distance rings come from `apps/api/scripts/build_alley_chart.py`.
-- **Map** (`/map`): every iceberg Sentinel-1 IW detected in the latest weekly scan, sized by its radar footprint.
+- **Map** (`/map`): every iceberg Sentinel-1 IW detected in the latest daily scan, sized by its radar footprint.
   It opens on the coast of Newfoundland and Labrador, with a button to show the whole survey, and its header gives both counts.
 - **Berg card and 3D size view:** click a berg for a specimen card with its International Ice Patrol size class, length, area, date, satellite and nearest town.
   The 3D plate draws a rough berg with ink outlines beside a 300 m container ship: its length is the radar's, its width matches the radar's area, and its height is the middle of the size class, so the plate is labelled illustrative.
@@ -25,10 +25,11 @@ Radar sees through cloud and polar night, so detection works year-round.
 
 ```
 Copernicus Marine (Sentinel-1 IW, Sentinel-1 EW and RADARSAT mosaics)
-        │  weekly GitHub Action, Sunday 06:00 UTC
+        │  GitHub Action, daily at 16:00 and 23:00 UTC
         ▼
-seed: download each feed's Saturday-ending mosaics → read shapefiles
-      → drop ship-like detections → drop detections on land → name → tag feed → upsert
+seed: for each daily scan not stored yet, oldest first: download → read shapefiles
+      → drop ship-like detections → drop detections on land → name → tag feed
+      → upsert with its scan dates → register the scan
         │
         ▼
 MongoDB Atlas (free tier) ──► FastAPI (Render) ──► Next.js + React-Leaflet + three.js (Render)
@@ -36,21 +37,24 @@ MongoDB Atlas (free tier) ──► FastAPI (Render) ──► Next.js + React-L
 
 1. Copernicus publishes three iceberg detection feeds: Sentinel-1 IW, Sentinel-1 EW and the RADARSAT Constellation (RCM).
    Each publishes a mosaic every day, holding the latest look at each area over the last 7 days (IW) or about 4 days (EW and RCM).
-   The seed takes each feed's mosaic ending on Saturday, so weekly scans never overlap.
+   A scan is everything one feed published with a window ending on one UTC date.
+   Each run of the seed stores every scan of the last `SCAN_LOOKBACK_DAYS` dates (default 7) that it has not stored yet, one at a time, oldest first.
+   A file not published yet is no error: a later run stores it while its date is in the window.
 2. Each detection is a point with position, area, length and radar backscatter.
    Detections within 2 km of a ship's AIS position are dropped, since they are most likely the ship.
 3. Detections on land are dropped too: Copernicus reports some islands and rocks as icebergs.
    A detection goes if its point lies on or inside an OpenStreetMap land polygon.
 4. Detections have no IDs, so each gets a name from its date and position, such as `NA-20261203-59.7349N-43.9336W`.
-   Re-running the seed updates the same records instead of duplicating them.
+   A detection repeats unchanged in each day's mosaic until a newer pass replaces it, so it is stored once, with the first and last scan that listed it.
+   Re-running the seed changes nothing.
 5. Every detection is stored with the feed that saw it: `iw`, `ew` or `rcm`.
-6. The map shows only the newest IW scan; all of 2026 stays in the database for analysis.
+6. The map shows only the newest fully stored IW scan; all of 2026 stays in the database for analysis.
    The feeds overlap, so one berg can appear in two or three of them, a little apart.
    Until detections of the same berg are merged across feeds, showing more than one would draw some bergs twice.
 7. The website's server downloads the latest scan from the API once and shares it between the front page, the map and the weekly report for 5 minutes (`SCAN_CACHE_SECONDS` in `apps/web/src/lib/api.ts`).
    A failed or non-OK answer is never kept, so when the API is down the pages say so as soon as the 5 minutes are up.
    The front page also preloads the map page with its scan, which the browser keeps for up to 5 minutes.
-   So after the Sunday ingest a visitor can see the previous scan for up to 10 minutes.
+   So after a new scan is stored a visitor can see the previous one for up to 10 minutes.
 
 ## Build notes
 
@@ -63,7 +67,7 @@ Copernicus Marine publishes the same Sentinel-1 detections as product [SEAICE_AR
 Before switching, I checked that the two really were the same data: for the week ending 2026-04-25, all 2,673 met.no detections matched a Copernicus detection exactly.
 
 The old code also fell back to synthetic sample data whenever a fetch failed, so a broken source could look like a working one.
-That fallback is gone: the seed now fails loudly and writes nothing when the login is missing or no scan downloads.
+That fallback is gone: the seed now fails loudly and writes nothing when the login is missing, and a scan that fails to download is never shown.
 
 ### Bergs overwriting each other
 
@@ -107,6 +111,20 @@ Spot checks on satellite imagery showed islands and rocks.
   They are stored by 1-degree tile, and the seed reads only the tiles around a scan's detections: about a tenth of the file for one week, and 0.6 seconds for all 221,024 detections of 2026.
 
 Older seeds stored those detections, so `pnpm --filter api drop-land-detections` counts them and `--apply` removes them.
+
+### Every daily pass, never a half-written map
+
+The seed first stored one mosaic per feed a week, so six of every seven daily passes were thrown away and the map was up to a week old.
+Storing every daily mosaic as it is would repeat most detections several times, because a detection stays in each day's mosaic until a newer pass replaces it or it ages out.
+Across 7 consecutive daily files of EW and of RCM (6,335 and 4,971 distinct detections), no detection left the files and came back, so the days that listed one always form one unbroken run.
+
+So each detection is stored once, with `first_scan_date` and `last_scan_date`: the first and last daily scan that listed it.
+The seed widens that interval with MongoDB's `$min` and `$max`, so neither the order scans are stored in nor storing one twice makes a difference.
+Every pass is kept, and the detections of any stored scan can be rebuilt: those of its feed whose interval contains its date.
+
+A small `scans` collection registers each scan once all of its detections are written, and the API lists the newest registered scan.
+While a newer scan is half written, its new detections have a later first date and stay hidden, and the detections it shares with the current scan still contain the current scan's date.
+So the map never shows a half-written scan, and a scan that fails partway is simply stored again by the next run.
 
 ### Removing a feature because the data could not support it
 
@@ -186,14 +204,14 @@ cd apps/api && uv sync --group ingest && cd ../..
 
 ```bash
 pnpm --filter api land-mask     # build the land mask once: downloads 930 MB from OpenStreetMap
-pnpm seed                       # fetch the last ICEBERG_WEEKS weekly scans (default 4)
+pnpm seed                       # store the daily scans of the last SCAN_LOOKBACK_DAYS dates (default 7) not stored yet
 pnpm dev                        # API on :8000, web on :3000
 ```
 
 The seed refuses to run without the land mask, which goes to `apps/api/data/land_mask.parquet` unless `LAND_MASK_PATH` says otherwise.
 Pass `--osm-zip <path>` to build it from a `land-polygons-split-4326.zip` you already downloaded.
 
-Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm --filter web lint` (ESLint), `pnpm --filter web typecheck`, `pnpm --filter web test` (the proxy's visitor header rules; needs Node.js 22.18+ to run TypeScript directly), `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them), `pnpm --filter api slim-database` and `pnpm --filter api tag-iw-feed` (one-off migrations, see below).
+Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm --filter web lint` (ESLint), `pnpm --filter web typecheck`, `pnpm --filter web test` (the proxy's visitor header rules and the scan summary; needs Node.js 22.18+ to run TypeScript directly), `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them), `pnpm --filter api slim-database`, `pnpm --filter api tag-iw-feed` and `pnpm --filter api replace-scan-week` (one-off migrations, see below).
 
 ## Deploy
 
@@ -206,7 +224,8 @@ So the site names the visitor in a header and proves it is the site with `API_PR
 The site picks the header it reads the visitor from by host: `CF-Connecting-IP` on Render (which sets `RENDER=true`), where Cloudflare sets it and refuses one a visitor sends, and `X-Forwarded-For` on Vercel (which sets `VERCEL=1` when the project exposes system environment variables), where Vercel overwrites whatever a visitor sends.
 On any other host, or a host without the secret, the site names no visitor and the API counts all of that host's visitors as one.
 
-The weekly seed runs from [`.github/workflows/seed-copernicus.yml`](.github/workflows/seed-copernicus.yml) and needs three repository secrets: `MONGODB_URI`, `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD`.
+The seed runs twice a day from [`.github/workflows/seed-copernicus.yml`](.github/workflows/seed-copernicus.yml) and needs three repository secrets: `MONGODB_URI`, `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD`.
+A manual run takes `lookback_days` to backfill further back than `SCAN_LOOKBACK_DAYS`.
 Atlas must accept connections from Render and from GitHub Actions runners.
 The workflow keeps the land mask in the Actions cache under the key `osm-land-mask-v1`.
 When the cache misses, it builds the mask from a fresh OpenStreetMap download first.
@@ -219,6 +238,10 @@ Deploy the API first, then run the migration: the API before it reads the `icebe
 A database seeded before observations carried a feed needs the one-off `tag-iw-feed` migration, which marks them as IW.
 Run it with `--apply` before deploying the API that reads the feed, and once more after.
 [`apps/api/README.md`](apps/api/README.md#one-off-migration-tag-stored-observations-as-iw) has the steps.
+
+A database seeded weekly, with a `scan_week` on each observation, needs the one-off `replace-scan-week` migration before the API that lists the newest registered scan goes live.
+Phase one fills in the scan dates and the `scans` registry and leaves `scan_week` for the old API; phase two removes `scan_week` once the new API is live.
+[`apps/api/README.md`](apps/api/README.md#one-off-migration-replace-scan_week-with-scan-dates) has the steps.
 
 Photo uploads (`POST /api/icebergs/{name}/photos`) need an S3-compatible bucket: set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `S3_BUCKET` on the API, plus `S3_ENDPOINT_URL` and `S3_PUBLIC_BASE_URL` for R2 or a CDN.
 Without them, uploads return `503` and the site runs radar-only.
