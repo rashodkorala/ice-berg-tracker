@@ -38,7 +38,8 @@ The seed fetches three point-detection datasets of Copernicus Marine product [SE
 | `rcm` | `cmems_obs-si_arc_phy_berg-point-mos-rcmln_nrt_l3_P1D_irr` | RADARSAT Constellation | about 4 days |
 
 Each publishes one zipped shapefile a day: a mosaic of the latest look at each area over its window, named `<prefix>_<start YYYYMMDDHHMM>-<end YYYYMMDDHHMM>.zip` and stored under `YYYY/MM/` of the window's end date.
-A file comes out on the day its window ends, between about 02:00 and 21:00 UTC.
+Most files come out on the day their window ends: across the 1,015 files of 2026, 85% of IW and about 95% of EW and RADARSAT were out by 16:00 UTC, and 92 to 96% by 23:00 UTC.
+Nearly all the rest came out within 6 days; 7 files came out about 7 weeks late, which only a manual run with a longer `lookback_days` picks up.
 A scan is everything one feed published with a window ending on one UTC date: usually one file, and the union of both on the rare date with two.
 EW and RCM see only the bigger bergs.
 

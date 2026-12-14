@@ -9,9 +9,11 @@ a free Copernicus Marine login.
 Each dataset publishes one zipped point shapefile a day, a mosaic of the latest look at
 each area over the last few days (7 for IW, about 4 for the others), named
 `<file prefix>_<start YYYYMMDDHHMM>-<end YYYYMMDDHHMM>.zip` and stored under `YYYY/MM/`
-of its end date, on the day its window ends. A scan is everything one feed published with
-a window ending on one UTC date: usually one file, sometimes two a minute apart, and none
-on a gap day. The seed says which scans to fetch; this module never reads the database.
+of its end date, usually on the day its window ends and sometimes days later. A scan is
+everything one feed published with a window ending on one UTC date: usually one file,
+sometimes two (RADARSAT, 13 dates in 2026, published within 32 minutes of each other), and
+none on a gap day. The seed says which scans to fetch; this module never reads the
+database.
 
 Detections have no persistent ID, so each gets a name from its date and position, such as
 `NA-20260416-50.2134N-53.4217W`.

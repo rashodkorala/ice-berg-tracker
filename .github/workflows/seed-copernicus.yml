@@ -17,9 +17,10 @@ on:
         required: false
         type: string
   schedule:
-    # A feed publishes the file for a date on that date, between about 02:00 and 21:00 UTC.
-    # The 16:00 run stores most of them; the 23:00 run stores the late ones. A file not out
-    # yet is not an error: a later run stores it while its date is in the window.
+    # Most files come out on the date their window ends: in 2026, 85 to 95% of a feed's
+    # files were out by 16:00 UTC and 92 to 96% by 23:00 UTC, and nearly all the rest
+    # within 6 days. A file not out yet is not an error: a later run stores it while its
+    # date is in the window.
     - cron: "0 16,23 * * *"
 
 concurrency:
