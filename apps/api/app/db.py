@@ -41,6 +41,7 @@ def get_db() -> AsyncIOMotorDatabase:
 
 OBSERVATIONS = "observations"
 SCANS = "scans"
+PHOTOS = "iceberg_photos"
 
 
 def observations_collection() -> AsyncIOMotorCollection:
@@ -53,43 +54,43 @@ def scans_collection() -> AsyncIOMotorCollection:
 
 
 def photos_collection() -> AsyncIOMotorCollection:
-    return get_db()["iceberg_photos"]
+    return get_db()[PHOTOS]
+
+
+# Every index the app relies on, by collection.
+INDEXES: dict[str, list[IndexModel]] = {
+    OBSERVATIONS: [
+        IndexModel(
+            [("iceberg_name", ASCENDING), ("observed_at", ASCENDING)],
+            name="uniq_name_observed",
+            unique=True,
+        ),
+        # The map lists one scan's detections: its feed's rows whose last scan is on or
+        # after the scan. For the newest scan that range holds little more than the scan.
+        IndexModel(
+            [("feed", ASCENDING), ("last_scan_date", ASCENDING)], name="idx_feed_last_scan"
+        ),
+    ],
+    SCANS: [
+        IndexModel(
+            [("feed", ASCENDING), ("scan_date", ASCENDING)],
+            name="uniq_feed_scan_date",
+            unique=True,
+        ),
+    ],
+    PHOTOS: [
+        IndexModel(
+            [("iceberg_name", ASCENDING), ("created_at", DESCENDING)], name="idx_berg_created"
+        ),
+    ],
+}
 
 
 async def ensure_indexes(db: AsyncIOMotorDatabase) -> None:
     """Idempotently ensure the MongoDB indexes exist. Never drops one."""
-    await db[OBSERVATIONS].create_indexes(
-        [
-            IndexModel(
-                [("iceberg_name", ASCENDING), ("observed_at", ASCENDING)],
-                name="uniq_name_observed",
-                unique=True,
-            ),
-            # The map lists one scan's detections: its feed's rows whose last scan is on or
-            # after the scan. For the newest scan that range holds little more than the scan.
-            IndexModel(
-                [("feed", ASCENDING), ("last_scan_date", ASCENDING)], name="idx_feed_last_scan"
-            ),
-        ]
-    )
-    await db[SCANS].create_indexes(
-        [
-            IndexModel(
-                [("feed", ASCENDING), ("scan_date", ASCENDING)],
-                name="uniq_feed_scan_date",
-                unique=True,
-            ),
-        ]
-    )
-    await db["iceberg_photos"].create_indexes(
-        [
-            IndexModel(
-                [("iceberg_name", ASCENDING), ("created_at", DESCENDING)],
-                name="idx_berg_created",
-            ),
-        ]
-    )
-    logger.info("MongoDB indexes ensured (observations, scans, iceberg_photos)")
+    for collection, indexes in INDEXES.items():
+        await db[collection].create_indexes(indexes)
+    logger.info("MongoDB indexes ensured (%s)", ", ".join(INDEXES))
 
 
 async def close_client() -> None:

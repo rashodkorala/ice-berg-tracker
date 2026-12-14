@@ -12,6 +12,7 @@
     "drop-land-detections": "uv run --group ingest python -m scripts.drop_land_detections",
     "slim-database": "uv run --group ingest python -m scripts.slim_database",
     "tag-iw-feed": "uv run --group ingest python -m scripts.tag_iw_feed",
+    "replace-scan-week": "uv run --group ingest python -m scripts.replace_scan_week",
     "test": "uv run --group ingest pytest",
     "lint": "uv run ruff check ."
   }

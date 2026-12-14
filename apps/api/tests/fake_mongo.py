@@ -6,6 +6,7 @@ and raises on anything else, so a query it does not understand fails instead of 
 from __future__ import annotations
 
 import copy
+from collections import Counter
 from types import SimpleNamespace
 from typing import Any
 
@@ -72,11 +73,11 @@ class FakeCollection:
                     deleted += 1
             elif found is not None:
                 before = copy.deepcopy(found)
-                _apply_update(found, op._doc)
+                _apply_update(found, op._doc, inserting=False)
                 modified += found != before
             elif op._upsert:
                 doc = {"_id": ObjectId(), **op._filter}
-                _apply_update(doc, op._doc)
+                _apply_update(doc, op._doc, inserting=True)
                 self.docs.append(doc)
                 upserted += 1
         return SimpleNamespace(
@@ -91,9 +92,29 @@ class FakeCollection:
         for doc in self.docs:
             if _matches(doc, filter):
                 before = copy.deepcopy(doc)
-                _apply_update(doc, update)
+                _apply_update(doc, update, inserting=False)
                 modified += doc != before
         return SimpleNamespace(modified_count=modified)
+
+    def aggregate(self, pipeline: list[dict[str, Any]]) -> FakeCursor:
+        """Only a $match, then a $group counting documents by fields: {"_id": {name: "$field",
+        ...}, "count": {"$sum": 1}}."""
+        if [list(stage) for stage in pipeline] != [["$match"], ["$group"]]:
+            raise NotImplementedError(f"pipeline {pipeline}")
+        match, group = pipeline[0]["$match"], pipeline[1]["$group"]
+        if set(group) != {"_id", "count"} or group["count"] != {"$sum": 1}:
+            raise NotImplementedError(f"group {group}")
+        counts: Counter[tuple[Any, ...]] = Counter(
+            tuple(doc.get(ref.removeprefix("$")) for ref in group["_id"].values())
+            for doc in self.docs
+            if _matches(doc, match)
+        )
+        return FakeCursor(
+            [
+                {"_id": dict(zip(group["_id"], values, strict=True)), "count": count}
+                for values, count in counts.items()
+            ]
+        )
 
     async def create_indexes(self, indexes: list[IndexModel]) -> list[str]:
         names = [index.document["name"] for index in indexes]
@@ -160,10 +181,12 @@ def _field_matches(doc: dict[str, Any], key: str, wanted: Any) -> bool:
     return True
 
 
-def _apply_update(doc: dict[str, Any], update: dict[str, Any]) -> None:
+def _apply_update(doc: dict[str, Any], update: dict[str, Any], *, inserting: bool) -> None:
     for op, fields in update.items():
-        if op == "$set":
+        if op == "$set" or (op == "$setOnInsert" and inserting):
             doc.update(copy.deepcopy(fields))
+        elif op == "$setOnInsert":
+            continue
         elif op == "$unset":
             for field in fields:
                 doc.pop(field, None)
