@@ -34,7 +34,6 @@ from scipy.spatial import KDTree
 from app.models import FeedKey
 
 FORMAT_VERSION = 1
-BUILD_COMMAND = "pnpm --filter api find-fixed-targets"
 
 # Only Sentinel-1 IW detections list a target: it is the feed with the whole history in the
 # database and the finest positions. Detections of every feed near a target are dropped.
