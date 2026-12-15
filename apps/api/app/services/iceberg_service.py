@@ -131,17 +131,22 @@ async def list_icebergs(status: str | None = None) -> IcebergListResponse:
     return IcebergListResponse(count=len(icebergs), icebergs=icebergs, scan=scan)
 
 
+def listed_in(scan: ScanKey) -> dict[str, Any]:
+    """The MongoDB query for the observations `scan` lists: its feed's detections whose
+    interval holds its date.
+
+    While a newer scan is half stored, the rows it shares with this one already carry the
+    newer last date and still match; the rows only it lists start after this date and do not.
+    """
+    return {
+        "feed": scan.feed,
+        "first_scan_date": {"$lte": scan.scan_date},
+        "last_scan_date": {"$gte": scan.scan_date},
+    }
+
+
 async def _icebergs_in(scan: ScanKey) -> list[Iceberg]:
-    # A scan lists its feed's detections whose interval holds its date. While a newer scan
-    # is half stored, the rows it shares with this one already carry the newer last date
-    # and still match; the rows only it lists start after this date and do not.
-    cursor = observations_collection().find(
-        {
-            "feed": scan.feed,
-            "first_scan_date": {"$lte": scan.scan_date},
-            "last_scan_date": {"$gte": scan.scan_date},
-        }
-    ).sort(
+    cursor = observations_collection().find(listed_in(scan)).sort(
         # One satellite pass stamps every berg it sees with the same time, so the name
         # breaks ties and the list comes out in the same order on every request.
         [("observed_at", -1), ("iceberg_name", 1)]
