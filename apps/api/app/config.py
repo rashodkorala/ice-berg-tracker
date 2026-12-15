@@ -53,6 +53,13 @@ class Settings(BaseSettings):
         description="Land mask from scripts/build_land_mask.py; the seed needs it to drop "
         "detections on land.",
     )
+    fixed_targets_path: Path = Field(
+        default=API_ROOT / "app" / "data" / "fixed_targets.json",
+        alias="FIXED_TARGETS_PATH",
+        description="Fixed target list from scripts/find_fixed_targets.py, committed with the "
+        "code; the seed needs it to drop detections at rocks and structures the land mask "
+        "misses.",
+    )
 
     api_host: str = Field(default="0.0.0.0", alias="API_HOST")
     api_port: int = Field(default=8000, alias="API_PORT")

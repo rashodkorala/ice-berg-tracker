@@ -1,0 +1,5 @@
+{
+  "format_version": 1,
+  "parameters": {"evidence_feed": "iw", "link_m": 75.0, "max_spread_m": 45.0, "min_days": 10, "min_span_days": 180, "min_share_within_1km": 0.15, "drop_radius_m": 150.0},
+  "targets": []
+}
