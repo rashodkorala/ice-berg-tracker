@@ -12,6 +12,8 @@ pnpm --filter api land-mask        # build the land mask the seed needs (downloa
 
 The seed drops every detection whose point lies on land in OpenStreetMap's land polygons, and refuses to run without the land mask.
 The mask goes to `data/land_mask.parquet` unless `LAND_MASK_PATH` names another file.
+It also drops every detection at a fixed target listed in `app/data/fixed_targets.json` (see [Fixed targets](#fixed-targets)), and refuses to run without that list.
+The list is committed with the code; `FIXED_TARGETS_PATH` names another file.
 
 ## Commands
 
@@ -21,6 +23,8 @@ The mask goes to `data/land_mask.parquet` unless `LAND_MASK_PATH` names another 
 | `pnpm --filter api seed` | Store each feed's daily Copernicus Marine scans of the last `SCAN_LOOKBACK_DAYS` dates (default 7) that are not stored yet; `--wipe` drops `observations` and `scans` first |
 | `pnpm --filter api land-mask` | Build the land mask from OpenStreetMap; `--osm-zip <path>` reuses a downloaded `land-polygons-split-4326.zip` |
 | `pnpm --filter api drop-land-detections` | Count stored detections on land; `--apply` deletes them |
+| `pnpm --filter api find-fixed-targets` | Count the fixed targets the stored IW detections show and how many are not listed yet; `--write` adds those to `app/data/fixed_targets.json` |
+| `pnpm --filter api drop-fixed-target-detections` | Count stored detections at listed fixed targets, per feed, and the scans to recount; `--apply` deletes them and recounts the scans |
 | `pnpm --filter api slim-database` | One-off migration: report what older seeds stored that the API no longer keeps; `--apply` removes it |
 | `pnpm --filter api tag-iw-feed` | One-off migration: count observations stored without a feed; `--apply` tags them as IW |
 | `pnpm --filter api replace-scan-week` | One-off migration: report what weekly seeds stored that daily scans replace; `--apply` fills in scan dates and the `scans` registry, `--drop-scan-week --apply` then removes `scan_week` |
@@ -47,15 +51,15 @@ Each run looks over the last `SCAN_LOOKBACK_DAYS` UTC dates, ending today, skips
 For each scan it downloads the file or files, drops ships and land, writes the detections, and only then registers the scan.
 The seed reads the registry and tells the fetcher which scans to get, so `app/data/copernicus_fetcher.py` never touches the database.
 
-Every detection goes through the same ship filter (`SHIP_FILTER_KM`) and land filter, gets the same kind of synthetic name, and is stored with `source` `copernicus` (the provider) and `feed` (`iw`, `ew` or `rcm`).
-The seed logs, per file, how many detections it kept and how many it dropped as ships and as land.
+Every detection goes through the same ship filter (`SHIP_FILTER_KM`), land filter and fixed-target filter, gets the same kind of synthetic name, and is stored with `source` `copernicus` (the provider) and `feed` (`iw`, `ew` or `rcm`).
+The seed logs, per file, how many detections it kept and how many it dropped as ships, as land and as fixed targets.
 
 The seed exits 0 or 1 by these rules:
 
 - A scan whose file is not out yet, or a date a feed skipped, is logged and left; a later run stores it while its date is in the window.
 - A scan with no detections after the filters is registered with `detections: 0` and a warning.
 - A run with nothing new to store succeeds and says so.
-- A missing Copernicus login or land mask exits 1 before anything is written.
+- A missing Copernicus login or land mask, or a missing or malformed fixed target list, exits 1 before anything is written.
 - A failed download, an unreadable file, or a detection outside the land mask leaves that scan unregistered; the seed stores the other scans, then exits 1.
 - A feed with no registered scan in the window exits 1 after everything else is written, naming the feed and its newest registered scan.
 
@@ -94,6 +98,40 @@ Lookups by name (`GET /api/icebergs/{name}` and its observations) serve any feed
 
 At startup the API runs `ensure_indexes` in the background.
 It creates `uniq_name_observed` and `idx_feed_last_scan` (feed, then `last_scan_date`, for the newest scan's detections) on `observations`, `uniq_feed_scan_date` on `scans` and `idx_berg_created` on `iceberg_photos`, and never drops an index.
+
+## Fixed targets
+
+Some detections are rocks, shoals and structures that OpenStreetMap's land polygons miss.
+Sentinel-1 IW places them within a few tens of metres of the same point on many days over months, which no iceberg does.
+The rule in `app/data/fixed_targets.py` finds them from IW detections only, the feed with the whole history and the finest positions:
+
+1. IW detections within 75 m of each other, directly or through a chain of others, form a site.
+2. A site is a fixed target when its detections lie within 45 m (RMS) of their mean position, on at least 10 different UTC dates, with at least 180 days from the first to the last.
+3. It must also hold at least 15% of all IW detections within 1 km of its centre, so chance repeats in crowded water such as a glacier front do not count.
+
+The seed drops every detection, of any feed, within 150 m of a listed target, after ships and land.
+[The root README](../../README.md#rocks-the-land-polygons-miss) has the evidence and the numbers.
+
+`app/data/fixed_targets.json` holds the targets, sorted by latitude, then longitude, one per line, with the rule's parameters as they were when it was written.
+Each target has its position, the dates it was first and last seen, on how many dates, from how many detections, and their spread in metres.
+It is the record: once the seed drops a target's detections, the database no longer holds the evidence that listed it.
+
+`find-fixed-targets` reads the IW detections of the database `MONGODB_DB` names, and never writes to it.
+It keeps every target already listed as it is, and adds a target it finds only if it is farther than 150 m from every listed one, so it never removes a target.
+Without `--write` it only prints how many targets the file lists, how many the database shows, and how many it would add.
+
+`drop-fixed-target-detections` checks every stored observation, of every feed, with the same test the seed uses.
+With `--apply` it deletes those at a target, then sets each registered scan's `detections` to the number of observations the scan now lists, wherever they differ, so every registered scan rebuilds to its registered count.
+Without `--apply` it only prints how many observations of each feed it would delete and how many scans it would recount.
+It works out what to do from what the database holds, so running it again after a run that stopped partway finishes the job, and running it after that changes nothing.
+
+To roll the filter out, or to add the targets newer detections show:
+
+1. Run `pnpm --filter api find-fixed-targets` against the database whose history should list the targets, and check its counts.
+2. Run it with `--write`, and review the targets it added in the diff of `app/data/fixed_targets.json`, for example on satellite imagery.
+3. Merge the change, so every later seed drops detections at the listed targets.
+4. Run `pnpm --filter api drop-fixed-target-detections`, and check how many observations it would delete and how many scans it would recount.
+5. Run `pnpm --filter api drop-fixed-target-detections --apply`.
 
 ## One-off migration: slim the database
 

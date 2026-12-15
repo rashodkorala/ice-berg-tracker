@@ -28,8 +28,8 @@ Copernicus Marine (Sentinel-1 IW, Sentinel-1 EW and RADARSAT mosaics)
         │  GitHub Action, daily at 16:00 and 23:00 UTC
         ▼
 seed: for each daily scan not stored yet, oldest first: download → read shapefiles
-      → drop ship-like detections → drop detections on land → name → tag feed
-      → upsert with its scan dates → register the scan
+      → drop ship-like detections → drop detections on land → drop fixed targets
+      → name → tag feed → upsert with its scan dates → register the scan
         │
         ▼
 MongoDB Atlas (free tier) ──► FastAPI (Render) ──► Next.js + React-Leaflet + three.js (Render)
@@ -44,14 +44,16 @@ MongoDB Atlas (free tier) ──► FastAPI (Render) ──► Next.js + React-L
    Detections within 2 km of a ship's AIS position are dropped, since they are most likely the ship.
 3. Detections on land are dropped too: Copernicus reports some islands and rocks as icebergs.
    A detection goes if its point lies on or inside an OpenStreetMap land polygon.
-4. Detections have no IDs, so each gets a name from its date and position, such as `NA-20261203-59.7349N-43.9336W`.
+4. So are detections at fixed targets: rocks, shoals and structures that the land polygons miss.
+   The targets are listed in `apps/api/app/data/fixed_targets.json`, and a detection of any feed within 150 m of one goes.
+5. Detections have no IDs, so each gets a name from its date and position, such as `NA-20261203-59.7349N-43.9336W`.
    A detection repeats unchanged in each day's mosaic until a newer pass replaces it, so it is stored once, with the first and last scan that listed it.
    Re-running the seed changes nothing.
-5. Every detection is stored with the feed that saw it: `iw`, `ew` or `rcm`.
-6. The map shows only the newest fully stored IW scan; all of 2026 stays in the database for analysis.
+6. Every detection is stored with the feed that saw it: `iw`, `ew` or `rcm`.
+7. The map shows only the newest fully stored IW scan; all of 2026 stays in the database for analysis.
    The feeds overlap, so one berg can appear in two or three of them, a little apart.
    Until detections of the same berg are merged across feeds, showing more than one would draw some bergs twice.
-7. The website's server downloads the latest scan from the API once and shares it between the front page, the map and the weekly report for 5 minutes (`SCAN_CACHE_SECONDS` in `apps/web/src/lib/api.ts`).
+8. The website's server downloads the latest scan from the API once and shares it between the front page, the map and the weekly report for 5 minutes (`SCAN_CACHE_SECONDS` in `apps/web/src/lib/api.ts`).
    A failed or non-OK answer is never kept, so when the API is down the pages say so as soon as the 5 minutes are up.
    The front page also preloads the map page with its scan, which the browser keeps for up to 5 minutes.
    So after a new scan is stored a visitor can see the previous one for up to 10 minutes.
@@ -111,6 +113,31 @@ Spot checks on satellite imagery showed islands and rocks.
   They are stored by 1-degree tile, and the seed reads only the tiles around a scan's detections: about a tenth of the file for one week, and 0.6 seconds for all 221,024 detections of 2026.
 
 Older seeds stored those detections, so `pnpm --filter api drop-land-detections` counts them and `--apply` removes them.
+
+### Rocks the land polygons miss
+
+With land dropped, some "icebergs" still sat in the same place all year: unmapped rocks and skerries, shoals and structures.
+In a year of Sentinel-1 IW detections (225,449), they show a signature no berg does.
+The radar places them within about 25 m (RMS) of one point on 10 to 29 separate days, spread over 6 to 12 months.
+A drifting berg never repeats like that, and a berg grounded or frozen into landfast ice stays put for a few months, not half a year.
+
+The rule, in `apps/api/app/data/fixed_targets.py`:
+
+1. IW detections within 75 m of each other, directly or through a chain of others, form a site.
+2. A site is a fixed target when its detections lie within 45 m (RMS) of their mean position, on at least 10 different UTC dates, with at least 180 days from the first to the last.
+3. It must also hold at least 15% of all IW detections within 1 km of its centre.
+   In crowded water, such as a glacier front, chance repeats of different bergs can chain into a tight site.
+   A share within 1 km, rather than "nothing else nearby", still lets two rocks 200 m apart both count.
+4. Any detection, of any feed, within 150 m of a listed target is dropped.
+
+- **IW alone lists a target.** It is the feed with the whole history in the database and the finest positions.
+  EW and RADARSAT detections near a target are dropped all the same.
+- **A committed list, not a live query.** Once the seed drops a target's detections, the database no longer holds the evidence that listed it.
+  So the targets live in `apps/api/app/data/fixed_targets.json`, reviewed like code, and the builder only ever adds to it.
+- **What it catches.** On the production history the rule lists 235 targets: 22 on the coast of Labrador and Newfoundland, and 213 mostly on Greenland's outer coast, with a few at Svalbard.
+  They hold 4,854 of the 241,937 stored detections (2.0%): 4,591 IW, 119 EW and 144 RADARSAT.
+
+Older seeds stored those detections, so `pnpm --filter api drop-fixed-target-detections` counts them and `--apply` removes them and recounts the stored scans.
 
 ### Every daily pass, never a half-written map
 
@@ -210,8 +237,9 @@ pnpm dev                        # API on :8000, web on :3000
 
 The seed refuses to run without the land mask, which goes to `apps/api/data/land_mask.parquet` unless `LAND_MASK_PATH` says otherwise.
 Pass `--osm-zip <path>` to build it from a `land-polygons-split-4326.zip` you already downloaded.
+It also refuses to run without the fixed target list, `apps/api/app/data/fixed_targets.json`, which is committed with the code.
 
-Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm --filter web lint` (ESLint), `pnpm --filter web typecheck`, `pnpm --filter web test` (the proxy's visitor header rules and the scan summary; needs Node.js 22.18+ to run TypeScript directly), `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them), `pnpm --filter api slim-database`, `pnpm --filter api tag-iw-feed` and `pnpm --filter api replace-scan-week` (one-off migrations, see below).
+Other commands: `pnpm --filter api test` (offline pytest suite), `pnpm --filter api lint` (Ruff), `pnpm --filter web lint` (ESLint), `pnpm --filter web typecheck`, `pnpm --filter web test` (the proxy's visitor header rules and the scan summary; needs Node.js 22.18+ to run TypeScript directly), `pnpm seed:wipe` (drop and reseed), `pnpm --filter api drop-land-detections` (count stored detections on land; `--apply` removes them), `pnpm --filter api find-fixed-targets` (count the fixed targets the stored IW detections show; `--write` adds new ones to the list), `pnpm --filter api drop-fixed-target-detections` (count stored detections at listed fixed targets; `--apply` removes them and recounts the scans), `pnpm --filter api slim-database`, `pnpm --filter api tag-iw-feed` and `pnpm --filter api replace-scan-week` (one-off migrations, see below).
 
 ## Deploy
 
@@ -242,6 +270,10 @@ Run it with `--apply` before deploying the API that reads the feed, and once mor
 A database seeded weekly, with a `scan_week` on each observation, needs the one-off `replace-scan-week` migration before the API that lists the newest registered scan goes live.
 Phase one fills in the scan dates and the `scans` registry and leaves `scan_week` for the old API; phase two removes `scan_week` once the new API is live.
 [`apps/api/README.md`](apps/api/README.md#one-off-migration-replace-scan_week-with-scan-dates) has the steps.
+
+A database seeded before the fixed-target filter still holds detections at fixed targets.
+Regenerate and review the list, merge it, then remove those detections with `drop-fixed-target-detections`.
+[`apps/api/README.md`](apps/api/README.md#fixed-targets) has the steps.
 
 Photo uploads (`POST /api/icebergs/{name}/photos`) need an S3-compatible bucket: set `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `S3_BUCKET` on the API, plus `S3_ENDPOINT_URL` and `S3_PUBLIC_BASE_URL` for R2 or a CDN.
 Without them, uploads return `503` and the site runs radar-only.
