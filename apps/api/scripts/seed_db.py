@@ -11,11 +11,11 @@ Usage:
 A scan is everything one feed published with a window ending on one UTC date. The seed
 looks at each feed's scans for the last SCAN_LOOKBACK_DAYS UTC dates ending today, skips
 those already in the `scans` registry, and stores the rest oldest first, one at a time:
-download, drop ships and land, upsert its observations, then register it. A scan with no
-file yet is left for a later run.
+download, drop ships, land and fixed targets, upsert its observations, then register it. A
+scan with no file yet is left for a later run.
 
-Exits non-zero before touching the database when the Copernicus login or the land mask
-(LAND_MASK_PATH) is missing.
+Exits non-zero before touching the database when the Copernicus login, the land mask
+(LAND_MASK_PATH) or the fixed target list (FIXED_TARGETS_PATH) is missing or unreadable.
 
 Exits non-zero after storing every scan it can when a scan's download or file fails, or a
 detection lies outside the land mask (that scan stays unregistered for a later run to try
@@ -39,6 +39,7 @@ from app.data.copernicus_fetcher import (
     lookback_dates,
     scans_to_fetch,
 )
+from app.data.fixed_targets import FixedTargetList, FixedTargetsError
 from app.data.land_mask import LandMask, LandMaskError
 from app.data.parser import dataframe_to_observations
 from app.db import OBSERVATIONS, SCANS, close_client, ensure_indexes, get_db
@@ -79,9 +80,15 @@ async def seed(args: argparse.Namespace, *, today: date) -> int:
             settings.copernicusmarine_service_password,
         )
         land_mask = LandMask.open(settings.land_mask_path)
-    except (CopernicusFetchError, LandMaskError) as exc:
+        fixed_targets = FixedTargetList.load(settings.fixed_targets_path)
+    except (CopernicusFetchError, LandMaskError, FixedTargetsError) as exc:
         logger.error("Cannot start, nothing written: %s", exc)
         return 1
+    logger.info(
+        "Dropping detections at the %d fixed targets in %s",
+        len(fixed_targets.targets),
+        settings.fixed_targets_path,
+    )
 
     try:
         db = get_db()
@@ -100,6 +107,7 @@ async def seed(args: argparse.Namespace, *, today: date) -> int:
                     scan,
                     ship_filter_km=settings.ship_filter_km,
                     land_mask=land_mask,
+                    fixed_targets=fixed_targets,
                     login=login,
                 )
             except (CopernicusFetchError, LandMaskError) as exc:

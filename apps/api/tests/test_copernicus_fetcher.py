@@ -21,10 +21,12 @@ from app.data.copernicus_fetcher import (
     lookback_dates,
     scans_to_fetch,
 )
+from app.data.fixed_targets import CURRENT_PARAMETERS, FixedTargetList
 from app.data.land_mask import LandMask, LandMaskError
 from app.data.parser import dataframe_to_observations
 from app.models import ScanKey
 from tests.fake_copernicus import LOGIN, FakeCopernicus, dataset_id, fixture, install
+from tests.fixed import target
 from tests.land import ISLAND_DETECTION, ISLAND_LAT, ISLAND_LON, square, write_mask
 
 SHIP_NAME = "NA-20260421-47.6243N-57.7312W"
@@ -32,6 +34,7 @@ SHIP_NAME = "NA-20260421-47.6243N-57.7312W"
 # ship and the island; the EW and RCM ones hold neither.
 KEPT = {"iw": 29 - 2, "ew": 6, "rcm": 6}
 FIXTURE_DAY = date(2026, 4, 25)
+NO_TARGETS = FixedTargetList(parameters=CURRENT_PARAMETERS, targets=())
 
 # Real files, as of 2026-12-13. IW has no file ending on 2026-12-06 and RADARSAT none
 # ending after 2026-12-10.
@@ -73,12 +76,17 @@ def copernicus(monkeypatch) -> FakeCopernicus:
 
 
 def _fetch(
-    land: LandMask, feed: str, day: date = FIXTURE_DAY, ship_filter_km: float = 2.0
+    land: LandMask,
+    feed: str,
+    day: date = FIXTURE_DAY,
+    ship_filter_km: float = 2.0,
+    fixed_targets: FixedTargetList = NO_TARGETS,
 ) -> FetchedScan | None:
     return fetch_scan(
         ScanKey(feed=feed, scan_date=day),
         ship_filter_km=ship_filter_km,
         land_mask=land,
+        fixed_targets=fixed_targets,
         login=LOGIN,
     )
 
@@ -238,7 +246,31 @@ def test_drops_a_detection_whose_point_is_on_land(
     kept = KEPT["iw"] + (not island_in_mask)
     assert (
         f"Sentinel-1 IW iceberg_point_iw_mosaic_202604180922-202604250917.zip: {kept} "
-        f"detections kept, 1 dropped as ships, {int(island_in_mask)} dropped as land"
+        f"detections kept, 1 dropped as ships, {int(island_in_mask)} dropped as land, "
+        "0 dropped as fixed targets"
+    ) in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("island_in_mask", "as_land", "as_fixed_target"), [(True, 1, 0), (False, 0, 1)]
+)
+def test_a_detection_on_land_and_at_a_fixed_target_is_dropped_once_as_land(
+    copernicus, tmp_path, caplog, island_in_mask, as_land, as_fixed_target
+):
+    polygons = [square(ISLAND_LAT, ISLAND_LON)] if island_in_mask else []
+    land = LandMask.open(write_mask(tmp_path / "land.parquet", polygons))
+    at_island = FixedTargetList(
+        parameters=CURRENT_PARAMETERS, targets=(target(ISLAND_LAT, ISLAND_LON),)
+    )
+
+    with caplog.at_level(logging.INFO):
+        df = _rows(land, "iw", fixed_targets=at_island)
+
+    assert ISLAND_DETECTION not in set(df["iceberg_name"])
+    assert (
+        f"Sentinel-1 IW iceberg_point_iw_mosaic_202604180922-202604250917.zip: {KEPT['iw']} "
+        f"detections kept, 1 dropped as ships, {as_land} dropped as land, "
+        f"{as_fixed_target} dropped as fixed targets"
     ) in caplog.text
 
 

@@ -18,7 +18,9 @@ database.
 Detections have no persistent ID, so each gets a name from its date and position, such as
 `NA-20260416-50.2134N-53.4217W`.
 
-Copernicus reports some islands and rocks as icebergs, so detections on land are dropped.
+Copernicus reports some islands and rocks as icebergs, so detections on land are dropped,
+and so are detections at the fixed targets (unmapped rocks, shoals, structures) listed in
+app/data/fixed_targets.json.
 """
 from __future__ import annotations
 
@@ -35,6 +37,7 @@ import copernicusmarine
 import pandas as pd
 import shapefile
 
+from app.data.fixed_targets import FixedTargetList
 from app.data.land_mask import LandMask
 from app.models import FeedKey, ScanKey
 
@@ -123,7 +126,12 @@ def scans_to_fetch(dates: list[date], registered: Collection[ScanKey]) -> list[S
 
 
 def fetch_scan(
-    scan: ScanKey, *, ship_filter_km: float, land_mask: LandMask, login: CopernicusLogin
+    scan: ScanKey,
+    *,
+    ship_filter_km: float,
+    land_mask: LandMask,
+    fixed_targets: FixedTargetList,
+    login: CopernicusLogin,
 ) -> FetchedScan | None:
     """Download and read one scan, one row per detection kept; None when no file ends that
     date, because it is not published yet or the feed skipped the day.
@@ -136,7 +144,9 @@ def fetch_scan(
     day = scan.scan_date.date()
     with tempfile.TemporaryDirectory() as tmp:
         paths = _download(feed.dataset_id, _mosaic_filter(feed, day), Path(tmp), login)
-        frames = [_read_mosaic(path, feed, ship_filter_km, land_mask) for path in paths]
+        frames = [
+            _read_mosaic(path, feed, ship_filter_km, land_mask, fixed_targets) for path in paths
+        ]
     if not paths:
         return None
 
@@ -180,10 +190,14 @@ def _download(dataset_id: str, filter: str, out_dir: Path, login: CopernicusLogi
 
 
 def _read_mosaic(
-    zip_path: Path, feed: Feed, ship_filter_km: float, land_mask: LandMask
+    zip_path: Path,
+    feed: Feed,
+    ship_filter_km: float,
+    land_mask: LandMask,
+    fixed_targets: FixedTargetList,
 ) -> pd.DataFrame:
-    """One row per detection, dropping those within `ship_filter_km` of a ship's AIS track
-    and those whose point lies on land.
+    """One row per detection, dropping those within `ship_filter_km` of a ship's AIS track,
+    those whose point lies on land, and those at a listed fixed target.
 
     `ais_chk` is "NA" when no AIS data covered the detection, else the distance in km to
     the nearest ship. Detections that close to a ship are most likely the ship.
@@ -200,17 +214,20 @@ def _read_mosaic(
     except (shapefile.ShapefileException, zipfile.BadZipFile, OSError, KeyError, ValueError) as exc:
         raise CopernicusFetchError(f"Cannot read {zip_path.name}: {exc!r}") from exc
 
-    on_land = land_mask.on_land(
-        [row["latitude"] for row in off_ships], [row["longitude"] for row in off_ships]
-    )
-    rows = [row for row, land in zip(off_ships, on_land, strict=True) if not land]
+    lat = [row["latitude"] for row in off_ships]
+    lon = [row["longitude"] for row in off_ships]
+    on_land = land_mask.on_land(lat, lon)
+    at_fixed_target = fixed_targets.near_fixed_target(lat, lon) & ~on_land
+    rows = [row for row, drop in zip(off_ships, on_land | at_fixed_target, strict=True) if not drop]
     logger.info(
-        "%s %s: %d detections kept, %d dropped as ships, %d dropped as land",
+        "%s %s: %d detections kept, %d dropped as ships, %d dropped as land, "
+        "%d dropped as fixed targets",
         feed.label,
         zip_path.name,
         len(rows),
         len(records) - len(off_ships),
         int(on_land.sum()),
+        int(at_fixed_target.sum()),
     )
     return pd.DataFrame(rows)
 
