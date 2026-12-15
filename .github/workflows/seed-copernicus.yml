@@ -1,9 +1,10 @@
 # Stores each feed's daily Copernicus Marine iceberg scans (Sentinel-1 IW and EW,
 # RADARSAT) from the last SCAN_LOOKBACK_DAYS UTC dates that are not stored yet, dropping
-# detections on land (same as `pnpm --filter api seed`). Each scan is registered once all
-# its detections are written, so the map moves to it only when it is complete. A failed
-# scan, or a feed with no stored scan in the window, fails the run after everything else
-# is written.
+# detections on land and at the fixed targets listed in the checked-out
+# apps/api/app/data/fixed_targets.json (same as `pnpm --filter api seed`). Each scan is
+# registered once all its detections are written, so the map moves to it only when it is
+# complete. A failed scan, or a feed with no stored scan in the window, fails the run after
+# everything else is written.
 # Repository secrets: MONGODB_URI, COPERNICUSMARINE_SERVICE_USERNAME,
 # COPERNICUSMARINE_SERVICE_PASSWORD (see README).
 

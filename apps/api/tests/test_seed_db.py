@@ -17,10 +17,12 @@ import pytest
 from bson import ObjectId
 
 from app.config import get_settings
+from app.data.copernicus_fetcher import FEED_BY_KEY
 from app.models import Scan, ScanKey, midnight_utc
 from scripts import seed_db
 from tests.fake_copernicus import FakeCopernicus, dataset_id, install, write_empty_mosaic
 from tests.fake_mongo import FakeCollection, FakeDatabase, use_fake_database
+from tests.fixed import moved, target, write_targets
 from tests.land import ISLAND_DETECTION, ISLAND_LAT, ISLAND_LON, square, write_mask
 
 TODAY = date(2026, 12, 14)
@@ -32,6 +34,12 @@ PREFIX = {
     "iw": "iceberg_point_iw_mosaic",
     "ew": "iceberg_point_ew_mosaic",
     "rcm": "iceberg_point_rcmln_mosaic",
+}
+# The first detection of each feed's fixture: name, latitude, longitude.
+FIRST_DETECTION = {
+    "iw": ("NA-20260425-47.9470N-47.4410W", 47.947049429937145, -47.440977130978645),
+    "ew": ("NA-20260425-70.9047N-32.9695E", 70.90471974174581, 32.969515119339206),
+    "rcm": ("NA-20260424-66.0844N-56.6729W", 66.08441122302416, -56.67291039205359),
 }
 
 
@@ -52,11 +60,13 @@ def _scan(feed: str, day: date) -> ScanKey:
 
 @pytest.fixture()
 def environment(monkeypatch, tmp_path):
-    """Settings for a two-day window and a land mask holding the island.
+    """Settings for a two-day window, a land mask holding the island and an empty fixed
+    target list.
 
     The database address is one nothing listens on, so a write the fake misses fails.
     """
     land = write_mask(tmp_path / "land.parquet", [square(ISLAND_LAT, ISLAND_LON)])
+    no_targets = write_targets(tmp_path / "fixed_targets.json", [])
     for name, value in {
         "MONGODB_URI": "mongodb://127.0.0.1:9",
         "COPERNICUSMARINE_SERVICE_USERNAME": "user",
@@ -64,6 +74,7 @@ def environment(monkeypatch, tmp_path):
         "SCAN_LOOKBACK_DAYS": "2",
         "SHIP_FILTER_KM": "2.0",
         "LAND_MASK_PATH": str(land),
+        "FIXED_TARGETS_PATH": str(no_targets),
     }.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setattr(seed_db, "configure_logging", lambda level: None)
@@ -206,6 +217,32 @@ async def test_exits_nonzero_after_storing_the_others_when_a_feed_has_no_scan_in
     assert "Sentinel-1" not in caplog.text
 
 
+@pytest.mark.parametrize("feed", FEEDS)
+@pytest.mark.parametrize(("away_m", "stored"), [(100, False), (200, True)])
+async def test_stores_no_detection_within_150_m_of_a_listed_fixed_target(
+    environment, db, copernicus, monkeypatch, tmp_path, caplog, feed, away_m, stored
+):
+    name, lat, lon = FIRST_DETECTION[feed]
+    rock = write_targets(tmp_path / "rock.json", [target(*moved(lat, lon, east_m=away_m))])
+    _set(monkeypatch, "FIXED_TARGETS_PATH", str(rock))
+
+    with caplog.at_level(logging.INFO):
+        assert await _seed() == 0
+
+    kept = KEPT[feed] - (not stored)
+    assert (name in {doc["iceberg_name"] for doc in db["observations"].docs}) is stored
+    assert _stored_per_feed(db) == {**KEPT, feed: kept}
+    assert {_registry(db)[_scan(feed, day)].detections for day in (YESTERDAY, TODAY)} == {kept}
+    file_lines = [
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith(f"{FEED_BY_KEY[feed].label} {PREFIX[feed]}_")
+    ]
+    assert len(file_lines) == 2
+    for line in file_lines:
+        assert line.endswith(f", {int(not stored)} dropped as fixed targets")
+
+
 def _fail_download(copernicus: FakeCopernicus, monkeypatch, tmp_path: Path) -> None:
     copernicus.failing.add(_file("iw", TODAY))
 
@@ -287,8 +324,9 @@ def _set(monkeypatch, name: str, value: str) -> None:
         ("COPERNICUSMARINE_SERVICE_USERNAME", "", "COPERNICUSMARINE_SERVICE_USERNAME"),
         ("COPERNICUSMARINE_SERVICE_PASSWORD", "", "COPERNICUSMARINE_SERVICE_PASSWORD"),
         ("LAND_MASK_PATH", "/nowhere/missing.parquet", "missing.parquet"),
+        ("FIXED_TARGETS_PATH", "/nowhere/fixed_targets.json", "fixed_targets.json"),
     ],
-    ids=["no username", "no password", "no land mask"],
+    ids=["no username", "no password", "no land mask", "no fixed target list"],
 )
 async def test_exits_nonzero_before_downloading_or_writing_without_its_inputs(
     environment, db, copernicus, monkeypatch, caplog, name, value, named
