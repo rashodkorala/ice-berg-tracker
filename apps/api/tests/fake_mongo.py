@@ -164,6 +164,8 @@ def _field_matches(doc: dict[str, Any], key: str, wanted: Any) -> bool:
     for op, arg in wanted.items():
         if op == "$in":
             ok = value in arg
+        elif op == "$nin":
+            ok = value not in arg
         elif op == "$ne":
             ok = value != arg
         elif op == "$exists":
