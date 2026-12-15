@@ -136,6 +136,8 @@ The rule, in `apps/api/app/data/fixed_targets.py`:
   So the targets live in `apps/api/app/data/fixed_targets.json`, reviewed like code, and the builder only ever adds to it.
 - **What it catches.** On the production history the rule lists 235 targets: 22 on the coast of Labrador and Newfoundland, and 213 mostly on Greenland's outer coast, with a few at Svalbard.
   They hold 4,854 of the 241,937 stored detections (2.0%): 4,591 IW, 119 EW and 144 RADARSAT.
+- **What is not checked.** No target was compared with a chart or an image.
+  The list rests on the radar's repeat positions alone, so "rock" is the likely reading, not a confirmed one.
 
 Older seeds stored those detections, so `pnpm --filter api drop-fixed-target-detections` counts them and `--apply` removes them and recounts the stored scans.
 
