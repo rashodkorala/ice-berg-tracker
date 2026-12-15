@@ -7,4 +7,4 @@ export const SECTIONS = [
 
 export const BRAND = "Iceberg Observatory";
 
-export const TAGLINE = "A weekly satellite survey of icebergs along the coast of Newfoundland and Labrador.";
+export const TAGLINE = "A satellite survey of icebergs along the coast of Newfoundland and Labrador, updated every day.";
