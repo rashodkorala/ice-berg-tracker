@@ -1,7 +1,7 @@
 # Iceberg Observatory
 
 Every spring, icebergs calved off Greenland's glaciers drift south on the Labrador Current into "iceberg alley", the stretch of ocean between Labrador, Newfoundland and the Grand Banks.
-Iceberg Observatory surveys them week by week, from space.
+Iceberg Observatory surveys them day by day, from space.
 
 **Live:** [iceberg-tracker-web.onrender.com](https://iceberg-tracker-web.onrender.com)
 

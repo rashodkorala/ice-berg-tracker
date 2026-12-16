@@ -32,7 +32,7 @@ export default function AboutPage() {
       <p className="mt-6 text-[19px] leading-relaxed">
         Every spring, icebergs calved off Greenland&rsquo;s glaciers drift south on the Labrador
         Current into iceberg alley, the stretch of ocean between Labrador, Newfoundland and the
-        Grand Banks. Iceberg Observatory surveys them week by week, from space.
+        Grand Banks. Iceberg Observatory surveys them day by day, from space.
       </p>
 
       <Section title="Where the data comes from">
@@ -63,6 +63,11 @@ export default function AboutPage() {
             polygon.
           </li>
           <li>
+            Detections at fixed spots are dropped as well: a rock, shoal or structure that the
+            land map misses shows up within a few tens of metres of the same place on ten or more
+            days over six months or more, which no iceberg does.
+          </li>
+          <li>
             Each detection is named from its date and position, such as{" "}
             <code className="break-all font-mono text-sm text-ink">NA-20261203-59.7349N-43.9336W</code>, so
             loading the same scan twice updates records instead of duplicating them.
@@ -78,8 +83,8 @@ export default function AboutPage() {
 
       <Section title="What a dot is, and is not">
         <p>
-          A dot is one detection in one week. The satellite cannot tell whether a berg seen next
-          week is the same one, so the tracker does not guess.
+          A dot is one detection from one satellite pass. The satellite cannot tell whether a
+          berg seen on a later pass is the same one, so the tracker does not guess.
         </p>
         <p>
           An early version linked detections week to week by nearest neighbour and drew drift
