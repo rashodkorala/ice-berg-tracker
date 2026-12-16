@@ -25,7 +25,7 @@ Radar sees through cloud and polar night, so detection works year-round.
 
 ```
 Copernicus Marine (Sentinel-1 IW, Sentinel-1 EW and RADARSAT mosaics)
-        │  GitHub Action, daily at 16:00 and 23:00 UTC
+        │  GitHub Action, daily at 16:17 and 23:17 UTC
         ▼
 seed: for each daily scan not stored yet, oldest first: download → read shapefiles
       → drop ship-like detections → drop detections on land → drop fixed targets
@@ -135,7 +135,7 @@ The rule, in `apps/api/app/data/fixed_targets.py`:
 - **A committed list, not a live query.** Once the seed drops a target's detections, the database no longer holds the evidence that listed it.
   So the targets live in `apps/api/app/data/fixed_targets.json`, reviewed like code, and the builder only ever adds to it.
 - **What it catches.** On the production history the rule lists 235 targets: 22 on the coast of Labrador and Newfoundland, and 213 mostly on Greenland's outer coast, with a few at Svalbard.
-  They hold 4,854 of the 241,937 stored detections (2.0%): 4,591 IW, 119 EW and 144 RADARSAT.
+  They hold 4,854 of the 241,937 stored detections (2.0%): 4,590 IW, 119 EW and 145 RADARSAT.
 - **What is not checked.** No target was compared with a chart or an image.
   The list rests on the radar's repeat positions alone, so "rock" is the likely reading, not a confirmed one.
 

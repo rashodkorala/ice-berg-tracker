@@ -22,7 +22,10 @@ on:
     # files were out by 16:00 UTC and 92 to 96% by 23:00 UTC, and nearly all the rest
     # within 6 days. A file not out yet is not an error: a later run stores it while its
     # date is in the window.
-    - cron: "0 16,23 * * *"
+    # Minute 17, not 0: GitHub delays or drops scheduled runs when many workflows are
+    # queued, and the top of the hour is the busiest time. From 14 to 16 December 2026
+    # the runs set for :00 started 29 minutes to 11 hours late, and one never started.
+    - cron: "17 16,23 * * *"
 
 concurrency:
   group: seed-copernicus-mongodb
