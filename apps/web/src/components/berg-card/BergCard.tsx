@@ -222,8 +222,8 @@ export default function BergCard({ iceberg, onClose, nav }: BergCardProps) {
         <p className={`${styles.note} mono-label`}>
           Illustrative, drawn to scale beside a {SHIP_LENGTH_M} m container ship. The real shape is unknown:
           length and area are the radar&rsquo;s, height is the middle of the size class. Drag to turn it. Each
-          week&rsquo;s detections stand alone: the satellite cannot tell whether a berg seen next week is the
-          same one.
+          detection stands alone: the satellite cannot tell whether a berg seen on a later pass is the same
+          one.
         </p>
 
         <div className={styles.photos}>
