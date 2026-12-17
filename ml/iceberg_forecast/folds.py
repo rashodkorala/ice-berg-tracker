@@ -1,5 +1,5 @@
 """Score a candidate forecaster on three folds of the years before 2026, against persistence,
-climatology and zero: the measuring harness of the improvement round in
+climatology, zero and shrunk persistence: the measuring harness of the improvement round in
 docs/plans/2026-12-16-density-forecast.md.
 
     uv run python -m iceberg_forecast.folds --candidate <name> [--against <name>] [--json <path>]
@@ -46,7 +46,9 @@ logger = logging.getLogger(__name__)
 
 # The last year the harness reads, fits or scores.
 LAST_YEAR = 2025
-BASELINES = ("persistence", "climatology", "zero")
+# Shrunk persistence was the round's first attempt; whatever happened to it as a candidate, the
+# spec makes it a baseline every later candidate is scored against.
+BASELINES = ("persistence", "climatology", "zero", "shrunk_persistence")
 # The keys among the forecasts of a fold of the candidate and of the method it is compared
 # with, which no baseline's name can take.
 CANDIDATE = "candidate"

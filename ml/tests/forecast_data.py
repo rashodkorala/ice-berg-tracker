@@ -127,3 +127,32 @@ def dense_table(
                     }
                 )
     return pa.Table.from_pylist(rows, schema=TABLE_SCHEMA).to_pandas()
+
+
+# The weeks and years of a random table: 2026 is in it, as in the real table.
+RANDOM_WEEKS = range(10, 16)
+RANDOM_YEARS = range(2020, 2027)
+
+
+def random_table(seed: int) -> pd.DataFrame:
+    """A table of every region cell in RANDOM_WEEKS of RANDOM_YEARS, 30% of them not imaged and
+    the rest with a skewed rate, as counts are."""
+    random = np.random.default_rng(seed)
+    return dense_table(
+        {year: RANDOM_WEEKS for year in RANDOM_YEARS},
+        lambda *_: np.nan if random.random() < 0.3 else float(random.gamma(0.4, 3.0)),
+    )
+
+
+def changed_years(table: pd.DataFrame, years: list[int], seed: int) -> pd.DataFrame:
+    """The table with every value of `years` redrawn."""
+    random = np.random.default_rng(seed)
+    changed = table.copy()
+    rows = changed["iso_year"].isin(years)
+    n = int(rows.sum())
+    changed.loc[rows, "rate"] = random.gamma(2.0, 5.0, n)
+    changed.loc[rows, "looks"] = random.uniform(0.5, 3.0, n)
+    changed.loc[rows, "dots"] = random.integers(0, 50, n)
+    changed.loc[rows, "icedist_median_km"] = random.uniform(0, 300, n)
+    changed.loc[rows, "ice_edge_share"] = random.uniform(0, 1, n)
+    return changed

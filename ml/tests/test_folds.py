@@ -11,12 +11,13 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
-from forecast_data import dense_table
+from forecast_data import RANDOM_WEEKS, RANDOM_YEARS, changed_years, dense_table, random_table
 
 from iceberg_forecast import candidates, folds
 from iceberg_forecast.candidates import Climatology, History, Persistence, SecondRun, Zero
 from iceberg_forecast.features import cubes_by_year, feature_rows
 from iceberg_forecast.folds import (
+    BASELINES,
     FOLDS,
     HARNESS_FILES,
     Fold,
@@ -36,32 +37,8 @@ from iceberg_forecast.split import Split
 from iceberg_forecast.table import TABLE_SCHEMA, Variant, table_path
 from iceberg_forecast.train import Run, find_active_cells, fit_run
 
-WEEKS = range(10, 16)
-YEARS = range(2020, 2027)
 SMALL_GRID = (Settings(0.1, 3, 20), Settings(0.1, 3, 40))
 FOLD_2023 = FOLDS[0]
-
-
-def random_table(seed: int) -> pd.DataFrame:
-    random = np.random.default_rng(seed)
-    return dense_table(
-        {year: WEEKS for year in YEARS},
-        lambda *_: np.nan if random.random() < 0.3 else float(random.gamma(0.4, 3.0)),
-    )
-
-
-def changed_years(table: pd.DataFrame, years: list[int], seed: int) -> pd.DataFrame:
-    """The table with every value of `years` redrawn."""
-    random = np.random.default_rng(seed)
-    changed = table.copy()
-    rows = changed["iso_year"].isin(years)
-    n = int(rows.sum())
-    changed.loc[rows, "rate"] = random.gamma(2.0, 5.0, n)
-    changed.loc[rows, "looks"] = random.uniform(0.5, 3.0, n)
-    changed.loc[rows, "dots"] = random.integers(0, 50, n)
-    changed.loc[rows, "icedist_median_km"] = random.uniform(0, 300, n)
-    changed.loc[rows, "ice_edge_share"] = random.uniform(0, 1, n)
-    return changed
 
 
 def floored_deviance(labels: pd.Series) -> float:
@@ -249,7 +226,7 @@ def test_F7_a_folds_region_climatology_comes_only_from_its_fitting_years():
     random = np.random.default_rng(5)
     never = (int(REGION_ROWS[100]), int(REGION_COLS[100]))
     table = dense_table(
-        {year: WEEKS for year in YEARS},
+        {year: RANDOM_WEEKS for year in RANDOM_YEARS},
         lambda year, week, row, col: (
             np.nan
             if (year < 2023 and (row, col) == never) or random.random() < 0.3
@@ -300,7 +277,7 @@ def test_a_forecaster_sees_one_week_at_a_time_in_week_order_and_never_a_label(ta
     fit_and_forecast(table, FOLD_2023, {"recorder": recorder})
 
     weeks = [call["iso_week"].unique().tolist() for call in recorder.calls]
-    assert weeks == [[week] for week in WEEKS]
+    assert weeks == [[week] for week in RANDOM_WEEKS]
     for call in recorder.calls:
         assert len(call) == len(REGION_ROWS)
         assert set(call["iso_year"]) == {2023}
@@ -338,7 +315,7 @@ def test_the_oracle_probe_has_no_absolute_or_squared_error_and_skill_1(table):
     for result in results:
         assert result.scores["candidate"]["mae"] == 0.0
         assert result.scores["candidate"]["rmse"] == 0.0
-        for baseline in ("persistence", "climatology", "zero"):
+        for baseline in BASELINES:
             assert result.skill[baseline]["mae"] == 1.0
             assert result.skill[baseline]["rmse"] == 1.0
         # Its deviance is the floor's alone: each label below 0.01 is forecast as 0.01.
@@ -358,7 +335,7 @@ def test_persistence_times_two_loses_to_persistence_on_every_score_in_every_fold
             assert result.skill["persistence"][score] < 0
 
 
-@pytest.mark.parametrize("baseline", ["persistence", "climatology", "zero"])
+@pytest.mark.parametrize("baseline", BASELINES)
 def test_a_baseline_run_as_the_candidate_has_skill_exactly_0_against_itself(table, baseline):
     results = score_folds(table, candidates.CANDIDATES[baseline])
 
@@ -463,8 +440,9 @@ def test_each_fold_records_the_settings_the_candidate_chose_from_its_fitting_yea
 
     run = json.loads(path.read_text())
     for fold in run["folds"]:
-        # The baselines choose nothing.
-        assert set(fold["chosen"]) == {"candidate"}
+        # Of the baselines only shrunk persistence chooses anything: its weight.
+        assert set(fold["chosen"]) == {"candidate", "shrunk_persistence"}
+        assert set(fold["chosen"]["shrunk_persistence"]) == {"weight"}
         assert fold["chosen"]["candidate"] in [asdict(settings) for settings in SMALL_GRID]
 
 

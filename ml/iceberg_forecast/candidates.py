@@ -104,6 +104,72 @@ class Climatology:
 
 
 @dataclass(frozen=True)
+class ShrunkPersistenceForecast:
+    """This week's rate pulled toward the climatology: `weight × rate + (1 - weight) ×
+    climatology`."""
+
+    weight: float
+    climatology: ClimatologyForecast
+
+    def predict(self, rows: pd.DataFrame) -> npt.NDArray[np.float64]:
+        rate = rows["rate"].to_numpy(dtype=np.float64)
+        return self.weight * rate + (1 - self.weight) * self.climatology.predict(rows)
+
+    def chosen(self) -> dict[str, Any]:
+        return {"weight": self.weight}
+
+
+class ShrunkPersistence:
+    """Persistence pulled toward the climatology, with no model: a weekly count is noisy, so
+    pulling it toward the cell's usual value should cut the big misses.
+
+    The weight is chosen leave one year out over the fitting years: each fitting year's rows are
+    forecast with a climatology from the other fitting years, and the weight is the one with the
+    least squared error over all of them.
+    """
+
+    def fit(self, history: History) -> ShrunkPersistenceForecast:
+        rows = leave_one_year_out_climatology(history)
+        weight = shrink_weight(rows["label"], rows["rate"], rows["climatology"])
+        return ShrunkPersistenceForecast(weight, Climatology().fit(history))
+
+
+def leave_one_year_out_climatology(history: History) -> pd.DataFrame:
+    """The fitting years' rows that a forecast is scored on (rule F8), each with `climatology`,
+    the climatology baseline from the other fitting years; rows it cannot be had for are left
+    out."""
+    if len(history.years) < 2:
+        raise CandidateError(
+            f"a climatology from other fitting years needs two of them; the history has "
+            f"{list(history.years)}"
+        )
+    rows = scorable(history.rows)
+    parts = []
+    for year in history.years:
+        own = rows[rows["iso_year"] == year]
+        others = [history.cubes[other] for other in history.years if other != year]
+        parts.append(own.assign(climatology=climatology_forecast(own, others)))
+    with_climatology = pd.concat(parts)
+    with_climatology = with_climatology[with_climatology["climatology"].notna()]
+    if with_climatology.empty:
+        raise CandidateError(f"no row of {list(history.years)} has a climatology to choose on")
+    return with_climatology
+
+
+def shrink_weight(label: pd.Series, persistence: pd.Series, climatology: pd.Series) -> float:
+    """The weight `a` in [0, 1] whose forecast `a × persistence + (1 - a) × climatology` has the
+    least squared error. The error is a parabola in `a`, so the best weight in [0, 1] is its
+    lowest point clipped to that range."""
+    gap = (persistence - climatology).to_numpy(dtype=np.float64)
+    spread = float(np.sum(gap**2))
+    if spread == 0:
+        # The two forecasts agree on every row, so every weight forecasts the same.
+        return 1.0
+    pull = float(np.sum((label - climatology).to_numpy(dtype=np.float64) * gap))
+    return float(np.clip(pull / spread, 0.0, 1.0))
+
+
+@dataclass(frozen=True)
 class SecondRun:
     """The method train runs since the second run, on a fold's fitting years: fit on all of them
     but the last, pick settings from the grid by Poisson deviance on the last, then refit on all
@@ -139,4 +205,5 @@ CANDIDATES: dict[str, Candidate] = {
     "persistence": Persistence(),
     "climatology": Climatology(),
     "zero": Zero(),
+    "shrunk_persistence": ShrunkPersistence(),
 }
