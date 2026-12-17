@@ -31,7 +31,10 @@ A detection's `RECDAT` equals its frame's `date_time`.
 A file is a mosaic of the latest look at each area, so frames from different passes never overlap inside one file, and a frame is most complete in the first file that carries it.
 Checked on 2026-12-16: daily files exist for May of every year from 2020 to 2026 (28 to 31 files each).
 Checked on 2026-12-16 on all 31 files of May 2020 and May 2026: both years carry the same 17 point fields and the same 3 coverage fields.
-The values are not on one scale across years: the median reported length was 204 m in May 2020 and 89 m in May 2026, so Copernicus changed its detector between them.
+The reported sizes are not on one scale across years.
+The median reported length of all May detections in the region was 204, 201, 202 and 202 m in 2020 to 2023, then 87, 86 and 89 m in 2024 to 2026, and the smallest reported area went from about 420 m² to 641 m².
+A step that sharp between two years, flat on both sides, is a change in how Copernicus measures, between the 2023 and 2024 seasons, and not a change in the icebergs.
+The May detection counts did not step with it (5,458, 4,103, 6,910, 5,628, then 5,898, 9,903, 8,438), so counts are the safer quantity and no feature uses length or area.
 `ais_chk` is `NA` on every May 2020 detection and on 2.5% of May 2026 detections.
 
 Fetch window: 1 February to 31 August, 2020 to 2026, 49 months.
