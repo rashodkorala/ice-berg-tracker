@@ -197,9 +197,11 @@ def test_predict_pulls_each_cells_rate_this_week_toward_its_climatology(world):
         "longitude",
         "forecast_rate",
         "this_week_rate",
+        "forecast_status",
     ]
     assert len(forecast) == len(REGION_ROWS) == 592
     assert forecast["forecast_rate"].between(0, MAX_BERGS).all()
+    assert (forecast["forecast_status"] == "forecast").all()
     by_cell = forecast.set_index("cell")
     last = counts[-1]
     # The climatology of week t: the cell's mean rate in weeks t to t + 2 of 2020 to 2025.

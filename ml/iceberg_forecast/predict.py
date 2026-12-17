@@ -8,8 +8,9 @@ writes it) and the table from `--data`, only up to the year the run scores: a ru
 `train --score-year 2025 --out <folder>` forecasts the week after the last week of 2025.
 
 Writes `<folder>/forecast_<run>_<year>-W<week>.csv`, one row per cell any week of the table
-imaged, highest forecast first. Shrunk persistence starts from this week's rate, so a cell this
-week did not image has no forecast.
+imaged, highest forecast first. Shrunk persistence starts from this week's rate, so a cell the
+table's last week did not image has no forecast: its `forecast_status` says so, and its
+`forecast_rate` and `this_week_rate` read NA, never a blank that could pass for 0.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import joblib
+import numpy as np
 import pandas as pd
 
 from iceberg_forecast.features import cubes_by_year, feature_rows
@@ -32,12 +34,17 @@ from iceberg_forecast.train import FORECASTER, RUNS, model_path
 
 logger = logging.getLogger(__name__)
 
+FORECAST = "forecast"
+# How the CSV writes a missing rate.
+MISSING = "NA"
+
 
 def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> tuple[Week, pd.DataFrame]:
     """The week after the table's last week, and each cell's forecast `rate` for it.
 
     `latitude` and `longitude` are the cell's centre. `this_week_rate` is null where the
-    last week did not image the cell, and so is `forecast_rate`. Cells that no week of the table
+    last week did not image the cell, and so is `forecast_rate`; `forecast_status` is FORECAST
+    where there is a forecast and says why where there is none. Cells that no week of the table
     imaged are left out: there is nothing to forecast them from.
     """
     last_year = int(table["iso_year"].max())
@@ -46,15 +53,23 @@ def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> tuple[Week, pd.Data
     rows = rows[rows["iso_week"] == last.iso_week]
     imaged = set(table.loc[table["rate"].notna(), "cell"])
     rows = rows[rows["cell"].isin(imaged)]
+    forecast_rate = fitted["model"].predict(rows.drop(columns=list(LABEL_COLUMNS)))
+    unexplained = np.isnan(forecast_rate) & rows["rate"].notna().to_numpy()
+    if unexplained.any():
+        raise SystemExit(
+            f"The {type(fitted['model']).__name__} of run {fitted['run']} gave no forecast for "
+            f"{int(unexplained.sum())} cells {last} imaged: a fault of the forecaster's code"
+        )
     result = pd.DataFrame(
         {
             "cell": rows["cell"],
             "latitude": rows["cell_lat"] + CELL_HEIGHT_DEG / 2,
             "longitude": rows["cell_lon"] + CELL_WIDTH_DEG / 2,
-            "forecast_rate": fitted["model"]
-            .predict(rows.drop(columns=list(LABEL_COLUMNS)))
-            .round(3),
+            "forecast_rate": forecast_rate.round(3),
             "this_week_rate": rows["rate"].round(3),
+            "forecast_status": np.where(
+                np.isnan(forecast_rate), f"no forecast: not imaged in {last}", FORECAST
+            ),
         }
     )
     return last.plus(1), result.sort_values(
@@ -125,10 +140,26 @@ def main(argv: Sequence[str] | None = None) -> None:
     )
     week, cells = forecast(table, fitted)
     out_path = args.out / f"forecast_{args.run}_{week}.csv"
-    cells.to_csv(out_path, index=False)
-    logger.info("forecast for %s from run %s written to %s", week, args.run, out_path)
+    cells.to_csv(out_path, index=False, na_rep=MISSING)
+    without = int((cells["forecast_status"] != FORECAST).sum())
+    logger.info(
+        "forecast for %s from run %s written to %s: %d of %d cells have a forecast, %d have none",
+        week,
+        args.run,
+        out_path,
+        len(cells) - without,
+        len(cells),
+        without,
+    )
     print(f"Bergs per full look forecast for {week}, highest {min(10, len(cells))} cells:")
-    print(cells.head(10).to_string(index=False))
+    print(cells.head(10).to_string(index=False, na_rep=MISSING))
+    if without:
+        print(
+            f"{without} of {len(cells)} cells have no forecast: {week.plus(-1)}, the table's last "
+            "week, did not image them"
+        )
+    else:
+        print(f"All {len(cells)} cells have a forecast")
 
 
 if __name__ == "__main__":

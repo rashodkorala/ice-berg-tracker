@@ -71,11 +71,44 @@ def test_predict_pulls_this_weeks_rate_toward_the_climatology_and_needs_this_wee
         cell = cell_name(row, col)
         expected = model.weight * rates[(2026, 15, cell)] + (1 - model.weight) * climatology[cell]
         assert by_cell.loc[cell, "forecast_rate"] == pytest.approx(expected, abs=0.0005)
-    # A cell the last week did not image has neither this week's rate nor a forecast, and
-    # comes last.
+    # A cell the last week did not image has neither this week's rate nor a forecast, says
+    # why, and comes last.
     missing = by_cell.loc[cell_name(*NOT_LAST_WEEK)]
     assert np.isnan(missing["this_week_rate"]) and np.isnan(missing["forecast_rate"])
+    assert missing["forecast_status"] == "no forecast: not imaged in 2026-W15"
     assert cells["cell"].iloc[-1] == cell_name(*NOT_LAST_WEEK)
+    assert (cells["forecast_status"].iloc[:-1] == "forecast").all()
+
+
+def test_a_cell_without_a_forecast_reads_NA_in_the_file_and_is_counted(tmp_path, capsys):
+    table, run = table_and_run(8)
+    model_path(tmp_path, "main").parent.mkdir(parents=True)
+    joblib.dump(run, model_path(tmp_path, "main"))
+    write_table(tmp_path, table)
+
+    main(["--data", str(tmp_path), "--out", str(tmp_path)])
+
+    lines = (tmp_path / "forecast_main_2026-W16.csv").read_text().splitlines()
+    assert lines[0] == "cell,latitude,longitude,forecast_rate,this_week_rate,forecast_status"
+    (missing,) = [line for line in lines if line.startswith(cell_name(*NOT_LAST_WEEK))]
+    assert missing.split(",")[3:] == ["NA", "NA", "no forecast: not imaged in 2026-W15"]
+    # No field is left blank, where a reader could take it for 0.
+    assert not any(",," in line or line.endswith(",") for line in lines)
+    cells = len(REGION_ROWS) - 1
+    assert f"1 of {cells} cells have no forecast: 2026-W15" in capsys.readouterr().out
+
+
+def test_a_forecast_missing_for_a_cell_the_last_week_imaged_stops_predict():
+    table, run = table_and_run(9)
+
+    class NoForecast:
+        def predict(self, rows: pd.DataFrame) -> np.ndarray:
+            return np.full(len(rows), np.nan)
+
+    with pytest.raises(SystemExit) as error:
+        forecast(table, run | {"model": NoForecast()})
+
+    assert f"no forecast for {len(REGION_ROWS) - 2} cells 2026-W15 imaged" in str(error.value)
 
 
 def test_predict_reads_the_table_only_up_to_the_year_the_run_scores(tmp_path):
