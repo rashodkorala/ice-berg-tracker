@@ -1,5 +1,5 @@
-"""Fit the forecast, pick its settings on 2025 and score it once on 2026 against persistence and
-climatology (rules F7, F8).
+"""Fit the forecast, pick its settings on 2025 and score it once on 2026 against persistence,
+climatology and zero (rules F7, F8).
 
     uv run python -m iceberg_forecast.train
 
@@ -13,17 +13,19 @@ import argparse
 import json
 import logging
 import time
-from collections.abc import Collection, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 import joblib
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 import pyarrow.parquet as pq
 import sklearn
 from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.metrics import mean_poisson_deviance
 
 from iceberg_forecast.features import (
     cubes_by_year,
@@ -44,6 +46,11 @@ DEFAULT_METRICS = Path(__file__).resolve().parents[1] / "results" / "forecast" /
 ACTIVE_CELL_YEARS = (2020, 2021, 2022, 2023, 2024)
 ACTIVE_CELL_MIN_DOTS = 20
 SEED = 0
+# A forecast of exactly 0 has infinite Poisson deviance when a berg shows up, so for the
+# deviance every forecaster's value is floored at this.
+DEVIANCE_FLOOR = 0.01
+FORECASTS = ("model", "persistence", "climatology", "zero")
+BASELINES = ("persistence", "climatology", "zero")
 
 
 @dataclass(frozen=True)
@@ -59,6 +66,39 @@ SETTINGS_GRID = tuple(
     for max_depth in (3, 6)
     for max_iter in (100, 300)
 )
+
+
+def mean_absolute_error(label: pd.Series, forecast: pd.Series) -> float:
+    return float(np.mean(np.abs(forecast - label)))
+
+
+def root_mean_squared_error(label: pd.Series, forecast: pd.Series) -> float:
+    return float(np.sqrt(np.mean((forecast - label) ** 2)))
+
+
+def poisson_deviance(label: pd.Series, forecast: pd.Series) -> float:
+    """The mean Poisson deviance, with the forecast floored at DEVIANCE_FLOOR."""
+    return float(mean_poisson_deviance(label, np.maximum(forecast, DEVIANCE_FLOOR)))
+
+
+SCORES: dict[str, Callable[[pd.Series, pd.Series], float]] = {
+    "mae": mean_absolute_error,
+    "rmse": root_mean_squared_error,
+    "poisson_deviance": poisson_deviance,
+}
+
+
+@dataclass(frozen=True)
+class Model:
+    """The fitted gradient boosting model, whose forecast is capped at the largest label among
+    the rows it was fitted on: the Poisson loss's log link can run far past anything seen."""
+
+    regressor: HistGradientBoostingRegressor
+    features: tuple[str, ...]
+    cap: float
+
+    def predict(self, rows: pd.DataFrame) -> npt.NDArray[np.float64]:
+        return np.minimum(self.regressor.predict(rows[list(self.features)]), self.cap)
 
 
 @dataclass(frozen=True)
@@ -80,24 +120,23 @@ class FittedRun:
     """What a run learned and how it scored."""
 
     run: Run
-    features: list[str]
-    selection_mae: dict[Settings, float]
+    selection_deviance: dict[Settings, float]
     chosen: Settings
-    model: HistGradientBoostingRegressor
-    # The score year's rows with `label`, `persistence`, `climatology`, `model`, `active`
-    # and `month` (of the label week).
+    model: Model
+    # The score year's rows with `label`, a column per forecast of FORECASTS, `active` and
+    # `month` (of the label week).
     scored: pd.DataFrame
+    # Scored rows whose model forecast the cap lowered.
+    capped_rows: int
     climatology_fallback_rows: int
     train_rows: int
     select_rows: int
     refit_rows: int
 
 
-def fit(
-    rows: pd.DataFrame, features: Sequence[str], settings: Settings
-) -> HistGradientBoostingRegressor:
+def fit(rows: pd.DataFrame, features: Sequence[str], settings: Settings) -> Model:
     """The Poisson gradient boosting model, weighted by the looks of the label week."""
-    model = HistGradientBoostingRegressor(
+    regressor = HistGradientBoostingRegressor(
         loss="poisson",
         learning_rate=settings.learning_rate,
         max_depth=settings.max_depth,
@@ -105,7 +144,8 @@ def fit(
         early_stopping=False,
         random_state=SEED,
     )
-    return model.fit(rows[list(features)], rows["label"], sample_weight=rows["label_looks"])
+    regressor.fit(rows[list(features)], rows["label"], sample_weight=rows["label_looks"])
+    return Model(regressor=regressor, features=tuple(features), cap=float(rows["label"].max()))
 
 
 def fit_run(
@@ -115,7 +155,8 @@ def fit_run(
     with_icedist: bool,
     grid: Sequence[Settings] = SETTINGS_GRID,
 ) -> FittedRun:
-    """Pick settings on the select year, refit on the known years, score on the score year.
+    """Pick settings on the select year by mean Poisson deviance, refit on the known years,
+    score on the score year.
 
     Each stage builds its rows with climatology from the years it may know: the train years
     while picking settings, the train and select years when scoring. The score year reaches
@@ -128,12 +169,12 @@ def fit_run(
     picking = feature_rows(cubes, split.known_years, climatology_years=split.train_years)
     train = picking[picking["iso_year"].isin(split.train_years) & picking["label"].notna()]
     select = _scorable(picking[picking["iso_year"] == split.select_year])
-    selection_mae: dict[Settings, float] = {}
+    selection_deviance: dict[Settings, float] = {}
     for settings in grid:
-        predicted = fit(train, features, settings).predict(select[features])
-        selection_mae[settings] = float(np.mean(np.abs(select["label"] - predicted)))
+        forecast = fit(train, features, settings).predict(select)
+        selection_deviance[settings] = poisson_deviance(select["label"], forecast)
     # Ties go to the first settings in the grid, the smaller model.
-    chosen = min(grid, key=lambda settings: selection_mae[settings])
+    chosen = min(grid, key=lambda settings: selection_deviance[settings])
 
     scoring = feature_rows(
         cubes, (*split.known_years, split.score_year), climatology_years=split.known_years
@@ -146,10 +187,11 @@ def fit_run(
     region = region_climatology(cubes[split.score_year], others)
     week_index = scored["iso_week"].to_numpy() - cubes[split.score_year].first_week
     fallback = scored["climatology_rate"].isna()
-    scored["model"] = model.predict(scored[features])
+    scored["model"] = model.predict(scored)
     scored["persistence"] = scored["rate"]
     # Where no known year imaged the cell in these weeks, the climatology is the region's.
     scored["climatology"] = scored["climatology_rate"].where(~fallback, region[week_index])
+    scored["zero"] = 0.0
     scored["active"] = scored["cell"].isin(active_cells)
     scored["month"] = [
         Week(int(year), int(week)).plus(1).thursday.month
@@ -157,11 +199,11 @@ def fit_run(
     ]
     return FittedRun(
         run=run,
-        features=features,
-        selection_mae=selection_mae,
+        selection_deviance=selection_deviance,
         chosen=chosen,
         model=model,
         scored=scored,
+        capped_rows=int((model.regressor.predict(scored[features]) > model.cap).sum()),
         climatology_fallback_rows=int(fallback.sum()),
         train_rows=len(train),
         select_rows=len(select),
@@ -177,20 +219,27 @@ def find_active_cells(table: pd.DataFrame) -> set[str]:
 
 
 def scores(scored: pd.DataFrame) -> dict[str, Any]:
-    """MAE and RMSE of each forecast, and the model's skill against each baseline."""
+    """Each forecast's MAE, RMSE and mean Poisson deviance, and the model's skill on each score
+    against each baseline, `1 - score(model) / score(baseline)`."""
     result: dict[str, Any] = {"rows": len(scored)}
     if scored.empty:
         return result
-    for forecast in ("model", "persistence", "climatology"):
-        error = scored[forecast] - scored["label"]
-        result[forecast] = {
-            "mae": _round(np.mean(np.abs(error))),
-            "rmse": _round(np.sqrt(np.mean(error**2))),
+    by_forecast = {
+        forecast: {name: score(scored["label"], scored[forecast]) for name, score in SCORES.items()}
+        for forecast in FORECASTS
+    }
+    for forecast, values in by_forecast.items():
+        result[forecast] = {name: _round(value) for name, value in values.items()}
+    for baseline in BASELINES:
+        result[f"skill_vs_{baseline}"] = {
+            name: _skill(by_forecast["model"][name], by_forecast[baseline][name]) for name in SCORES
         }
-    for baseline in ("persistence", "climatology"):
-        mae = result[baseline]["mae"]
-        result[f"skill_vs_{baseline}"] = _round(1 - result["model"]["mae"] / mae) if mae else None
     return result
+
+
+def _skill(model: float, baseline: float) -> float | None:
+    """None where the baseline is perfect, as no skill can be measured against it."""
+    return _round(1 - model / baseline) if baseline else None
 
 
 def run_metrics(fitted: FittedRun) -> dict[str, Any]:
@@ -201,18 +250,20 @@ def run_metrics(fitted: FittedRun) -> dict[str, Any]:
         "train_years": list(fitted.run.split.train_years),
         "select_year": fitted.run.split.select_year,
         "score_year": fitted.run.split.score_year,
-        "features": fitted.features,
+        "features": list(fitted.model.features),
         "settings_picked": asdict(fitted.chosen),
-        "selection_mae": [
-            {**asdict(settings), "mae": _round(mae)}
-            for settings, mae in fitted.selection_mae.items()
+        "selection_poisson_deviance": [
+            {**asdict(settings), "poisson_deviance": _round(deviance)}
+            for settings, deviance in fitted.selection_deviance.items()
         ],
+        "forecast_cap": _round(fitted.model.cap),
         "rows": {
             "train": fitted.train_rows,
             "select": fitted.select_rows,
             "refit": fitted.refit_rows,
             "scored": len(scored),
             "scored_active": len(active),
+            "scored_capped": fitted.capped_rows,
             "climatology_from_region": fitted.climatology_fallback_rows,
         },
         "scores": {"all_rows": scores(scored), "active_cells": scores(active)},
@@ -269,6 +320,9 @@ def train(out_dir: Path, metrics_path: Path) -> dict[str, Any]:
         "spec": "docs/plans/2026-12-16-density-forecast.md",
         "icedist_features": "used" if with_icedist else "left out: a year has no icedist_km",
         "settings_grid": [asdict(settings) for settings in SETTINGS_GRID],
+        "baselines": list(BASELINES),
+        "score_names": list(SCORES),
+        "deviance_floor": DEVIANCE_FLOOR,
         "active_cells": {
             "years": list(ACTIVE_CELL_YEARS),
             "min_dots": ACTIVE_CELL_MIN_DOTS,
@@ -287,7 +341,6 @@ def train(out_dir: Path, metrics_path: Path) -> dict[str, Any]:
         joblib.dump(
             {
                 "model": fitted.model,
-                "features": fitted.features,
                 "run": run.name,
                 "variant": run.variant.value,
                 "known_years": list(run.split.known_years),

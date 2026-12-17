@@ -44,7 +44,7 @@ def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> tuple[Week, pd.Data
             "cell": rows["cell"],
             "latitude": rows["cell_lat"] + CELL_HEIGHT_DEG / 2,
             "longitude": rows["cell_lon"] + CELL_WIDTH_DEG / 2,
-            "forecast_rate": fitted["model"].predict(rows[fitted["features"]]).round(3),
+            "forecast_rate": fitted["model"].predict(rows).round(3),
             "this_week_rate": rows["rate"].round(3),
         }
     )

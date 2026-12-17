@@ -1,3 +1,5 @@
+import math
+
 import numpy as np
 import pandas as pd
 import pyarrow as pa
@@ -12,6 +14,7 @@ from iceberg_forecast.train import (
     RUNS,
     Settings,
     find_active_cells,
+    fit,
     fit_run,
     read_table,
     scores,
@@ -44,8 +47,17 @@ def changed_years(table: pd.DataFrame, years: list[int], seed: int) -> pd.DataFr
     return changed
 
 
-def fitted(table: pd.DataFrame, run=MAIN):
-    return fit_run(table, run, find_active_cells(table), with_icedist=True, grid=SMALL_GRID)
+def fitted(table: pd.DataFrame, run=MAIN, grid=SMALL_GRID):
+    return fit_run(table, run, find_active_cells(table), with_icedist=True, grid=grid)
+
+
+def mean_deviance(label, forecast) -> float:
+    """The mean Poisson deviance, each forecast floored at 0.01."""
+    total = 0.0
+    for y, mu in zip(label, forecast, strict=True):
+        mu = max(mu, 0.01)
+        total += 2 * ((y * math.log(y / mu) if y > 0 else 0.0) - y + mu)
+    return total / len(label)
 
 
 def test_F7_changing_2026_changes_no_setting_no_model_and_no_training_climatology():
@@ -55,9 +67,9 @@ def test_F7_changing_2026_changes_no_setting_no_model_and_no_training_climatolog
     original, after = fitted(table), fitted(changed)
 
     assert after.chosen == original.chosen
-    assert after.selection_mae == original.selection_mae
+    assert after.selection_deviance == original.selection_deviance
+    assert after.model.cap == original.model.cap
     probe = feature_rows(cubes_by_year(table), SPLIT.known_years, SPLIT.known_years)
-    probe = probe[feature_names(with_icedist=True)]
     np.testing.assert_array_equal(after.model.predict(probe), original.model.predict(probe))
     training_rows = [
         feature_rows(cubes_by_year(t), SPLIT.known_years, SPLIT.known_years)
@@ -82,8 +94,10 @@ def test_F8_model_and_baselines_are_scored_on_the_same_2026_rows():
         and not np.isnan(rate.get((2026, week + 1, cell), np.nan))
     }
     assert set(zip(scored["iso_week"], scored["cell"], strict=True)) == expected
-    assert scored[["model", "persistence", "climatology", "label"]].notna().all().all()
+    forecasts = ["model", "persistence", "climatology", "zero"]
+    assert scored[[*forecasts, "label"]].notna().all().all()
     assert (scored["persistence"] == scored["rate"]).all()
+    assert (scored["zero"] == 0.0).all()
 
 
 def test_climatology_baseline_is_the_cells_mean_around_the_label_week_in_2020_to_2025():
@@ -108,33 +122,121 @@ def test_the_run_after_the_detector_change_uses_no_year_before_2024():
     original, after = fitted(table, AFTER_CHANGE), fitted(changed, AFTER_CHANGE)
 
     assert after.chosen == original.chosen
-    assert after.selection_mae == original.selection_mae
+    assert after.selection_deviance == original.selection_deviance
     pd.testing.assert_frame_equal(
         after.scored.drop(columns="active"), original.scored.drop(columns="active")
     )
 
 
-def test_scores_are_mae_rmse_and_skill_against_each_baseline():
-    scored = pd.DataFrame(
-        {
-            "label": [0.0, 2.0, 4.0],
-            "model": [1.0, 2.0, 4.0],
-            "persistence": [0.0, 0.0, 0.0],
-            "climatology": [2.0, 2.0, 2.0],
-        }
-    )
+def test_scores_are_mae_rmse_and_deviance_with_skill_on_each_against_each_baseline():
+    label = [0.0, 2.0, 4.0]
+    forecasts = {
+        "model": [1.0, 2.0, 4.0],
+        "persistence": [0.0, 1.0, 5.0],
+        "climatology": [2.0, 2.0, 2.0],
+        "zero": [0.0, 0.0, 0.0],
+    }
 
-    result = scores(scored)
+    result = scores(pd.DataFrame({"label": label, **forecasts}))
 
     assert result["rows"] == 3
-    assert result["model"] == {
-        "mae": pytest.approx(1 / 3, abs=1e-4),
-        "rmse": pytest.approx(0.5774, abs=1e-4),
+    expected = {
+        name: {
+            "mae": np.mean(np.abs(np.subtract(forecast, label))),
+            "rmse": np.sqrt(np.mean(np.subtract(forecast, label) ** 2)),
+            "poisson_deviance": mean_deviance(label, forecast),
+        }
+        for name, forecast in forecasts.items()
     }
-    assert result["persistence"]["mae"] == 2.0
-    assert result["climatology"]["mae"] == pytest.approx(4 / 3, abs=1e-4)
-    assert result["skill_vs_persistence"] == pytest.approx(1 - (1 / 3) / 2, abs=1e-4)
-    assert result["skill_vs_climatology"] == pytest.approx(1 - (1 / 3) / (4 / 3), abs=1e-3)
+    # The model misses only the first row, by 1: a deviance of 2 over 3 rows.
+    assert expected["model"] == pytest.approx(
+        {"mae": 1 / 3, "rmse": 3**-0.5, "poisson_deviance": 2 / 3}
+    )
+    for name, values in expected.items():
+        assert result[name] == pytest.approx(values, abs=1e-4)
+    for baseline in ("persistence", "climatology", "zero"):
+        assert result[f"skill_vs_{baseline}"] == pytest.approx(
+            {
+                score: 1 - expected["model"][score] / expected[baseline][score]
+                for score in ("mae", "rmse", "poisson_deviance")
+            },
+            abs=1e-4,
+        )
+    # The zero forecast's deviance is finite because it is floored at 0.01.
+    assert math.isfinite(result["zero"]["poisson_deviance"])
+
+
+def test_a_perfect_baseline_gives_no_skill_rather_than_a_division_by_zero():
+    result = scores(
+        pd.DataFrame(
+            {
+                "label": [0.0, 0.0],
+                "model": [0.5, 0.0],
+                "persistence": [0.0, 0.0],
+                "climatology": [1.0, 1.0],
+                "zero": [0.0, 0.0],
+            }
+        )
+    )
+
+    assert result["skill_vs_persistence"]["mae"] is None
+    assert result["skill_vs_zero"]["rmse"] is None
+    assert result["skill_vs_climatology"]["mae"] == pytest.approx(1 - 0.25 / 1.0)
+
+
+def test_the_forecast_is_capped_at_the_largest_label_it_was_fitted_on():
+    # Each of a and b quadruples the bergs, and no row has both: the log link multiplies the
+    # two and would forecast 16 for a row with both, past the largest label, 4.
+    rows = pd.DataFrame(
+        {
+            "a": [0, 1, 0] * 50,
+            "b": [0, 0, 1] * 50,
+            "label": [1.0, 4.0, 4.0] * 50,
+            "label_looks": 1.0,
+        }
+    )
+    both = pd.DataFrame({"a": [1], "b": [1]})
+
+    model = fit(rows, ["a", "b"], Settings(0.1, 1, 300))
+
+    assert model.cap == 4.0
+    assert model.regressor.predict(both)[0] > 8.0
+    assert model.predict(both)[0] == 4.0
+    np.testing.assert_allclose(model.predict(rows.iloc[:3]), [1.0, 4.0, 4.0], rtol=0.05)
+
+
+def test_the_scored_model_is_capped_at_the_largest_label_of_2020_to_2025():
+    table = random_table(3)
+
+    result = fitted(table)
+
+    # Labels are the rates of weeks 11 to 15, the weeks with a week before them in the table.
+    known = table[table["iso_year"].isin(SPLIT.known_years) & (table["iso_week"] > WEEKS[0])]
+    assert result.model.cap == known["rate"].max()
+    assert (result.scored["model"] <= result.model.cap).all()
+
+
+def test_settings_are_picked_by_poisson_deviance_on_2025_not_by_absolute_error():
+    table = random_table(2)
+    # On this table the three settings rank one way by deviance and another by absolute error.
+    grid = (Settings(0.1, 3, 5), Settings(0.1, 3, 20), Settings(0.1, 3, 80))
+
+    result = fitted(table, grid=grid)
+
+    cubes = cubes_by_year(table)
+    picking = feature_rows(cubes, SPLIT.known_years, climatology_years=SPLIT.train_years)
+    train = picking[picking["iso_year"].isin(SPLIT.train_years) & picking["label"].notna()]
+    select = picking[
+        (picking["iso_year"] == 2025) & picking["label"].notna() & picking["rate"].notna()
+    ]
+    deviance, absolute_error = {}, {}
+    for settings in grid:
+        forecast = fit(train, feature_names(with_icedist=True), settings).predict(select)
+        deviance[settings] = mean_deviance(select["label"], forecast)
+        absolute_error[settings] = np.mean(np.abs(forecast - select["label"]))
+    assert result.selection_deviance == pytest.approx(deviance)
+    assert result.chosen == min(grid, key=deviance.get)
+    assert result.chosen != min(grid, key=absolute_error.get)
 
 
 def test_F6_a_row_exists_only_when_next_weeks_rate_is_known():

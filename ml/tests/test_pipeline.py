@@ -143,7 +143,7 @@ def test_table_counts_every_berg_of_every_cell_of_the_region_and_week(world):
     np.testing.assert_allclose(merged["rate_table"], merged["rate"])
 
 
-def test_train_learns_the_drift_and_beats_persistence(world):
+def test_train_learns_the_drift_and_beats_every_baseline_on_every_score(world):
     out, _ = world
 
     metrics = json.loads((out / "metrics.json").read_text())
@@ -153,9 +153,12 @@ def test_train_learns_the_drift_and_beats_persistence(world):
         all_rows = run["scores"]["all_rows"]
         assert all_rows["rows"] > 1000
         assert all_rows["model"]["mae"] < all_rows["persistence"]["mae"]
+        # No week holds more than MAX_BERGS bergs a cell.
+        assert run["forecast_cap"] == MAX_BERGS
     main = metrics["runs"]["main"]["scores"]["all_rows"]
-    assert main["skill_vs_persistence"] > 0.5
-    assert main["skill_vs_climatology"] > 0.5
+    for baseline in ("persistence", "climatology", "zero"):
+        for score in ("mae", "rmse", "poisson_deviance"):
+            assert main[f"skill_vs_{baseline}"][score] > 0.5
     per_year = metrics["per_year"]["all_detections"]
     assert per_year["2023"]["era"] == "before_detector_change"
     assert per_year["2024"]["era"] == "after_detector_change"
@@ -178,7 +181,7 @@ def test_predict_forecasts_the_week_after_the_table_from_the_cell_to_the_north(w
         "this_week_rate",
     ]
     assert len(forecast) == len(REGION_ROWS) == 676
-    assert (forecast["forecast_rate"] >= 0).all()
+    assert forecast["forecast_rate"].between(0, MAX_BERGS).all()
     by_cell = forecast.set_index("cell")
     last = counts[-1]
     for row in range(GRID_ROWS - 1):
