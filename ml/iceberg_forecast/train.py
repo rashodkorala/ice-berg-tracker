@@ -23,11 +23,11 @@ import pandas as pd
 import sklearn
 
 from iceberg_forecast.features import (
+    climatology_forecast,
     cubes_by_year,
     feature_names,
     feature_rows,
     icedist_available,
-    region_climatology,
 )
 from iceberg_forecast.fetch import DEFAULT_OUT
 from iceberg_forecast.model import SETTINGS_GRID, Model, Settings, fit
@@ -129,13 +129,9 @@ def fit_run(
     scored = scorable(scoring[scoring["iso_year"] == split.score_year]).copy()
     _require_rows(scored, run, "score", (split.score_year,), _RATE_BOTH_WEEKS)
     others = [cubes[year] for year in split.known_years if year in cubes]
-    region = region_climatology(cubes[split.score_year], others)
-    week_index = scored["iso_week"].to_numpy() - cubes[split.score_year].first_week
-    fallback = scored["climatology_rate"].isna()
     scored["model"] = model.predict(scored)
     scored["persistence"] = scored["rate"]
-    # Where no known year imaged the cell in these weeks, the climatology is the region's.
-    scored["climatology"] = scored["climatology_rate"].where(~fallback, region[week_index])
+    scored["climatology"] = climatology_forecast(scored, others)
     scored["zero"] = 0.0
     scored["active"] = scored["cell"].isin(active_cells)
     scored["month"] = [
@@ -149,7 +145,7 @@ def fit_run(
         model=model,
         scored=scored,
         capped_rows=int((model.regressor.predict(scored[features]) > model.cap).sum()),
-        climatology_fallback_rows=int(fallback.sum()),
+        climatology_fallback_rows=int(scored["climatology_rate"].isna().sum()),
         train_rows=len(train),
         select_rows=len(select),
         refit_rows=len(refit),

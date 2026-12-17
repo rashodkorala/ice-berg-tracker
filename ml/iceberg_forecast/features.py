@@ -186,16 +186,27 @@ def climatology(cube: YearCubes, others: list[YearCubes]) -> Cube:
     return _divide(total, count)
 
 
-def region_climatology(cube: YearCubes, others: list[YearCubes]) -> npt.NDArray[np.float64]:
-    """Per week, the mean rate over every cell in weeks t, t + 1 and t + 2 of the `others`."""
-    total = np.zeros(cube.rate.shape[0])
-    count = np.zeros(cube.rate.shape[0])
+def region_climatology(
+    weeks: npt.NDArray[np.int64], others: list[YearCubes]
+) -> npt.NDArray[np.float64]:
+    """Per week `t` of `weeks`, the mean rate over every cell in weeks t, t + 1 and t + 2 of the
+    `others`."""
+    total = np.zeros(len(weeks))
+    count = np.zeros(len(weeks))
     for other in others:
         for offset in CLIMATOLOGY_WEEKS:
-            values = _weeks_of(other, cube.weeks + offset)
+            values = _weeks_of(other, weeks + offset)
             total += np.nansum(values, axis=(1, 2))
             count += (~np.isnan(values)).sum(axis=(1, 2))
     return _divide(total, count)
+
+
+def climatology_forecast(rows: pd.DataFrame, others: list[YearCubes]) -> pd.Series:
+    """The climatology baseline of each row: its `climatology_rate`, taken from the `others`,
+    and where none of them imaged the cell in those weeks, the region's mean rate in them."""
+    weeks = np.unique(rows["iso_week"].to_numpy())
+    region = pd.Series(region_climatology(weeks, others), index=weeks)
+    return rows["climatology_rate"].fillna(rows["iso_week"].map(region))
 
 
 def _weeks_of(cube: YearCubes, weeks: npt.NDArray[np.int64]) -> Cube:
