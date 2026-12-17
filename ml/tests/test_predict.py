@@ -7,10 +7,11 @@ import pytest
 from forecast_data import dense_table
 
 from iceberg_forecast.features import cubes_by_year, feature_names, feature_rows
+from iceberg_forecast.model import Settings, fit
 from iceberg_forecast.predict import forecast, load_fitted, main
 from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name
-from iceberg_forecast.table import TABLE_SCHEMA, Variant
-from iceberg_forecast.train import Settings, fit, model_path, table_path
+from iceberg_forecast.table import TABLE_SCHEMA, Variant, table_path
+from iceberg_forecast.train import model_path
 
 NEVER_IMAGED = (int(REGION_ROWS[0]), int(REGION_COLS[0]))
 

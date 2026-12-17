@@ -13,18 +13,14 @@ import argparse
 import json
 import logging
 import time
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
 import joblib
-import numpy as np
 import pandas as pd
-import pyarrow.parquet as pq
 import sklearn
-from sklearn.ensemble import HistGradientBoostingRegressor
-from sklearn.metrics import mean_poisson_deviance
 
 from iceberg_forecast.features import (
     cubes_by_year,
@@ -34,10 +30,11 @@ from iceberg_forecast.features import (
     region_climatology,
 )
 from iceberg_forecast.fetch import DEFAULT_OUT
-from iceberg_forecast.model import Model
-from iceberg_forecast.region import Week, in_region
+from iceberg_forecast.model import SETTINGS_GRID, Model, Settings, fit
+from iceberg_forecast.region import Week
+from iceberg_forecast.scoring import DEVIANCE_FLOOR, SCORES, poisson_deviance, scorable, skill
 from iceberg_forecast.split import SPLIT, SPLIT_AFTER_CHANGE, Split
-from iceberg_forecast.table import TABLE_SCHEMA, Variant
+from iceberg_forecast.table import Variant, read_table, table_path
 
 logger = logging.getLogger(__name__)
 
@@ -45,47 +42,8 @@ DEFAULT_METRICS = Path(__file__).resolve().parents[1] / "results" / "forecast" /
 # Active cells: 20 or more dots in 2020 to 2024. Every run scores the same active cells.
 ACTIVE_CELL_YEARS = (2020, 2021, 2022, 2023, 2024)
 ACTIVE_CELL_MIN_DOTS = 20
-SEED = 0
-# A forecast of exactly 0 has infinite Poisson deviance when a berg shows up, so for the
-# deviance every forecaster's value is floored at this.
-DEVIANCE_FLOOR = 0.01
 FORECASTS = ("model", "persistence", "climatology", "zero")
 BASELINES = ("persistence", "climatology", "zero")
-
-
-@dataclass(frozen=True)
-class Settings:
-    learning_rate: float
-    max_depth: int
-    max_iter: int
-
-
-SETTINGS_GRID = tuple(
-    Settings(learning_rate, max_depth, max_iter)
-    for learning_rate in (0.05, 0.1)
-    for max_depth in (3, 6)
-    for max_iter in (100, 300)
-)
-
-
-def mean_absolute_error(label: pd.Series, forecast: pd.Series) -> float:
-    return float(np.mean(np.abs(forecast - label)))
-
-
-def root_mean_squared_error(label: pd.Series, forecast: pd.Series) -> float:
-    return float(np.sqrt(np.mean((forecast - label) ** 2)))
-
-
-def poisson_deviance(label: pd.Series, forecast: pd.Series) -> float:
-    """The mean Poisson deviance, with the forecast floored at DEVIANCE_FLOOR."""
-    return float(mean_poisson_deviance(label, np.maximum(forecast, DEVIANCE_FLOOR)))
-
-
-SCORES: dict[str, Callable[[pd.Series, pd.Series], float]] = {
-    "mae": mean_absolute_error,
-    "rmse": root_mean_squared_error,
-    "poisson_deviance": poisson_deviance,
-}
 
 
 class TableError(ValueError):
@@ -125,20 +83,6 @@ class FittedRun:
     refit_rows: int
 
 
-def fit(rows: pd.DataFrame, features: Sequence[str], settings: Settings) -> Model:
-    """The Poisson gradient boosting model, weighted by the looks of the label week."""
-    regressor = HistGradientBoostingRegressor(
-        loss="poisson",
-        learning_rate=settings.learning_rate,
-        max_depth=settings.max_depth,
-        max_iter=settings.max_iter,
-        early_stopping=False,
-        random_state=SEED,
-    )
-    regressor.fit(rows[list(features)], rows["label"], sample_weight=rows["label_looks"])
-    return Model(regressor=regressor, features=tuple(features), cap=float(rows["label"].max()))
-
-
 def fit_run(
     table: pd.DataFrame,
     run: Run,
@@ -166,7 +110,7 @@ def fit_run(
 
     picking = feature_rows(cubes, split.known_years, climatology_years=split.train_years)
     train = picking[picking["iso_year"].isin(split.train_years) & picking["label"].notna()]
-    select = _scorable(picking[picking["iso_year"] == split.select_year])
+    select = scorable(picking[picking["iso_year"] == split.select_year])
     _require_rows(train, run, "train on", split.train_years, "a rate the week after")
     _require_rows(select, run, "pick settings on", (split.select_year,), _RATE_BOTH_WEEKS)
     selection_deviance: dict[Settings, float] = {}
@@ -182,7 +126,7 @@ def fit_run(
     refit = scoring[scoring["iso_year"].isin(split.known_years) & scoring["label"].notna()]
     model = fit(refit, features, chosen)
 
-    scored = _scorable(scoring[scoring["iso_year"] == split.score_year]).copy()
+    scored = scorable(scoring[scoring["iso_year"] == split.score_year]).copy()
     _require_rows(scored, run, "score", (split.score_year,), _RATE_BOTH_WEEKS)
     others = [cubes[year] for year in split.known_years if year in cubes]
     region = region_climatology(cubes[split.score_year], others)
@@ -263,8 +207,8 @@ def scores(scored: pd.DataFrame) -> dict[str, Any]:
 
 
 def _skill(model: float, baseline: float) -> float | None:
-    """None where the baseline is perfect, as no skill can be measured against it."""
-    return _round(1 - model / baseline) if baseline else None
+    value = skill(model, baseline)
+    return None if value is None else _round(value)
 
 
 def run_metrics(fitted: FittedRun) -> dict[str, Any]:
@@ -303,35 +247,8 @@ def run_metrics(fitted: FittedRun) -> dict[str, Any]:
     }
 
 
-def read_table(path: Path) -> pd.DataFrame:
-    """The cell-week table, checked where it enters: the columns of TABLE_SCHEMA and only
-    cells of the forecast region, which a table built before a part of the box was cut does
-    not have."""
-    try:
-        table = pq.read_table(path)
-    except OSError as exc:
-        raise SystemExit(
-            f"Cannot read {path}: {exc}. Run python -m iceberg_forecast.table first"
-        ) from exc
-    missing = [name for name in TABLE_SCHEMA.names if name not in table.column_names]
-    if missing:
-        raise SystemExit(f"{path} has no {', '.join(missing)} column")
-    rows = table.select(TABLE_SCHEMA.names).cast(TABLE_SCHEMA).to_pandas()
-    outside = ~in_region(rows["cell_lat"], rows["cell_lon"])
-    if outside.any():
-        raise SystemExit(
-            f"{path} has {int(outside.sum())} rows of cells outside the forecast region. "
-            "Run python -m iceberg_forecast.table again"
-        )
-    return rows
-
-
 def model_path(out_dir: Path, run_name: str) -> Path:
     return out_dir / "models" / f"{run_name}.joblib"
-
-
-def table_path(out_dir: Path, variant: Variant) -> Path:
-    return out_dir / "table" / f"cell_weeks_{variant}.parquet"
 
 
 def read_summary(path: Path) -> dict[str, Any]:
@@ -414,11 +331,6 @@ def train(out_dir: Path, metrics_path: Path) -> dict[str, Any]:
     metrics_path.write_text(json.dumps(metrics, indent=2) + "\n")
     logger.info("metrics written to %s", metrics_path)
     return metrics
-
-
-def _scorable(rows: pd.DataFrame) -> pd.DataFrame:
-    """Rows with a label whose rate this week is known (rule F8)."""
-    return rows[rows["label"].notna() & rows["rate"].notna()]
 
 
 def _round(value: float) -> float:

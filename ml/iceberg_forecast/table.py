@@ -216,6 +216,33 @@ def cell_week_table(
     return table[TABLE_SCHEMA.names]
 
 
+def table_path(out_dir: Path, variant: Variant) -> Path:
+    return out_dir / "table" / f"cell_weeks_{variant}.parquet"
+
+
+def read_table(path: Path) -> pd.DataFrame:
+    """The cell-week table, checked where it enters: the columns of TABLE_SCHEMA and only
+    cells of the forecast region, which a table built before a part of the box was cut does
+    not have."""
+    try:
+        table = pq.read_table(path)
+    except OSError as exc:
+        raise SystemExit(
+            f"Cannot read {path}: {exc}. Run python -m iceberg_forecast.table first"
+        ) from exc
+    missing = [name for name in TABLE_SCHEMA.names if name not in table.column_names]
+    if missing:
+        raise SystemExit(f"{path} has no {', '.join(missing)} column")
+    rows = table.select(TABLE_SCHEMA.names).cast(TABLE_SCHEMA).to_pandas()
+    outside = ~in_region(rows["cell_lat"], rows["cell_lon"])
+    if outside.any():
+        raise SystemExit(
+            f"{path} has {int(outside.sum())} rows of cells outside the forecast region. "
+            "Run python -m iceberg_forecast.table again"
+        )
+    return rows
+
+
 def era(window: Window) -> str:
     """Whether a year's window lies before or after the November 2023 detector change."""
     if window.end <= DETECTOR_CHANGE:
@@ -341,7 +368,7 @@ def build(out_dir: Path, fixed_targets_path: Path) -> None:
         table = cell_week_table(counted[_in_weeks(counted, weeks)], looks, weeks)
         pq.write_table(
             pa.Table.from_pandas(table, schema=TABLE_SCHEMA, preserve_index=False),
-            table_dir / f"cell_weeks_{variant}.parquet",
+            table_path(out_dir, variant),
         )
         summary["variants"][variant.value] = {
             "rows": len(table),

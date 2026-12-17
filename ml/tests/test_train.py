@@ -9,20 +9,17 @@ import pytest
 from forecast_data import dense_table
 
 from iceberg_forecast.features import cubes_by_year, feature_names, feature_rows
+from iceberg_forecast.model import Settings, fit
 from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name
 from iceberg_forecast.split import SPLIT
-from iceberg_forecast.table import TABLE_SCHEMA, Variant
+from iceberg_forecast.table import TABLE_SCHEMA, Variant, read_table, table_path
 from iceberg_forecast.train import (
     RUNS,
-    Settings,
     TableError,
     find_active_cells,
-    fit,
     fit_run,
-    read_table,
     run_metrics,
     scores,
-    table_path,
     train,
 )
 

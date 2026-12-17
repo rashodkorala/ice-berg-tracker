@@ -21,8 +21,8 @@ from iceberg_forecast.features import cubes_by_year, feature_rows
 from iceberg_forecast.fetch import DEFAULT_OUT
 from iceberg_forecast.model import Model
 from iceberg_forecast.region import CELL_HEIGHT_DEG, CELL_WIDTH_DEG, Week
-from iceberg_forecast.table import Variant
-from iceberg_forecast.train import RUNS, model_path, read_table, table_path
+from iceberg_forecast.table import Variant, read_table, table_path
+from iceberg_forecast.train import RUNS, model_path
 
 logger = logging.getLogger(__name__)
 
