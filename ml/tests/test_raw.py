@@ -213,3 +213,130 @@ def test_F9_missing_icedist_km_is_written_as_null(tmp_path):
     assert list(detections.columns) == DETECTION_COLUMNS
     assert detections["icedist_km"].isna().all()
     assert detections["ais_km"].tolist() == [12.5]
+
+
+# Frame 20210706_093116 of iceberg_point_iw_mosaic_202107060834-202107130923.zip, whose newer
+# looks clipped it to slivers. Rings 0, 2 and 4 enclose no area, as they run out and back along
+# one line, and pyshp's ring organiser stopped the 2021 fetch on ring 2.
+SLIVER_FRAME_RINGS = [
+    [
+        (-45.975476719361, 56.832567078909),
+        (-45.975476719362, 56.832567078908),
+        (-45.999118388276, 56.772787030817),
+        (-45.975476719361, 56.832567078909),
+    ],
+    [
+        (-48.012132823192, 56.719074168159),
+        (-48.172216291978, 56.735142978994),
+        (-48.13741049365, 56.731670299977),
+        (-48.012132823192, 56.719074168159),
+    ],
+    [
+        (-48.127324328331, 56.730661788574),
+        (-48.082444482126, 56.726162365877),
+        (-48.082410816311, 56.726247820416),
+        (-48.082444482126, 56.726162365877),
+        (-48.127324328331, 56.730661788574),
+    ],
+    [
+        (-48.083491981416, 56.726356452199),
+        (-48.012810238961, 56.719230830167),
+        (-47.852802026813, 56.702948647276),
+        (-48.012810238961, 56.719230830167),
+        (-48.17295678788, 56.735306472645),
+        (-48.083491981416, 56.726356452199),
+    ],
+    [
+        (-47.852802026813, 56.702948647276),
+        (-47.69293381807, 56.686460224387),
+        (-47.612857626092, 56.678121772274),
+        (-47.69293381807, 56.686460224387),
+        (-47.852802026813, 56.702948647276),
+    ],
+]
+
+
+def shoelace_area(ring: list[tuple[float, float]]) -> float:
+    return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ring, ring[1:]))) / 2
+
+
+def test_reads_a_frame_with_rings_that_enclose_no_area(tmp_path):
+    path = write_mosaic(
+        tmp_path,
+        "202107060834-202107130923",
+        [],
+        [
+            Frame("20210706_093116", SLIVER_FRAME_RINGS),
+            Frame("20210706_093141", [box_ring(-50.0, 56.0, -49.0, 57.0)]),
+        ],
+    )
+
+    frames = read_mosaic(path).frames
+
+    assert sorted(frames) == [utc("2021-07-06 09:31:16"), utc("2021-07-06 09:31:41")]
+    # What is left is the two thin triangles, rings 1 and 3.
+    triangles = shoelace_area(SLIVER_FRAME_RINGS[1]) + shoelace_area(SLIVER_FRAME_RINGS[3])
+    assert frames[utc("2021-07-06 09:31:16")].area == pytest.approx(triangles, rel=1e-6)
+    assert frames[utc("2021-07-06 09:31:41")].area == pytest.approx(1.0)
+
+
+def counter_clockwise(ring: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    return list(reversed(ring))
+
+
+def test_a_counter_clockwise_ring_inside_an_outer_ring_is_a_hole(tmp_path):
+    path = write_mosaic(
+        tmp_path,
+        "202505080947-202505150938",
+        [],
+        [
+            Frame(
+                "20250513_095751",
+                [
+                    box_ring(-52.0, 50.0, -50.0, 52.0),
+                    counter_clockwise(box_ring(-51.5, 50.5, -51.0, 51.0)),
+                ],
+            )
+        ],
+    )
+
+    outline = read_mosaic(path).frames[utc("2025-05-13 09:57:51")]
+
+    assert outline.area == pytest.approx(4.0 - 0.25)
+    assert not outline.contains(shapely.Point(-51.25, 50.75))
+
+
+def test_counter_clockwise_rings_outside_every_outer_ring_are_imaged_area(tmp_path):
+    # Copernicus writes many outer rings counter-clockwise.
+    path = write_mosaic(
+        tmp_path,
+        "202505080947-202505150938",
+        [],
+        [
+            Frame(
+                "20250513_095751",
+                [
+                    box_ring(-52.0, 50.0, -51.0, 51.0),
+                    counter_clockwise(box_ring(-50.0, 50.0, -49.0, 51.0)),
+                ],
+            ),
+            Frame("20250513_095816", [counter_clockwise(box_ring(-48.0, 50.0, -47.0, 51.0))]),
+        ],
+    )
+
+    frames = read_mosaic(path).frames
+
+    assert frames[utc("2025-05-13 09:57:51")].area == pytest.approx(2.0)
+    assert frames[utc("2025-05-13 09:58:16")].area == pytest.approx(1.0)
+
+
+def test_F9_frame_with_a_coordinate_that_is_not_a_number_stops_with_the_file_and_frame(tmp_path):
+    ring = box_ring(-52.0, 50.0, -51.0, 51.0)
+    ring[1] = (float("nan"), 51.0)
+    path = write_mosaic(tmp_path, "202505080947-202505150938", [], [Frame("20250513_095751", [ring])])
+
+    with pytest.raises(MosaicFormatError) as error:
+        read_mosaic(path)
+
+    assert path.name in str(error.value)
+    assert "20250513_095751" in str(error.value)

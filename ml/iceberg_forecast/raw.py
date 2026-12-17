@@ -12,11 +12,13 @@ from __future__ import annotations
 import logging
 import zipfile
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+import numpy as np
+import numpy.typing as npt
 import pandas as pd
 import pyarrow as pa
 import shapefile
@@ -209,16 +211,76 @@ def _read_frames(zip_path: Path, layer: str) -> dict[datetime, shapely.Geometry]
         present = {field.name for field in reader.fields[1:]}
         _require_fields(zip_path, layer, present, REQUIRED_FRAME_FIELDS)
         for shape_record in reader.iterShapeRecords(fields=list(REQUIRED_FRAME_FIELDS)):
-            polygon = shapely.geometry.shape(shape_record.shape.__geo_interface__)
-            # Few frame outlines cross themselves (1 of 234 in a May 2026 file). The
-            # "structure" repair keeps only the imaged area, never stray lines or points. It
-            # runs only where needed, as it takes 15 times as long as the check.
-            if not polygon.is_valid:
-                polygon = shapely.make_valid(polygon, method="structure", keep_collapsed=False)
-            if polygon.intersects(region):
-                frame_time = _frame_time(zip_path, shape_record.record["date_time"])
-                parts[frame_time].append(polygon)
+            frame_time = _frame_time(zip_path, shape_record.record["date_time"])
+            try:
+                outline = frame_outline(shape_record.shape.points, shape_record.shape.parts)
+            except ValueError as exc:
+                raise MosaicFormatError(
+                    f"{zip_path.name}: frame {shape_record.record['date_time']} has no "
+                    f"valid outline: {exc}"
+                ) from exc
+            if outline.intersects(region):
+                parts[frame_time].append(outline)
     return {frame_time: _union(polygons) for frame_time, polygons in parts.items()}
+
+
+def frame_outline(
+    points: Sequence[Sequence[float]], ring_starts: Sequence[int]
+) -> shapely.Geometry:
+    """The area a frame imaged, from its shape's points and the index where each ring starts.
+
+    The shapefile format makes clockwise rings outer rings and counter-clockwise rings holes.
+    Copernicus writes many outer rings counter-clockwise, so a counter-clockwise ring that
+    lies in no outer ring is an outer ring too, and a frame with no clockwise ring is all
+    outer rings. A hole belongs to the smallest outer ring around a point inside it. A ring
+    that encloses no area, such as a collapsed spike that runs out and back along one line,
+    adds nothing and is skipped: pyshp's ring organiser cannot place such a ring and fails
+    on it (2021-07). The outline is empty when no ring encloses any area.
+
+    Raises `ValueError` when a ring has a coordinate that is not a finite number.
+    """
+    vertices = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    if not np.isfinite(vertices).all():
+        raise ValueError("a ring has a coordinate that is not a finite number")
+    ends = [*ring_starts[1:], len(vertices)]
+    outer: list[shapely.Geometry] = []
+    holes: list[shapely.Geometry] = []
+    for start, end in zip(ring_starts, ends, strict=True):
+        ring = vertices[start:end]
+        area = _ring_area(ring)
+        if area.is_empty:
+            continue
+        (holes if shapefile.signed_area(ring.tolist()) >= 0 else outer).append(area)
+    if not outer:
+        outer, holes = holes, []
+
+    tree = shapely.STRtree(outer)
+    holes_of: dict[int, list[shapely.Geometry]] = defaultdict(list)
+    for hole in holes:
+        around = tree.query(hole.representative_point(), predicate="within")
+        if len(around) == 0:
+            outer.append(hole)
+        else:
+            parent = min(around, key=lambda index: outer[index].area)
+            holes_of[int(parent)].append(hole)
+    pieces = [
+        shapely.difference(ring, shapely.union_all(holes_of[index])) if index in holes_of else ring
+        for index, ring in enumerate(outer)
+    ]
+    return shapely.union_all(pieces) if pieces else shapely.Polygon()
+
+
+def _ring_area(ring: npt.NDArray[np.float64]) -> shapely.Geometry:
+    """The area a closed ring encloses, empty when it encloses none."""
+    if len(ring) < 4:
+        return shapely.Polygon()
+    polygon = shapely.Polygon(ring)
+    # Few rings cross themselves (1 frame of 234 in a May 2026 file). The "structure" repair
+    # keeps only the enclosed area, never stray lines or points. It runs only where needed,
+    # as it takes 15 times as long as the check.
+    if not polygon.is_valid:
+        polygon = shapely.make_valid(polygon, method="structure", keep_collapsed=False)
+    return polygon if polygon.area > 0 else shapely.Polygon()
 
 
 def _union(polygons: list[shapely.Geometry]) -> shapely.Geometry:
