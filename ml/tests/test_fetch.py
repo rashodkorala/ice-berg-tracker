@@ -1,8 +1,11 @@
 import logging
 import shutil
+import traceback
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import quote, quote_plus
 
+import copernicusmarine
 import pyarrow.parquet as pq
 import pytest
 from mosaics import REAL_2026, Detection, Frame, box_ring, write_mosaic
@@ -14,6 +17,7 @@ from iceberg_forecast.fetch import (
     Login,
     Month,
     NoFilesOnServer,
+    download_month,
     fetch_month,
     fetch_months,
     find_login,
@@ -162,6 +166,28 @@ def test_login_is_not_in_its_repr():
 
     assert "someone@example.com" not in text
     assert "hunter2" not in text
+
+
+def test_a_failed_download_shows_neither_part_of_the_login(tmp_path, monkeypatch):
+    login = Login(username="someone@example.com", password="p@ss word/1")
+
+    def failing_get(**kwargs):
+        user, password = kwargs["username"], kwargs["password"]
+        raise RuntimeError(
+            f"401 for {user}:{password} at https://host/login?user={quote(user, safe='')}"
+            f"&password={quote_plus(password)}"
+        )
+
+    monkeypatch.setattr(copernicusmarine, "get", failing_get)
+
+    with pytest.raises(FetchError) as error:
+        download_month(APRIL, tmp_path, login)
+
+    shown = "".join(traceback.format_exception(error.value))
+    assert "RuntimeError: 401 for" in str(error.value)
+    for secret in (login.username, login.password):
+        for form in (secret, quote(secret, safe=""), quote_plus(secret)):
+            assert form not in shown
 
 
 def test_years_and_months_are_inclusive_ranges():

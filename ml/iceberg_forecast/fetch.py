@@ -24,6 +24,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
+from urllib.parse import quote, quote_plus
 
 import copernicusmarine
 import pyarrow.parquet as pq
@@ -135,10 +136,25 @@ def download_month(month: Month, into: Path, login: Login) -> list[Path]:
     # The toolbox raises plain exceptions of its own and of the HTTP and S3 clients under
     # it, with no common base, so any failure of this one call is a failed download.
     except Exception as exc:
-        raise FetchError(
-            f"{month}: download of {DATASET_ID} failed: {type(exc).__name__}: {exc}"
-        ) from exc
+        detail = without_login(f"{type(exc).__name__}: {exc}", login)
+        # Not chained: the toolbox's exception may hold the login, and a traceback of the
+        # chain would print it.
+        raise FetchError(f"{month}: download of {DATASET_ID} failed: {detail}") from None
     return [Path(file.file_path) for file in response.files]
+
+
+def without_login(text: str, login: Login) -> str:
+    """`text` with each part of the login, as written and as a URL encodes it, replaced."""
+    forms = {
+        form
+        for secret in (login.username, login.password)
+        for form in (secret, quote(secret, safe=""), quote_plus(secret))
+        if form
+    }
+    # Longest first, so a part that holds the other is replaced whole.
+    for form in sorted(forms, key=len, reverse=True):
+        text = text.replace(form, "<login>")
+    return text
 
 
 def fetch_month(month: Month, out_dir: Path, download: Download) -> None:
