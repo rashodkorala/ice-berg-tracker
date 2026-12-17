@@ -1,6 +1,7 @@
-"""Score a candidate forecaster on three folds of the years before 2026, against persistence,
-climatology, zero and shrunk persistence: the measuring harness of the improvement round in
-docs/plans/2026-12-16-density-forecast.md.
+"""Score a candidate forecaster on three folds of the years before 2026 against the baselines.
+
+The measuring harness of the improvement round in docs/plans/2026-12-16-density-forecast.md. The
+baselines, in baselines.py, are persistence, climatology, zero and shrunk persistence.
 
     uv run python -m iceberg_forecast.folds --candidate <name> [--against <name>] [--json <path>]
 
