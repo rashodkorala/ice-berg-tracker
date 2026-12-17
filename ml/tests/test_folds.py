@@ -596,3 +596,59 @@ def test_the_absolute_error_reading_shows_the_candidates_values_below_its_thresh
     )
     assert all(fold["absolute_error_reading"] is None for fold in plain["folds"])
     assert plain["mean_over_folds"]["absolute_error_reading"] is None
+
+
+@dataclass(frozen=True)
+class PersistencePlus:
+    """A probe: this week's rate plus a constant."""
+
+    added: float
+
+    def fit(self, history: History) -> PersistencePlus:
+        return self
+
+    def predict(self, rows: pd.DataFrame) -> np.ndarray:
+        return rows["rate"].to_numpy(dtype=float) + self.added
+
+
+def short_runs_of_bergs(seed: int) -> pd.DataFrame:
+    """A table where a cell holds a berg, rate 1, for runs of one or two weeks: an empty cell
+    holds one next week with chance 1/4, a cell with one keeps it with chance 1/3."""
+    random = np.random.default_rng(seed)
+    holds: dict[tuple[int, int, int], bool] = {}
+
+    def rate(year: int, week: int, row: int, col: int) -> float:
+        held = holds.get((year, row, col), False)
+        holds[(year, row, col)] = random.random() < (1 / 3 if held else 1 / 4)
+        return 1.0 if holds[(year, row, col)] else 0.0
+
+    return dense_table({year: RANDOM_WEEKS for year in RANDOM_YEARS if year < 2026}, rate)
+
+
+def test_the_gate_is_decided_by_deviance_not_by_absolute_or_squared_error():
+    # A run of bergs lasts 1.5 weeks on average. Forecasting 0 misses every week of it, 1.5
+    # misses a run; persistence misses twice a run, as it comes and as it goes, but it forecasts
+    # 0 only as it comes.
+    sparse = short_runs_of_bergs(11)
+
+    runs = {
+        name: folds.report(name, "sparse", sparse, score_folds(sparse, probe))
+        for name, probe in (("zero", Zero()), ("persistence_plus", PersistencePlus(0.3)))
+    }
+
+    # Zero misses less than persistence on absolute and squared error, but a forecast of 0
+    # where bergs show up has a large deviance, so it fails the gate.
+    zero = runs["zero"]
+    for fold in zero["folds"]:
+        assert fold["skill"]["persistence"]["mae"] > 0
+        assert fold["skill"]["persistence"]["rmse"] > 0
+        assert fold["skill"]["persistence"]["poisson_deviance"] < 0
+    assert zero["gate"]["passed"] is False
+    # Adding 0.3 everywhere misses more on absolute and squared error, but it never forecasts
+    # near 0 where bergs show up, so it passes.
+    plus = runs["persistence_plus"]
+    for fold in plus["folds"]:
+        assert fold["skill"]["persistence"]["mae"] < 0
+        assert fold["skill"]["persistence"]["rmse"] < 0
+        assert fold["skill"]["persistence"]["poisson_deviance"] > 0
+    assert plus["gate"]["passed"] is True
