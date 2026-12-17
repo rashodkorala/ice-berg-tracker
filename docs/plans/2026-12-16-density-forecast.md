@@ -37,7 +37,8 @@ A step that sharp between two years, flat on both sides, is a change in how Cope
 The May detection counts did not step with it (5,458, 4,103, 6,910, 5,628, then 5,898, 9,903, 8,438), so counts are the safer quantity and no feature uses length or area.
 `ais_chk` is `NA` on every May 2020 detection and on 2.5% of May 2026 detections.
 
-Fetch window: 1 February to 31 August, 2020 to 2026, 49 months.
+Fetch window: 1 February to 31 August, 2020 to 2026.
+The server has no files for February 2020, so 2020 runs from March and the window is 48 months.
 Region: 43°N to 61°N, 66°W to 45°W, which leaves out Cape Farewell.
 A month is about 500 MB of zips in 2026, so the fetch extracts the region and deletes the zips.
 
@@ -88,7 +89,7 @@ Each rule has a test that names its ID.
   Nothing computed from 2026 may reach training or the choice of settings.
   A climatology value used in a row comes only from years other than that row's year and never from 2026 for training rows.
 - F8. The model, persistence and climatology are scored on the same rows: 2026 rows whose `rate` in week `t` is not null.
-- F10. A week is used only when all seven of its days lie inside its year's fetched window: from 1 February 00:00 UTC to the window end of the last zip named in that year's `.done` files.
+- F10. A week is used only when all seven of its days lie inside its year's fetched window: from the window start of the first zip named in that year's `.done` files, or 1 February 00:00 UTC when that is later, to the window end of the last zip named there.
   Passes imaged after that end are only in files that were not fetched.
 - F9. If a column the code needs is missing from a file, the fetch stops with an error naming the file and the column.
   If an optional feature column (`icedist_km`) is missing in any year, that feature is left out of every year and the report says so.
