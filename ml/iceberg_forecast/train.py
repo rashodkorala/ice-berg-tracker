@@ -42,6 +42,7 @@ from iceberg_forecast.folds import (
     LAST_YEAR,
     Fold,
     FoldError,
+    ForecastError,
     fit_and_forecast,
     report,
     score_folds,
@@ -70,6 +71,11 @@ ZERO_SHOWN = "model_zero_shown"
 
 class TableError(ValueError):
     """The table lacks a year a run needs, or has no rows for one of a run's stages."""
+
+
+class ForecasterFault(RuntimeError):
+    """The procedure or a baseline forecast unusable values: a fault of the forecaster's code,
+    not of the table."""
 
 
 @dataclass(frozen=True)
@@ -123,6 +129,11 @@ def fit_run(
     forecasters = {MODEL: PROCEDURE} | {name: CANDIDATES[name] for name in BASELINES}
     try:
         forecasts = fit_and_forecast(table, fold, forecasters)
+    except ForecastError as exc:
+        raise ForecasterFault(
+            f"run {run.name}, fitted on {_years(fold.fitting_years)} to score {score_year}: "
+            f"{exc}. The forecaster's code is at fault, not the table; fix it and run train again"
+        ) from exc
     except (FoldError, CandidateError) as exc:
         raise TableError(
             f"run {run.name} cannot fit on {_years(fold.fitting_years)} and score "
@@ -327,6 +338,8 @@ def train(data_dir: Path, destination: Destination, score_year: int) -> dict[str
             fitted_runs.append(fit_run(tables[run.variant], run, score_year, active))
         except TableError as exc:
             raise SystemExit(f"{paths[run.variant]}: {exc}") from exc
+        except ForecasterFault as exc:
+            raise SystemExit(str(exc)) from exc
         logger.info(
             "%s: chose %s, %d scored rows, %.0f s",
             run.name,

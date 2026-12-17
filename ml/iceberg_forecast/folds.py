@@ -112,8 +112,12 @@ class HarnessError(ValueError):
 
 
 class FoldError(ValueError):
-    """A fold cannot be scored: the table lacks one of its years, or a forecaster's forecasts
-    are unusable."""
+    """A fold cannot be scored: the table lacks one of its years or rows to score."""
+
+
+class ForecastError(FoldError):
+    """A forecaster's forecasts are unusable: the wrong number of them, or NaN, infinite or
+    below 0. A fault of the forecaster, not of the table."""
 
 
 @dataclass(frozen=True)
@@ -157,7 +161,7 @@ def fit_and_forecast(
         values = _forecast_week_by_week(name, forecaster, visible)[at]
         unusable = ~np.isfinite(values) | (values < 0)
         if unusable.any():
-            raise FoldError(
+            raise ForecastError(
                 f"{name} forecast {int(unusable.sum())} of the {len(values)} scored rows of "
                 f"{fold.scored_year} as NaN, infinite or below 0"
             )
@@ -183,7 +187,7 @@ def _forecast_week_by_week(
         at = np.flatnonzero(weeks == week)
         values = np.asarray(forecaster.predict(rows.iloc[at]), dtype=np.float64)
         if values.shape != at.shape:
-            raise FoldError(
+            raise ForecastError(
                 f"{name} returned {values.size} forecasts for the {at.size} rows of week {week}"
             )
         forecast[at] = values

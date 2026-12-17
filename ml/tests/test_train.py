@@ -9,6 +9,7 @@ import pyarrow.parquet as pq
 import pytest
 from forecast_data import RANDOM_WEEKS, RANDOM_YEARS, changed_years, dense_table, random_table
 
+from iceberg_forecast import train as train_module
 from iceberg_forecast.candidates import ShrunkPersistence
 from iceberg_forecast.features import cubes_by_year, feature_rows
 from iceberg_forecast.folds import FOLDS, harness_digest, score_fold
@@ -17,6 +18,7 @@ from iceberg_forecast.table import TABLE_SCHEMA, Variant, read_table, table_path
 from iceberg_forecast.train import (
     RUNS,
     Destination,
+    ForecasterFault,
     TableError,
     find_active_cells,
     fit_run,
@@ -450,3 +452,27 @@ def test_years_with_no_rate_stop_the_run_naming_the_run_and_its_years(years):
     message = str(error.value)
     assert "run main cannot fit on 2020, 2021, 2022, 2023, 2024, 2025 and score 2026" in message
     assert "python -m iceberg_forecast.table" in message
+
+
+class NoForecast:
+    """A procedure whose forecasts are all NaN."""
+
+    def fit(self, history):
+        return self
+
+    def predict(self, rows: pd.DataFrame) -> np.ndarray:
+        return np.full(len(rows), np.nan)
+
+
+def test_a_forecast_the_harness_cannot_score_is_the_forecasters_fault_not_the_tables(
+    monkeypatch,
+):
+    monkeypatch.setattr(train_module, "PROCEDURE", NoForecast())
+
+    with pytest.raises(ForecasterFault) as error:
+        fitted(random_table(13))
+
+    message = str(error.value)
+    assert "run main" in message and "as NaN, infinite or below 0" in message
+    assert "forecaster's code is at fault, not the table" in message
+    assert "iceberg_forecast.table" not in message

@@ -22,6 +22,7 @@ from iceberg_forecast.folds import (
     HARNESS_FILES,
     Fold,
     FoldFailure,
+    ForecastError,
     HarnessError,
     fit_and_forecast,
     harness_digest,
@@ -379,6 +380,9 @@ def test_a_forecast_that_is_not_a_finite_count_fails_the_fold(table, forecast):
 
     assert isinstance(results[0], FoldFailure)
     assert "NaN, infinite or below 0" in results[0].error
+    # A fault of the forecaster, told apart from a table the fold cannot use.
+    with pytest.raises(ForecastError):
+        fit_and_forecast(table, FOLD_2023, {"constant": Constant()})
 
 
 def test_the_command_run_twice_writes_identical_numbers(table, tmp_path, monkeypatch):
