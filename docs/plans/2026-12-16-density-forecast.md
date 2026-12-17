@@ -290,6 +290,23 @@ The listed hypotheses are not used up, so the round continues before 2026 is sco
 The round ends after these.
 If none is kept, shrunk persistence with the weights above is what is scored on 2026.
 
+### End of the round
+
+Each of attempts 9 to 11 was compared with shrunk persistence (+0.107):
+
+| Attempt | Metric | 2023 | 2024 | 2025 | Paired noise | Verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| 9. Shrink by `looks` | +0.101 | +0.189 | +0.081 | +0.033 | 0.004 | reverted, lower in all three folds |
+| 10. Square-root model mixed with shrunk persistence, weight left one year out | +0.100 | +0.210 | +0.171 | -0.082 | 0.034 | reverted |
+| 11. Log scale | +0.077 | +0.200 | +0.164 | -0.133 | 0.043 | reverted |
+
+Nothing was kept, so there is no attempt 12.
+The round ends on shrunk persistence, with weights 0.471 (all detections), 0.443 (no ice-edge detections) and 0.659 (2024 and 2025 alone), on harness 231d1546162781e1 and table a495e38924e99886.
+Every model with learned features won 2023 and 2024 and lost 2025, the year most like 2026; shrunk persistence is the only forecaster above persistence in all three.
+On the mean of the folds it has RMSE 6.43 against 7.32 for persistence, 7.14 for climatology and 7.40 for zero, and Poisson deviance 3.84 against 6.24, 5.58 and 16.17.
+On absolute error it is 1.254 against 1.328 for persistence and 1.226 for zero: it beats persistence in 2023 only and loses to it by 2% to 3% in 2024 and 2025.
+This section was committed before 2026 was scored.
+
 ### What ships
 
 The method the round ends on replaces the second run's method in `train` and `predict`: the same procedure the folds ran, fitted on 2020 to 2025.
