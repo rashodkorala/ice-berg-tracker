@@ -51,3 +51,33 @@ Each month's zips go to a temporary folder and are deleted once `data/forecast/e
 A month whose `.done` file exists is skipped, so a stopped fetch picks up where it left off.
 A month the server has no files for, such as February 2020, is named in a warning and left out, and a later run asks for it again.
 Fetches for different years can run at the same time.
+
+Then build the table, train and score, and forecast the week after the table:
+
+```bash
+uv run python -m iceberg_forecast.table
+uv run python -m iceberg_forecast.train
+uv run python -m iceberg_forecast.predict
+```
+
+`table` writes the cell-week table to `data/forecast/table/`.
+A cell is a box 0.5° of latitude by 1.0° of longitude, named by its south-west corner, such as `47.5N 52.0W`.
+A pass is a run of radar frames less than 20 minutes apart.
+`looks` is the sum over a week's passes of the share of the cell each pass imaged, so two full passes make 2.0.
+`dots` is the detections counted in the cell that week, after dropping ships (F1), repeats within a pass (F2), fixed spots (F3) and listed fixed targets (F4).
+`rate` is `dots / looks`, the bergs seen per full look, and is empty when `looks` is under 0.5: the cell was not imaged, which never means it held no bergs.
+Only weeks whose seven days lie inside the fetched files are kept (F10).
+`cell_weeks_all_detections.parquet` counts every detection, `cell_weeks_no_ice_edge.parquet` leaves out detections 10 km or less from the ice edge, and `summary.json` gives, per year, the weeks used, the totals, what each rule dropped and the year's era relative to the November 2023 detector change.
+
+`train` writes `results/forecast/metrics.json` and each run's fitted model to `data/forecast/models/`.
+The model is scikit-learn's `HistGradientBoostingRegressor` with a Poisson loss, predicting next week's `rate` from this week's and the weeks before, the neighbouring cells, the region and a climatology from other years.
+Its learning rate, depth and number of iterations are picked on 2025, it is refit on 2020 to 2025, and it is scored once on 2026.
+Persistence (next week equals this week) and climatology (the cell's mean rate around that week in 2020 to 2025) are scored on the same rows.
+`metrics.json` holds three runs: `main`, `no_ice_edge` (the same on the table without ice-edge detections) and `after_detector_change` (train on 2024, pick on 2025, score on 2026).
+For each run it gives the settings picked, the mean absolute and root mean squared error of each forecast on all scored rows and on active cells (20 or more dots in 2020 to 2024), the same by month, and the skill, `1 - MAE(model) / MAE(baseline)`, against each baseline.
+A skill below zero means the model did worse than that baseline.
+It also copies the per-year summary of the table, so a count in one year can be weighed against another.
+
+`predict` writes `data/forecast/forecast_main_<year>-W<week>.csv` for the week after the last week in the table, one row per cell the table ever imaged, highest forecast first.
+`cell` names the cell, `latitude` and `longitude` are its centre, `forecast_rate` is the bergs per full look the model expects next week, and `this_week_rate` is the cell's rate in the table's last week, empty where it was not imaged.
+Pass `--run no_ice_edge` or `--run after_detector_change` to forecast with another run's model.
