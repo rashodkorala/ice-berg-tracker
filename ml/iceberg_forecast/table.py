@@ -220,12 +220,14 @@ def table_path(out_dir: Path, variant: Variant) -> Path:
     return out_dir / "table" / f"cell_weeks_{variant}.parquet"
 
 
-def read_table(path: Path) -> pd.DataFrame:
+def read_table(path: Path, last_year: int | None = None) -> pd.DataFrame:
     """The cell-week table, checked where it enters: the columns of TABLE_SCHEMA and only
     cells of the forecast region, which a table built before a part of the box was cut does
-    not have."""
+    not have. With `last_year`, the rows of later years are filtered out as the file is read,
+    so they never reach memory."""
+    later_years_out = None if last_year is None else [("iso_year", "<=", last_year)]
     try:
-        table = pq.read_table(path)
+        table = pq.read_table(path, filters=later_years_out)
     except OSError as exc:
         raise SystemExit(
             f"Cannot read {path}: {exc}. Run python -m iceberg_forecast.table first"

@@ -1,0 +1,447 @@
+"""The fold harness of the improvement round: which years it reads, fits and scores (rule F7),
+the rows it scores (rule F8), and probes that show it tells forecasts apart."""
+
+import json
+import math
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
+import pytest
+from forecast_data import dense_table
+
+from iceberg_forecast import candidates
+from iceberg_forecast.candidates import Climatology, History, Persistence, SecondRun, Zero
+from iceberg_forecast.features import cubes_by_year, feature_rows
+from iceberg_forecast.folds import (
+    FOLDS,
+    Fold,
+    FoldFailure,
+    HarnessError,
+    fit_and_forecast,
+    main,
+    score_fold,
+    score_folds,
+)
+from iceberg_forecast.model import Settings
+from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name
+from iceberg_forecast.split import Split
+from iceberg_forecast.table import TABLE_SCHEMA, Variant, table_path
+from iceberg_forecast.train import Run, find_active_cells, fit_run
+
+WEEKS = range(10, 16)
+YEARS = range(2020, 2027)
+SMALL_GRID = (Settings(0.1, 3, 20), Settings(0.1, 3, 40))
+FOLD_2023 = FOLDS[0]
+
+
+def random_table(seed: int) -> pd.DataFrame:
+    random = np.random.default_rng(seed)
+    return dense_table(
+        {year: WEEKS for year in YEARS},
+        lambda *_: np.nan if random.random() < 0.3 else float(random.gamma(0.4, 3.0)),
+    )
+
+
+def changed_years(table: pd.DataFrame, years: list[int], seed: int) -> pd.DataFrame:
+    """The table with every value of `years` redrawn."""
+    random = np.random.default_rng(seed)
+    changed = table.copy()
+    rows = changed["iso_year"].isin(years)
+    n = int(rows.sum())
+    changed.loc[rows, "rate"] = random.gamma(2.0, 5.0, n)
+    changed.loc[rows, "looks"] = random.uniform(0.5, 3.0, n)
+    changed.loc[rows, "dots"] = random.integers(0, 50, n)
+    changed.loc[rows, "icedist_median_km"] = random.uniform(0, 300, n)
+    changed.loc[rows, "ice_edge_share"] = random.uniform(0, 1, n)
+    return changed
+
+
+def floored_deviance(labels: pd.Series) -> float:
+    """The mean Poisson deviance of forecasting each label exactly, floored at 0.01."""
+    total = 0.0
+    for y in labels:
+        mu = max(y, 0.01)
+        total += 2 * ((y * math.log(y / mu) if y > 0 else 0.0) - y + mu)
+    return total / len(labels)
+
+
+def write_table(out_dir, table: pd.DataFrame) -> None:
+    path = table_path(out_dir, Variant.ALL_DETECTIONS)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(pa.Table.from_pandas(table, schema=TABLE_SCHEMA, preserve_index=False), path)
+
+
+@dataclass(frozen=True)
+class Oracle:
+    """A probe that forecasts the label. It is handed the table when built, as no candidate is:
+    the harness gives a forecaster neither the label nor a later week."""
+
+    table: pd.DataFrame
+
+    def fit(self, history: History) -> Oracle:
+        return self
+
+    def predict(self, rows: pd.DataFrame) -> np.ndarray:
+        rate = self.table.set_index(["iso_year", "iso_week", "cell"])["rate"]
+        next_week = pd.MultiIndex.from_arrays(
+            [rows["iso_year"], rows["iso_week"] + 1, rows["cell"]]
+        )
+        return rate.reindex(next_week).to_numpy(dtype=float)
+
+
+class PersistenceTimesTwo:
+    """A probe that must lose to persistence: twice this week's rate."""
+
+    def fit(self, history: History) -> PersistenceTimesTwo:
+        return self
+
+    def predict(self, rows: pd.DataFrame) -> np.ndarray:
+        return 2 * rows["rate"].to_numpy(dtype=float)
+
+
+@dataclass(frozen=True)
+class OracleUntil2025:
+    """The oracle in the folds of 2023 and 2024, and twice persistence in the fold of 2025."""
+
+    table: pd.DataFrame
+
+    def fit(self, history: History) -> Oracle | PersistenceTimesTwo:
+        return PersistenceTimesTwo() if 2024 in history.years else Oracle(self.table)
+
+
+@dataclass(frozen=True)
+class HistoryMean:
+    """Forecasts the mean rate of everything it was fitted on, so any row that reaches its
+    history moves every forecast."""
+
+    mean: float = 0.0
+
+    def fit(self, history: History) -> HistoryMean:
+        return HistoryMean(float(history.table["rate"].mean()))
+
+    def predict(self, rows: pd.DataFrame) -> np.ndarray:
+        return np.full(len(rows), self.mean)
+
+
+@dataclass
+class Recorder:
+    """Records the history it was fitted on and the rows of every call to predict."""
+
+    histories: list[History] = field(default_factory=list)
+    calls: list[pd.DataFrame] = field(default_factory=list)
+
+    def fit(self, history: History) -> Recorder:
+        self.histories.append(history)
+        return self
+
+    def predict(self, rows: pd.DataFrame) -> np.ndarray:
+        self.calls.append(rows)
+        return np.ones(len(rows))
+
+
+@dataclass(frozen=True)
+class FailsFrom:
+    """Fails to fit when its history holds `year`."""
+
+    year: int
+
+    def fit(self, history: History) -> Persistence:
+        if self.year in history.years:
+            raise RuntimeError(f"cannot fit on {self.year}")
+        return Persistence()
+
+
+@pytest.fixture(scope="module")
+def table() -> pd.DataFrame:
+    return random_table(1)
+
+
+@pytest.mark.parametrize(
+    "fold", [Fold((2020, 2021), 2026), Fold((2026,), 2027)], ids=["scores_2026", "fits_2026"]
+)
+def test_F7_the_harness_refuses_a_fold_that_fits_or_scores_a_year_after_2025(table, fold):
+    recorder = Recorder()
+
+    with pytest.raises(HarnessError):
+        score_fold(table, fold, recorder)
+    with pytest.raises(HarnessError):
+        score_folds(table, recorder, folds=[FOLD_2023, fold])
+
+    # The run stops before any fold is fitted, the one before the late fold included.
+    assert recorder.histories == []
+
+
+def test_F7_changing_2026_in_the_table_changes_nothing_the_command_writes(
+    table, tmp_path, monkeypatch
+):
+    monkeypatch.setitem(candidates.CANDIDATES, "history_mean", HistoryMean())
+    outputs = []
+    for name, version in (("original", table), ("changed", changed_years(table, [2026], 2))):
+        out = tmp_path / name
+        write_table(out, version)
+        main(["--candidate", "history_mean", "--out", str(out), "--json", str(out / "run.json")])
+        outputs.append(json.loads((out / "run.json").read_text()))
+
+    original, changed = outputs
+    assert changed["years_read"] == [2020, 2021, 2022, 2023, 2024, 2025]
+    assert changed["errors"] == 0
+    assert {key: value for key, value in changed.items() if key != "table"} == {
+        key: value for key, value in original.items() if key != "table"
+    }
+
+
+def test_F7_changing_the_scored_year_changes_nothing_fitted_in_its_fold(table):
+    changed = changed_years(table, [FOLD_2023.scored_year], 3)
+
+    runs = []
+    for version in (table, changed):
+        recorder = Recorder()
+        forecasts = fit_and_forecast(
+            version, FOLD_2023, {"second_run": SecondRun(SMALL_GRID), "recorder": recorder}
+        )
+        runs.append((forecasts, recorder.histories[0]))
+
+    (original, original_history), (after, after_history) = runs
+    assert set(original_history.table["iso_year"]) == {2020, 2021, 2022}
+    pd.testing.assert_frame_equal(after_history.table, original_history.table)
+    pd.testing.assert_frame_equal(after_history.rows, original_history.rows)
+    model, model_after = original.fitted["second_run"], after.fitted["second_run"]
+    assert model_after.cap == model.cap
+    probe = feature_rows(cubes_by_year(table), [2020, 2021, 2022], [2020, 2021, 2022])
+    np.testing.assert_array_equal(model_after.predict(probe), model.predict(probe))
+    # The change did reach the scored year.
+    assert not after.scored["label"].equals(original.scored["label"])
+
+
+def test_F7_a_folds_climatology_comes_only_from_its_fitting_years(table):
+    later = changed_years(table, [2023, 2024, 2025, 2026], 4)
+    forecasters = {"climatology": Climatology()}
+
+    original = fit_and_forecast(table, FOLD_2023, forecasters).scored
+    after = fit_and_forecast(later, FOLD_2023, forecasters).scored
+
+    both = original.merge(after, on=["iso_week", "cell"], suffixes=("", "_after"))
+    assert len(both) > 100
+    np.testing.assert_array_equal(both["climatology_after"], both["climatology"])
+    # The cell's mean rate in weeks t, t + 1 and t + 2 of 2020 to 2022.
+    row = original.iloc[0]
+    past = table[
+        (table["cell"] == row["cell"])
+        & table["iso_year"].between(2020, 2022)
+        & table["iso_week"].isin([row["iso_week"], row["iso_week"] + 1, row["iso_week"] + 2])
+    ]
+    assert row["climatology"] == pytest.approx(past["rate"].mean())
+
+
+def test_F7_a_folds_region_climatology_comes_only_from_its_fitting_years():
+    random = np.random.default_rng(5)
+    never = (int(REGION_ROWS[100]), int(REGION_COLS[100]))
+    table = dense_table(
+        {year: WEEKS for year in YEARS},
+        lambda year, week, row, col: (
+            np.nan
+            if (year < 2023 and (row, col) == never) or random.random() < 0.3
+            else float(random.gamma(0.4, 3.0))
+        ),
+    )
+
+    scored = fit_and_forecast(table, FOLD_2023, {"climatology": Climatology()}).scored
+
+    rows = scored[scored["cell"] == cell_name(*never)]
+    assert len(rows) > 0
+    past = table[table["iso_year"].between(2020, 2022)]
+    for _, row in rows.iterrows():
+        weeks = [row["iso_week"], row["iso_week"] + 1, row["iso_week"] + 2]
+        assert row["climatology"] == pytest.approx(
+            past.loc[past["iso_week"].isin(weeks), "rate"].mean()
+        )
+
+
+def test_F8_the_candidate_and_baselines_are_scored_on_the_same_rows(table):
+    forecasters = {
+        "second_run": SecondRun(SMALL_GRID),
+        "persistence": Persistence(),
+        "climatology": Climatology(),
+        "zero": Zero(),
+    }
+
+    scored = fit_and_forecast(table, FOLD_2023, forecasters).scored
+
+    rate = table.set_index(["iso_year", "iso_week", "cell"])["rate"]
+    expected = {
+        (week, cell)
+        for (year, week, cell), value in rate.items()
+        if year == 2023
+        and not np.isnan(value)
+        and not np.isnan(rate.get((2023, week + 1, cell), np.nan))
+    }
+    assert set(zip(scored["iso_week"], scored["cell"], strict=True)) == expected
+    assert scored[[*forecasters, "label"]].notna().all().all()
+    assert (scored["persistence"] == scored["rate"]).all()
+    assert (scored["zero"] == 0.0).all()
+    assert score_fold(table, FOLD_2023, Zero()).rows_scored == len(expected)
+
+
+def test_a_forecaster_sees_one_week_at_a_time_in_week_order_and_never_a_label(table):
+    recorder = Recorder()
+
+    fit_and_forecast(table, FOLD_2023, {"recorder": recorder})
+
+    weeks = [call["iso_week"].unique().tolist() for call in recorder.calls]
+    assert weeks == [[week] for week in WEEKS]
+    for call in recorder.calls:
+        assert len(call) == len(REGION_ROWS)
+        assert set(call["iso_year"]) == {2023}
+        assert not {"label", "label_looks"} & set(call.columns)
+
+
+def test_second_run_on_a_fold_does_what_train_does_on_the_same_years(table):
+    run = Run("fold_2023", Variant.ALL_DETECTIONS, Split((2020, 2021), 2022, 2023))
+    trained = fit_run(table, run, find_active_cells(table), with_icedist=True, grid=SMALL_GRID)
+
+    forecasts = fit_and_forecast(
+        table,
+        FOLD_2023,
+        {
+            "model": SecondRun(SMALL_GRID),
+            "persistence": Persistence(),
+            "climatology": Climatology(),
+        },
+    )
+
+    assert forecasts.rows_fitted == trained.refit_rows
+    assert forecasts.fitted["model"].cap == trained.model.cap
+    key = ["iso_week", "cell"]
+    harness = forecasts.scored.sort_values(key, ignore_index=True)
+    train = trained.scored.sort_values(key, ignore_index=True)
+    pd.testing.assert_frame_equal(
+        harness[[*key, "label", "model", "persistence", "climatology"]],
+        train[[*key, "label", "model", "persistence", "climatology"]],
+    )
+
+
+def test_the_oracle_probe_has_no_absolute_or_squared_error_and_skill_1(table):
+    results = score_folds(table, Oracle(table))
+
+    for result in results:
+        assert result.scores["candidate"]["mae"] == 0.0
+        assert result.scores["candidate"]["rmse"] == 0.0
+        for baseline in ("persistence", "climatology", "zero"):
+            assert result.skill[baseline]["mae"] == 1.0
+            assert result.skill[baseline]["rmse"] == 1.0
+        # Its deviance is the floor's alone: each label below 0.01 is forecast as 0.01.
+        oracle = {"oracle": Oracle(table)}
+        labels = fit_and_forecast(table, result.fold, oracle).scored["label"]
+        assert (labels < 0.01).any()
+        assert result.scores["candidate"]["poisson_deviance"] == pytest.approx(
+            floored_deviance(labels)
+        )
+
+
+def test_persistence_times_two_loses_to_persistence_on_every_score_in_every_fold(table):
+    results = score_folds(table, PersistenceTimesTwo())
+
+    for result in results:
+        for score in ("mae", "rmse", "poisson_deviance"):
+            assert result.skill["persistence"][score] < 0
+
+
+@pytest.mark.parametrize("baseline", ["persistence", "climatology", "zero"])
+def test_a_baseline_run_as_the_candidate_has_skill_exactly_0_against_itself(table, baseline):
+    results = score_folds(table, candidates.CANDIDATES[baseline])
+
+    for result in results:
+        assert result.skill[baseline] == {"mae": 0.0, "rmse": 0.0, "poisson_deviance": 0.0}
+
+
+def test_the_metric_is_the_mean_rmse_skill_against_persistence_and_the_gate_every_fold(
+    table, tmp_path, monkeypatch
+):
+    monkeypatch.setitem(candidates.CANDIDATES, "oracle", Oracle(table))
+    monkeypatch.setitem(candidates.CANDIDATES, "persistence_times_two", PersistenceTimesTwo())
+    monkeypatch.setitem(candidates.CANDIDATES, "oracle_until_2025", OracleUntil2025(table))
+    write_table(tmp_path, table)
+
+    runs = {}
+    for name in ("oracle", "persistence_times_two", "oracle_until_2025"):
+        path = tmp_path / f"{name}.json"
+        main(["--candidate", name, "--out", str(tmp_path), "--json", str(path)])
+        runs[name] = json.loads(path.read_text())
+
+    for run in runs.values():
+        skills = [
+            1 - fold["scores"]["candidate"]["rmse"] / fold["scores"]["persistence"]["rmse"]
+            for fold in run["folds"]
+        ]
+        assert run["metric"]["value"] == pytest.approx(np.mean(skills))
+        assert run["work"]["folds_scored"] == 3
+        assert run["errors"] == 0
+    assert runs["oracle"]["metric"]["value"] == 1.0
+    assert runs["oracle"]["gate"]["passed"] is True
+    assert runs["persistence_times_two"]["gate"]["passed"] is False
+    split = runs["oracle_until_2025"]["gate"]
+    assert split["by_fold"] == {"2023": True, "2024": True, "2025": False}
+    assert split["passed"] is False
+
+
+def test_a_fold_that_fails_is_counted_and_the_command_exits_non_zero(table, tmp_path, monkeypatch):
+    monkeypatch.setitem(candidates.CANDIDATES, "fails_from_2023", FailsFrom(2023))
+    write_table(tmp_path, table)
+    path = tmp_path / "run.json"
+
+    with pytest.raises(SystemExit) as stopped:
+        main(["--candidate", "fails_from_2023", "--out", str(tmp_path), "--json", str(path)])
+
+    assert stopped.value.code not in (0, None)
+    run = json.loads(path.read_text())
+    # The folds of 2024 and 2025 fit on 2023; the fold of 2023 does not and is scored.
+    assert run["errors"] == 2
+    assert [fold["error"] is None for fold in run["folds"]] == [True, False, False]
+    assert "cannot fit on 2023" in run["folds"][1]["error"]
+    assert run["metric"]["value"] is None
+    assert run["gate"]["passed"] is None
+    assert run["mean_over_folds"] is None
+
+
+@pytest.mark.parametrize("forecast", [np.nan, -1.0, np.inf])
+def test_a_forecast_that_is_not_a_finite_count_fails_the_fold(table, forecast):
+    @dataclass(frozen=True)
+    class Constant:
+        def fit(self, history: History) -> Constant:
+            return self
+
+        def predict(self, rows: pd.DataFrame) -> np.ndarray:
+            return np.full(len(rows), forecast)
+
+    results = score_folds(table, Constant(), folds=[FOLD_2023])
+
+    assert isinstance(results[0], FoldFailure)
+    assert "NaN, infinite or below 0" in results[0].error
+
+
+def test_the_command_run_twice_writes_identical_numbers(table, tmp_path, monkeypatch):
+    monkeypatch.setitem(candidates.CANDIDATES, "second_run_small", SecondRun(SMALL_GRID))
+    write_table(tmp_path, table)
+
+    texts = []
+    for run in ("first", "second"):
+        path = tmp_path / f"{run}.json"
+        main(["--candidate", "second_run_small", "--out", str(tmp_path), "--json", str(path)])
+        texts.append(path.read_text())
+
+    assert texts[0] == texts[1]
+    assert json.loads(texts[0])["errors"] == 0
+
+
+@pytest.mark.parametrize(
+    ("fitting_years", "scored_year"),
+    [((), 2023), ((2021, 2020), 2023), ((2020, 2020), 2023), ((2020, 2023), 2023)],
+)
+def test_a_fold_fits_on_distinct_years_in_order_each_before_the_year_it_scores(
+    fitting_years, scored_year
+):
+    with pytest.raises(ValueError):
+        Fold(fitting_years, scored_year)
