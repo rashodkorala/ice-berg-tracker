@@ -64,6 +64,50 @@ def chosen(forecaster: Forecaster) -> dict[str, Any]:
     return forecaster.chosen() if isinstance(forecaster, Choosing) else {}
 
 
+@runtime_checkable
+class ReadForAbsoluteError(Protocol):
+    """A forecaster with a second reading of its forecast for absolute error: every value below
+    `zero_below`, chosen from the fitting years, shown as 0. 81% of labels are 0, so the
+    forecast with the least absolute error sits near the median, 0, which a forecast of the
+    expected count cannot; the reading never counts toward the metric."""
+
+    @property
+    def zero_below(self) -> float: ...
+
+
+def absolute_error_threshold(forecaster: Forecaster) -> float | None:
+    """The forecaster's `zero_below`, or None for one without the absolute-error reading."""
+    return forecaster.zero_below if isinstance(forecaster, ReadForAbsoluteError) else None
+
+
+def shown_for_absolute_error(
+    forecast: npt.NDArray[np.float64], zero_below: float
+) -> npt.NDArray[np.float64]:
+    """The absolute-error reading of a forecast: every value below `zero_below` shown as 0."""
+    return np.where(forecast < zero_below, 0.0, forecast)
+
+
+def mae_threshold(label: npt.ArrayLike, forecast: npt.ArrayLike) -> float:
+    """The lowest threshold whose reading, every forecast below it shown as 0, has the least
+    absolute error on these rows: 0 when showing nothing as 0 is best, and just above the
+    largest forecast when showing everything as 0 is."""
+    observed = np.asarray(label, dtype=np.float64)
+    values = np.asarray(forecast, dtype=np.float64)
+    levels = np.unique(values)
+    # Shown as 0, a row's absolute error becomes its label, which is never below 0.
+    change = observed - np.abs(values - observed)
+    by_level = np.bincount(np.searchsorted(levels, values), weights=change, minlength=len(levels))
+    # The change in total absolute error when every row below levels[k] is shown as 0, for k from
+    # 0 (none) to len(levels) (all).
+    total = np.concatenate([[0.0], np.cumsum(by_level)])
+    best = int(np.argmin(total))
+    if best == 0:
+        return 0.0
+    if best == len(levels):
+        return float(np.nextafter(levels[-1], np.inf))
+    return float(levels[best])
+
+
 class CandidateError(ValueError):
     """A candidate cannot be fitted on the history it was given."""
 
@@ -110,13 +154,15 @@ class ShrunkPersistenceForecast:
 
     weight: float
     climatology: ClimatologyForecast
+    # The threshold of the absolute-error reading (ReadForAbsoluteError).
+    zero_below: float
 
     def predict(self, rows: pd.DataFrame) -> npt.NDArray[np.float64]:
         rate = rows["rate"].to_numpy(dtype=np.float64)
         return self.weight * rate + (1 - self.weight) * self.climatology.predict(rows)
 
     def chosen(self) -> dict[str, Any]:
-        return {"weight": self.weight}
+        return {"weight": self.weight, "zero_below": self.zero_below}
 
 
 class ShrunkPersistence:
@@ -125,13 +171,19 @@ class ShrunkPersistence:
 
     The weight is chosen leave one year out over the fitting years: each fitting year's rows are
     forecast with a climatology from the other fitting years, and the weight is the one with the
-    least squared error over all of them.
+    least squared error over all of them. The threshold of the absolute-error reading is then
+    the one with the least absolute error on those forecasts.
     """
 
     def fit(self, history: History) -> ShrunkPersistenceForecast:
         rows = leave_one_year_out_climatology(history)
         weight = shrink_weight(rows["label"], rows["rate"], rows["climatology"])
-        return ShrunkPersistenceForecast(weight, Climatology().fit(history))
+        forecast = weight * rows["rate"] + (1 - weight) * rows["climatology"]
+        return ShrunkPersistenceForecast(
+            weight=weight,
+            climatology=Climatology().fit(history),
+            zero_below=mae_threshold(rows["label"], forecast),
+        )
 
 
 def leave_one_year_out_climatology(history: History) -> pd.DataFrame:

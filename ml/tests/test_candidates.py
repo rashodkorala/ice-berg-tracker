@@ -16,6 +16,8 @@ from iceberg_forecast.candidates import (
     ShrunkPersistence,
     Sqrt,
     leave_one_year_out_climatology,
+    mae_threshold,
+    shown_for_absolute_error,
     shrink_weight,
 )
 from iceberg_forecast.features import cubes_by_year, feature_names, feature_rows
@@ -141,7 +143,10 @@ def test_shrunk_persistence_forecasts_the_weighted_mix_of_persistence_and_climat
         weight * scored["persistence"] + (1 - weight) * scored["climatology"],
         rtol=1e-12,
     )
-    assert forecasts.fitted["shrunk"].chosen() == {"weight": weight}
+    assert forecasts.fitted["shrunk"].chosen() == {
+        "weight": weight,
+        "zero_below": forecasts.fitted["shrunk"].zero_below,
+    }
 
 
 def test_F7_shrunk_persistence_chooses_from_the_fitting_years_only(table):
@@ -155,6 +160,7 @@ def test_F7_shrunk_persistence_chooses_from_the_fitting_years_only(table):
 
     original, after = fitted
     assert after.weight == original.weight
+    assert after.zero_below == original.zero_below
     np.testing.assert_array_equal(after.predict(probe), original.predict(probe))
 
 
@@ -247,3 +253,49 @@ def test_F7_sqrt_chooses_and_fits_on_the_fitting_years_only(table):
     assert after.settings == original.settings
     assert after.cap == original.cap
     np.testing.assert_array_equal(after.predict(probe), original.predict(probe))
+
+
+def test_the_mae_threshold_is_the_lowest_with_the_least_absolute_error_of_every_threshold():
+    random = np.random.default_rng(9)
+    label = np.where(random.random(400) < 0.8, 0.0, random.gamma(0.5, 6.0, 400))
+    # A forecast that follows the label, with noise that is all a label of 0 gets.
+    forecast = np.round(0.7 * label + random.gamma(0.5, 0.6, 400), 1)
+
+    threshold = mae_threshold(label, forecast)
+
+    def mae(cut: float) -> float:
+        return float(np.mean(np.abs(shown_for_absolute_error(forecast, cut) - label)))
+
+    every = [0.0, *np.unique(forecast), np.nextafter(forecast.max(), np.inf)]
+    least = min(mae(cut) for cut in every)
+    assert mae(threshold) == pytest.approx(least, abs=1e-12)
+    assert threshold == min(cut for cut in every if mae(cut) <= least + 1e-12)
+    assert 0 < threshold < forecast.max()
+
+
+@pytest.mark.parametrize(
+    ("label", "forecast", "expected"),
+    [
+        # A forecast right everywhere shows nothing as 0.
+        ([0.0, 1.0, 3.0], [0.0, 1.0, 3.0], 0.0),
+        # With no bergs at all, every forecast is best shown as 0.
+        ([0.0, 0.0, 0.0], [0.5, 1.0, 3.0], float(np.nextafter(3.0, np.inf))),
+        # Only the small forecast over a label of 0 is better as 0.
+        ([0.0, 1.0, 3.0], [0.2, 1.0, 3.0], 1.0),
+    ],
+)
+def test_the_mae_threshold_at_its_edges(label, forecast, expected):
+    assert mae_threshold(label, forecast) == expected
+
+
+def test_shrunk_persistence_chooses_its_threshold_by_absolute_error_on_the_fitting_years(table):
+    keeper = KeepsHistory()
+    fit_and_forecast(table, FOLD_2023, {"keeper": keeper})
+    history = keeper.histories[0]
+
+    fitted = ShrunkPersistence().fit(history)
+
+    rows = leave_one_year_out_climatology(history)
+    forecast = fitted.weight * rows["rate"] + (1 - fitted.weight) * rows["climatology"]
+    assert fitted.zero_below == mae_threshold(rows["label"], forecast)
+    assert fitted.zero_below > 0
