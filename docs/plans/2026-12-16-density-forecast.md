@@ -33,7 +33,12 @@ Checked on 2026-12-16: daily files exist for May of every year from 2020 to 2026
 Checked on 2026-12-16 on all 31 files of May 2020 and May 2026: both years carry the same 17 point fields and the same 3 coverage fields.
 The reported sizes are not on one scale across years.
 The median reported length of all May detections in the region was 204, 201, 202 and 202 m in 2020 to 2023, then 87, 86 and 89 m in 2024 to 2026, and the smallest reported area went from about 420 m² to 641 m².
-A step that sharp between two years, flat on both sides, is a change in how Copernicus measures, between the 2023 and 2024 seasons, and not a change in the icebergs.
+A step that sharp between two years, flat on both sides, is a change in the product and not in the icebergs.
+The step is on 30 November 2023: the file ending 29 November has a median length of 155 m and a smallest area of 413 m², and the file ending 30 November has 70 m and 641 m², over the whole feed.
+The Copernicus Marine roadmap entry for this product dated November 2023 says the detection system now removes ships with AIS tracks and removes sea-ice floes near the ice edge with its Automated Sea Ice Products (https://marine.copernicus.eu/user-corner/product-roadmap/transition-information?text=SEAICE_ARC_SEAICE_L4_NRT_OBSERVATIONS_011_007).
+So 2020 to 2023 files still hold ships and ice-edge floes that 2024 to 2026 files do not.
+The entry says nothing about how length is measured; the finer length values and larger files from that date are our observation.
+The November 2024 entry widens the point feeds to more of the Arctic and says their technical specification is unchanged.
 The May detection counts did not step with it (5,458, 4,103, 6,910, 5,628, then 5,898, 9,903, 8,438), so counts are the safer quantity and no feature uses length or area.
 `ais_chk` is `NA` on every May 2020 detection and on 2.5% of May 2026 detections.
 
@@ -120,6 +125,8 @@ Baselines:
 Scores on 2026: mean absolute error and root mean squared error of `rate`, for all scored rows and for active cells only (cells with 20 or more `dots` in 2020 to 2024), overall and by month.
 Skill is `1 - MAE(model) / MAE(baseline)`, reported against each baseline.
 The whole pipeline is also run with detections within 10 km of the ice edge dropped, because 46% of 2026 spring detections sit there and may be ice floes.
+A third run uses only the years after the November 2023 detector change: train on 2024, pick settings on 2025, score on 2026, with climatology from 2024 and 2025.
+It shows whether the four older years help or hurt, and it is reported next to the main run whatever it shows.
 
 `metrics.json` also holds, per year: weeks used, total `looks`, total `dots`, mean `rate`, median `length_m`, and the share of null `ais_km`.
 The detector changed between years, so these numbers show how far a count in one year can be compared with a count in another.
