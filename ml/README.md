@@ -38,12 +38,16 @@ Pass `--variant <name>` to export a variant other than the lowest log loss.
 
 `iceberg_forecast/` forecasts iceberg counts per box of ocean off Newfoundland and Labrador, following `docs/plans/2026-12-16-density-forecast.md`.
 
-Fetch the Sentinel-1 IW detections for February to August, 2020 to 2026, with the Copernicus Marine login from the repo-root `.env`:
+Fetch the Sentinel-1 IW detections for February to August, 2020 to 2026:
 
 ```bash
-uv run --env-file ../.env python -m iceberg_forecast.fetch --years 2020-2026 --months 2-8
+uv run python -m iceberg_forecast.fetch --years 2020-2026 --months 2-8
 ```
+
+The Copernicus Marine login is `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD`, taken from the environment and otherwise from the repo-root `.env`, which the fetch reads itself.
+Do not use `uv run --env-file`: uv fails to parse that `.env` and prints one of its values in the warning.
 
 Each month's zips go to a temporary folder and are deleted once `data/forecast/extracted/` holds the month's detections and frames in the region.
 A month whose `.done` file exists is skipped, so a stopped fetch picks up where it left off.
+A month the server has no files for, such as February 2020, is named in a warning and left out, and a later run asks for it again.
 Fetches for different years can run at the same time.

@@ -7,10 +7,15 @@ import pytest
 from mosaics import REAL_2026, Detection, write_mosaic
 
 from iceberg_forecast.fetch import (
+    PASSWORD_VAR,
+    USERNAME_VAR,
     FetchError,
     Login,
     Month,
+    NoFilesOnServer,
     fetch_month,
+    fetch_months,
+    find_login,
     month_files,
     months_in,
     parse_args,
@@ -92,10 +97,36 @@ def test_failed_month_leaves_no_done_and_is_fetched_again(tmp_path):
 
 
 def test_month_without_files_on_the_server_is_an_error(tmp_path):
-    with pytest.raises(FetchError):
+    with pytest.raises(NoFilesOnServer):
         fetch_month(APRIL, tmp_path, FakeServer())
 
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_run_goes_past_a_month_without_files_and_names_it(tmp_path):
+    february, march = Month(2020, 2), Month(2020, 3)
+
+    def server(month: Month, into: Path) -> list[Path]:
+        return [] if month == february else FakeServer(REAL_2026)(month, into)
+
+    without_files = fetch_months([february, march], tmp_path, server)
+
+    assert without_files == [february]
+    assert not month_files(tmp_path, february).done.exists()
+    assert month_files(tmp_path, march).done.exists()
+
+
+def test_a_run_stops_at_a_month_that_fails_otherwise(tmp_path):
+    asked: list[Month] = []
+
+    def server(month: Month, into: Path) -> list[Path]:
+        asked.append(month)
+        raise FetchError(f"{month}: download failed")
+
+    with pytest.raises(FetchError):
+        fetch_months([APRIL, Month(2026, 5)], tmp_path, server)
+
+    assert asked == [APRIL]
 
 
 def test_login_is_not_in_its_repr():
@@ -112,3 +143,45 @@ def test_years_and_months_are_inclusive_ranges():
 
     assert len(months) == 49
     assert (months[0], months[-1]) == (Month(2020, 2), Month(2026, 8))
+
+
+def write_env_file(path: Path, username: str, password: str) -> Path:
+    path.write_text(
+        "# Copernicus Marine\n"
+        "MONGODB_URI=mongodb+srv://user:pass@host/?retryWrites=true&w=majority\n"
+        "this line is not an assignment\n"
+        f"{USERNAME_VAR}={username}\n"
+        f"{PASSWORD_VAR}='{password}'\n"
+    )
+    return path
+
+
+def test_login_comes_from_the_environment_first(tmp_path):
+    env_file = write_env_file(tmp_path / ".env", "file-user", "file-pass")
+
+    login = find_login({USERNAME_VAR: "env-user", PASSWORD_VAR: "env-pass"}, env_file)
+
+    assert (login.username, login.password) == ("env-user", "env-pass")
+
+
+def test_login_comes_from_the_env_file_when_the_environment_lacks_it(tmp_path):
+    env_file = write_env_file(tmp_path / ".env", "file-user", "p@ss=word")
+
+    login = find_login({USERNAME_VAR: "env-user"}, env_file)
+
+    # One source gives both parts, so the shell's username is not paired with the file's
+    # password.
+    assert (login.username, login.password) == ("file-user", "p@ss=word")
+
+
+def test_missing_login_is_an_error_that_shows_no_value(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text(f"{USERNAME_VAR}=only-the-user\n")
+
+    with pytest.raises(FetchError) as error:
+        find_login({PASSWORD_VAR: "only-the-pass"}, env_file)
+
+    assert "only-the-user" not in str(error.value)
+    assert "only-the-pass" not in str(error.value)
+    with pytest.raises(FetchError):
+        find_login({}, tmp_path / "absent.env")

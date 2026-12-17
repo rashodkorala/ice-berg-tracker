@@ -1,6 +1,10 @@
 """Download Copernicus Sentinel-1 IW mosaics month by month and keep only the region.
 
-    uv run --env-file ../.env python -m iceberg_forecast.fetch --years 2020-2026 --months 2-8
+    uv run python -m iceberg_forecast.fetch --years 2020-2026 --months 2-8
+
+The Copernicus Marine login comes from the environment and otherwise from the repo-root
+`.env`, which this module reads itself: `uv run --env-file` fails to parse that file and
+prints one of its values in the warning.
 
 Each month's zips, about 500 MB in 2026, go to a temporary folder of their own and are
 deleted once the month's detections and frames are written under `extracted/`. The `.done`
@@ -16,13 +20,14 @@ import logging
 import os
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
 import copernicusmarine
 import pyarrow.parquet as pq
+from dotenv import dotenv_values
 
 from iceberg_forecast.raw import MosaicFormatError, extract_month
 
@@ -31,12 +36,18 @@ logger = logging.getLogger(__name__)
 DATASET_ID = "cmems_sat-si_arc_berg-point_nrt_iw_d"
 FILE_PREFIX = "iceberg_point_iw_mosaic"
 DEFAULT_OUT = Path(__file__).resolve().parents[1] / "data" / "forecast"
+REPO_ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 USERNAME_VAR = "COPERNICUSMARINE_SERVICE_USERNAME"
 PASSWORD_VAR = "COPERNICUSMARINE_SERVICE_PASSWORD"
 
 
 class FetchError(RuntimeError):
     """The login is missing, the download failed, or the server has no files for a month."""
+
+
+class NoFilesOnServer(FetchError):
+    """The server holds no file for the month, as for February 2020, before the product's
+    first file."""
 
 
 @dataclass(frozen=True, order=True)
@@ -83,12 +94,27 @@ class Login:
     password: str = field(repr=False)
 
 
-def login_from_env() -> Login:
-    username = os.environ.get(USERNAME_VAR, "")
-    password = os.environ.get(PASSWORD_VAR, "")
-    if not username or not password:
-        raise FetchError(f"Copernicus Marine login missing: set {USERNAME_VAR} and {PASSWORD_VAR}")
-    return Login(username=username, password=password)
+def find_login(environ: Mapping[str, str], env_file: Path) -> Login:
+    """The login from `environ` when it holds both parts, otherwise from `env_file`.
+
+    The parts are taken from one source together, so a username set in the shell is never
+    paired with a password from the file.
+    """
+    for source in (environ, _read_env_file(env_file)):
+        username, password = source.get(USERNAME_VAR), source.get(PASSWORD_VAR)
+        if username and password:
+            return Login(username=username, password=password)
+    raise FetchError(
+        f"Copernicus Marine login missing: set {USERNAME_VAR} and {PASSWORD_VAR} "
+        f"in the environment or in {env_file}"
+    )
+
+
+def _read_env_file(env_file: Path) -> dict[str, str]:
+    # dotenv_values skips lines it cannot parse and warns with their line number only.
+    if not env_file.is_file():
+        return {}
+    return {name: value for name, value in dotenv_values(env_file).items() if value is not None}
 
 
 # Downloads one month's zips into a folder and returns their paths.
@@ -118,9 +144,9 @@ def download_month(month: Month, into: Path, login: Login) -> list[Path]:
 def fetch_month(month: Month, out_dir: Path, download: Download) -> None:
     """Download, extract and write one month, unless its `.done` file exists.
 
-    Raises `FetchError` when the server has no files for the month or the download fails,
-    and `MosaicFormatError` when a file lacks a field the extract needs (rule F9). A month
-    that fails leaves no `.done` file and no zips.
+    Raises `NoFilesOnServer` when the server has no files for the month, `FetchError` when
+    the download fails, and `MosaicFormatError` when a file lacks a field the extract needs
+    (rule F9). A month that fails leaves no `.done` file and no zips.
     """
     files = month_files(out_dir, month)
     if files.done.exists():
@@ -132,7 +158,7 @@ def fetch_month(month: Month, out_dir: Path, download: Download) -> None:
         zips = download(month, Path(tmp))
         download_seconds = time.monotonic() - started
         if not zips:
-            raise FetchError(f"{month}: the server has no {FILE_PREFIX} files for this month")
+            raise NoFilesOnServer(f"{month}: the server has no {FILE_PREFIX} files for this month")
         download_mb = sum(path.stat().st_size for path in zips) / 1e6
         extract = extract_month(zips)
         names = sorted(path.name for path in zips)
@@ -151,6 +177,22 @@ def fetch_month(month: Month, out_dir: Path, download: Download) -> None:
         extract.frames.num_rows,
         time.monotonic() - started,
     )
+
+
+def fetch_months(months: Sequence[Month], out_dir: Path, download: Download) -> list[Month]:
+    """Fetch each month in turn and return those the server has no files for.
+
+    A month without files gets no `.done` file, so a later run asks the server again. Any
+    other failure stops the run; a rerun skips the months already done.
+    """
+    without_files: list[Month] = []
+    for month in months:
+        try:
+            fetch_month(month, out_dir, download)
+        except NoFilesOnServer as exc:
+            logger.warning("%s", exc)
+            without_files.append(month)
+    return without_files
 
 
 def months_in(years: range, months: range) -> list[Month]:
@@ -196,12 +238,15 @@ def main(argv: Sequence[str] | None = None) -> None:
     # ring as an outer ring, which is right, and warns about each one.
     logging.getLogger("shapefile").setLevel(logging.ERROR)
     try:
-        download = partial(download_month, login=login_from_env())
-        # Stop at the first month that fails; a rerun skips the months already done.
-        for month in months_in(args.years, args.months):
-            fetch_month(month, args.out, download)
+        download = partial(download_month, login=find_login(os.environ, REPO_ENV_FILE))
+        without_files = fetch_months(months_in(args.years, args.months), args.out, download)
     except (FetchError, MosaicFormatError) as exc:
         raise SystemExit(f"fetch stopped: {exc}") from exc
+    if without_files:
+        logger.warning(
+            "the server has no files for %s; these months are left out",
+            ", ".join(str(month) for month in without_files),
+        )
 
 
 if __name__ == "__main__":
