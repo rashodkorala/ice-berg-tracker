@@ -16,6 +16,9 @@ With `--against`, a second method is scored on the same rows, and the run adds t
 in the metric between the two and its paired noise: the standard deviation of that difference
 over resamples of the scored weeks within each fold, the same resamples for both.
 
+Every forecaster is scored once: a baseline that is the candidate or the method it is compared
+with is not scored again beside it, except persistence, the metric's reference.
+
 Every run records a digest of the table it read and of the harness code that ran.
 """
 
@@ -48,6 +51,8 @@ logger = logging.getLogger(__name__)
 
 # The last year the harness reads, fits or scores.
 LAST_YEAR = KNOWN_YEARS[-1]
+# The baseline the metric and the gate measure against, scored in every fold.
+PERSISTENCE = "persistence"
 # The keys among the forecasts of a fold of the candidate and of the method it is compared
 # with, which no baseline's name can take.
 CANDIDATE = "candidate"
@@ -104,7 +109,8 @@ FOLDS = (
 
 
 class HarnessError(ValueError):
-    """A fold names a year after LAST_YEAR."""
+    """The harness is asked for what it refuses: a fold that names a year after LAST_YEAR, or
+    folds scored without persistence, the metric's reference."""
 
 
 class FoldError(ValueError):
@@ -230,14 +236,30 @@ def refuse_years_after_the_last(fold: Fold) -> None:
         )
 
 
+def baselines_beside(*names: str | None) -> dict[str, Candidate]:
+    """The baselines to score beside the named forecasters: each forecaster once, so a baseline
+    that is one of them is left out, except persistence, the metric's reference."""
+    return {
+        name: baseline
+        for name, baseline in BASELINES.items()
+        if name == PERSISTENCE or name not in names
+    }
+
+
 def score_fold(
-    table: pd.DataFrame, fold: Fold, candidate: Candidate, against: Candidate | None = None
+    table: pd.DataFrame,
+    fold: Fold,
+    candidate: Candidate,
+    against: Candidate | None = None,
+    baselines: Mapping[str, Candidate] = BASELINES,
 ) -> FoldScore:
     """The candidate's and each baseline's scores on the fold, and the candidate's skill; given
     `against`, its scores too and the paired difference in RMSE skill."""
     refuse_years_after_the_last(fold)
+    if PERSISTENCE not in baselines:
+        raise HarnessError(f"every fold scores {PERSISTENCE}, the metric's reference")
     compared = {CANDIDATE: candidate} | ({} if against is None else {AGAINST: against})
-    forecasters = compared | dict(BASELINES)
+    forecasters = compared | dict(baselines)
     forecasts = fit_and_forecast(table, fold, forecasters)
     scored = forecasts.scored
     scores = {
@@ -254,7 +276,7 @@ def score_fold(
             baseline: {
                 score: skill(scores[CANDIDATE][score], scores[baseline][score]) for score in SCORES
             }
-            for baseline in BASELINES
+            for baseline in baselines
         },
         chosen={name: settings for name, settings in choices.items() if settings},
         paired=None
@@ -299,6 +321,7 @@ def score_folds(
     candidate: Candidate,
     folds: Sequence[Fold] = FOLDS,
     against: Candidate | None = None,
+    baselines: Mapping[str, Candidate] = BASELINES,
 ) -> list[FoldScore | FoldFailure]:
     """Each fold's scores, or why it failed. A fold that names a year after LAST_YEAR stops the
     run before any fold is fitted; a fold that fails otherwise is recorded and the next runs."""
@@ -308,7 +331,7 @@ def score_folds(
     for fold in folds:
         started = time.monotonic()
         try:
-            results.append(score_fold(table, fold, candidate, against))
+            results.append(score_fold(table, fold, candidate, against, baselines))
         # A candidate is code the harness does not own and can fail in any way; the failure is
         # recorded with its message, counted, and makes the command exit non-zero.
         except Exception as exc:
@@ -324,10 +347,12 @@ def report(
     table: pd.DataFrame,
     results: Sequence[FoldScore | FoldFailure],
     against_name: str | None = None,
+    baselines: Sequence[str] = tuple(BASELINES),
 ) -> dict[str, Any]:
     """The run as JSON: every fold, the mean over folds, the metric and the gate, and given
-    `against_name`, the comparison with that method. The mean, the metric, the gate and the
-    comparison's totals are null unless every fold was scored."""
+    `against_name`, the comparison with that method. `baselines` names the baselines the folds
+    scored. The mean, the metric, the gate and the comparison's totals are null unless every
+    fold was scored."""
     scored = [result for result in results if isinstance(result, FoldScore)]
     failed = [result for result in results if isinstance(result, FoldFailure)]
     complete = bool(scored) and not failed
@@ -345,7 +370,7 @@ def report(
         "table_rows": len(table),
         "table_digest": _digest(table),
         "harness_digest": harness_digest(),
-        "baselines": list(BASELINES),
+        "baselines": list(baselines),
         "folds": [_fold_json(result) for result in results],
         "mean_over_folds": _mean_over_folds(scored) if complete else None,
         "metric": {
@@ -591,8 +616,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     path = table_path(args.out, Variant.ALL_DETECTIONS)
     table = read_table(path, last_year=LAST_YEAR)
     against = None if args.against is None else CANDIDATES[args.against]
-    results = score_folds(table, CANDIDATES[args.candidate], against=against)
-    run = report(args.candidate, path, table, results, against_name=args.against)
+    baselines = baselines_beside(args.candidate, args.against)
+    results = score_folds(table, CANDIDATES[args.candidate], against=against, baselines=baselines)
+    run = report(
+        args.candidate, path, table, results, against_name=args.against, baselines=list(baselines)
+    )
     print(render(run))
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)

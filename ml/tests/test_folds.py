@@ -454,10 +454,11 @@ def test_the_method_compared_with_scores_as_it_does_as_the_candidate_and_changes
     table, tmp_path, monkeypatch
 ):
     monkeypatch.setitem(candidates.CANDIDATES, "twice", PersistenceTimesTwo())
+    monkeypatch.setitem(candidates.CANDIDATES, "half", PersistenceTimesTwo(0.5))
 
     alone = compare(table, tmp_path, "twice", None)
-    other = compare(table, tmp_path, "climatology", None)
-    compared = compare(table, tmp_path, "twice", "climatology")
+    other = compare(table, tmp_path, "half", None)
+    compared = compare(table, tmp_path, "twice", "half")
 
     assert alone["paired"] is None
     for key in ("metric", "gate", "table_digest", "harness_digest"):
@@ -574,6 +575,25 @@ def test_a_fold_fits_on_distinct_years_in_order_each_before_the_year_it_scores(
 ):
     with pytest.raises(ValueError):
         Fold(fitting_years, scored_year)
+
+
+def test_each_forecaster_is_scored_once_and_persistence_always(table, tmp_path):
+    run = compare(table, tmp_path, "shrunk_persistence", "climatology")
+    own = compare(table, tmp_path, "persistence", None)
+
+    # A baseline that is the candidate or the method compared with is not scored beside it.
+    assert run["baselines"] == ["persistence", "zero"]
+    for fold in run["folds"]:
+        assert set(fold["scores"]) == {"candidate", "against", "persistence", "zero"}
+        assert set(fold["skill"]) == {"persistence", "zero"}
+    # Persistence is the metric's reference, so it stays even beside itself.
+    assert own["baselines"] == list(BASELINES)
+    assert own["metric"]["value"] == 0.0
+
+
+def test_a_fold_scored_without_persistence_is_refused(table):
+    with pytest.raises(HarnessError, match="persistence"):
+        score_fold(table, FOLD_2023, Zero(), baselines={"zero": Zero()})
 
 
 @dataclass(frozen=True)

@@ -1,5 +1,5 @@
 """Fit the forecast on the years before the year it scores, and score it once on that year
-against persistence, climatology, zero and shrunk persistence (rules F7, F8).
+against the baselines (rules F7, F8).
 
     uv run python -m iceberg_forecast.train [--score-year 2026] [--out <folder>]
 
@@ -28,7 +28,6 @@ import joblib
 import pandas as pd
 
 from iceberg_forecast.baselines import (
-    BASELINES,
     MIN_FITTING_YEARS,
     CandidateError,
     ShrunkPersistenceForecast,
@@ -41,6 +40,7 @@ from iceberg_forecast.folds import (
     Fold,
     FoldError,
     ForecastError,
+    baselines_beside,
     fit_and_forecast,
     report,
     score_folds,
@@ -60,6 +60,8 @@ ACTIVE_CELL_MIN_DOTS = 20
 PROCEDURE_NAME = "shrunk_persistence"
 PROCEDURE = CANDIDATES[PROCEDURE_NAME]
 FORECASTER = ShrunkPersistenceForecast
+# The baselines the procedure is scored against: every baseline but the procedure itself.
+BASELINES = baselines_beside(PROCEDURE_NAME)
 # The forecast is the "model" column beside the baselines' columns.
 MODEL = "model"
 FORECASTS = (MODEL, *BASELINES)
@@ -122,7 +124,7 @@ def fit_run(
             f"{_years(absent)} with python -m iceberg_forecast.fetch --years "
             f"{_years_argument(absent)} --months 2-8, then run python -m iceberg_forecast.table"
         )
-    forecasters = {MODEL: PROCEDURE} | dict(BASELINES)
+    forecasters = {MODEL: PROCEDURE} | BASELINES
     try:
         forecasts = fit_and_forecast(table, fold, forecasters)
     except ForecastError as exc:
@@ -251,8 +253,8 @@ def round_results(path: Path, table: pd.DataFrame) -> dict[str, Any]:
     """The procedure on the round's three folds of the all-detections table, as the fold harness
     scores it, with the harness's digest."""
     through_last = table[table["iso_year"] <= LAST_YEAR]
-    results = score_folds(through_last, PROCEDURE)
-    run = report(PROCEDURE_NAME, path, through_last, results)
+    results = score_folds(through_last, PROCEDURE, baselines=BASELINES)
+    run = report(PROCEDURE_NAME, path, through_last, results, baselines=list(BASELINES))
     if run["errors"]:
         raise SystemExit(
             f"{run['errors']} of the round's folds failed on {path}: "

@@ -31,7 +31,8 @@ from iceberg_forecast.train import (
 
 MAIN, NO_ICE_EDGE, AFTER_CHANGE = RUNS
 KNOWN_YEARS = (2020, 2021, 2022, 2023, 2024, 2025)
-FORECASTS = ("model", "persistence", "climatology", "zero", "shrunk_persistence")
+# The forecast, shrunk persistence, and the baselines but shrunk persistence, scored once.
+FORECASTS = ("model", "persistence", "climatology", "zero")
 
 
 def fitted(table: pd.DataFrame, run=MAIN, score_year: int = 2026):
@@ -83,8 +84,9 @@ def test_F8_the_forecast_and_every_baseline_are_scored_on_the_same_2026_rows():
     assert scored[[*FORECASTS, "label"]].notna().all().all()
     assert (scored["persistence"] == scored["rate"]).all()
     assert (scored["zero"] == 0.0).all()
-    # The forecast is the round's result, shrunk persistence, which is also a baseline.
-    assert (scored["model"] == scored["shrunk_persistence"]).all()
+    # The forecast is the round's result, shrunk persistence, so it is not scored again as a
+    # baseline beside itself.
+    assert "shrunk_persistence" not in scored
 
 
 def test_the_forecast_is_this_weeks_rate_pulled_toward_the_climatology_by_its_weight():
@@ -193,7 +195,7 @@ def test_the_main_run_scoring_a_fold_year_agrees_with_the_harness_fold_of_that_y
     assert measured["model"] == {
         score: round(value, 4) for score, value in harness.scores["candidate"].items()
     }
-    for baseline in ("persistence", "climatology", "zero", "shrunk_persistence"):
+    for baseline in ("persistence", "climatology", "zero"):
         assert measured[baseline] == {
             score: round(value, 4) for score, value in harness.scores[baseline].items()
         }
@@ -206,7 +208,6 @@ def test_scores_are_mae_rmse_and_deviance_with_skill_on_each_against_each_baseli
         "persistence": [0.0, 1.0, 5.0],
         "climatology": [2.0, 2.0, 2.0],
         "zero": [0.0, 0.0, 0.0],
-        "shrunk_persistence": [0.5, 1.0, 4.5],
     }
 
     result = scores(pd.DataFrame({"label": label, **forecasts}))
@@ -226,7 +227,7 @@ def test_scores_are_mae_rmse_and_deviance_with_skill_on_each_against_each_baseli
     )
     for name, values in expected.items():
         assert result[name] == pytest.approx(values, abs=1e-4)
-    for baseline in ("persistence", "climatology", "zero", "shrunk_persistence"):
+    for baseline in ("persistence", "climatology", "zero"):
         assert result[f"skill_vs_{baseline}"] == pytest.approx(
             {
                 score: 1 - expected["model"][score] / expected[baseline][score]
@@ -239,6 +240,7 @@ def test_scores_are_mae_rmse_and_deviance_with_skill_on_each_against_each_baseli
     # The model misses one row by 1, and persistence two rows by 1, but the model's miss is a
     # forecast of 1 where no berg came, which the deviance weighs more.
     assert result["lowest"] == {"mae": "model", "rmse": "model", "poisson_deviance": "persistence"}
+    assert "skill_vs_shrunk_persistence" not in result
 
 
 def test_a_perfect_baseline_gives_no_skill_rather_than_a_division_by_zero():
@@ -250,7 +252,6 @@ def test_a_perfect_baseline_gives_no_skill_rather_than_a_division_by_zero():
                 "persistence": [0.0, 0.0],
                 "climatology": [1.0, 1.0],
                 "zero": [0.0, 0.0],
-                "shrunk_persistence": [0.5, 0.5],
             }
         )
     )
@@ -334,17 +335,22 @@ def test_train_writes_each_runs_scores_settings_and_the_rounds_folds(tmp_path):
     saved = joblib.load(model_path(out, "main"))
     assert saved["score_year"] == 2026
     assert main["settings_chosen"] == {"weight": saved["model"].weight}
+    # Each forecaster once: shrunk persistence is the model, not also a baseline.
+    assert metrics["baselines"] == ["persistence", "climatology", "zero"]
     all_rows = main["scores"]["all_rows"]
-    assert set(all_rows) >= {*FORECASTS, "skill_vs_shrunk_persistence"}
-    assert all_rows["skill_vs_shrunk_persistence"] == {
-        "mae": 0.0,
-        "rmse": 0.0,
-        "poisson_deviance": 0.0,
+    assert set(all_rows) == {
+        "rows",
+        *FORECASTS,
+        *(f"skill_vs_{baseline}" for baseline in ("persistence", "climatology", "zero")),
+        "lowest",
     }
     assert set(all_rows["lowest"].values()) <= set(FORECASTS)
     # The round's folds, on the all-detections table up to 2025, with the harness's digest.
     round_ = metrics["round"]
     assert round_["candidate"] == "shrunk_persistence"
+    assert round_["baselines"] == ["persistence", "climatology", "zero"]
+    for fold in round_["folds"]:
+        assert set(fold["scores"]) == {"candidate", "persistence", "climatology", "zero"}
     assert round_["harness_digest"] == harness_digest()
     assert round_["years_read"] == list(KNOWN_YEARS)
     assert [fold["scored_year"] for fold in round_["folds"]] == [2023, 2024, 2025]

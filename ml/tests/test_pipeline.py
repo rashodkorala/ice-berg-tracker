@@ -165,10 +165,10 @@ def test_train_scores_shrunk_persistence_and_every_baseline_in_every_run(world):
         assert 0 <= run["settings_chosen"]["weight"] <= 1
         all_rows = run["scores"]["all_rows"]
         assert all_rows["rows"] > 1000
-        # The forecast is shrunk persistence, also scored as a baseline.
-        assert all_rows["model"] == all_rows["shrunk_persistence"]
         for baseline in ("persistence", "climatology", "zero"):
             assert set(all_rows[f"skill_vs_{baseline}"]) == {"mae", "rmse", "poisson_deviance"}
+        # Shrunk persistence is the forecast, so it is not scored again as a baseline.
+        assert "shrunk_persistence" not in all_rows
     # Next week's count in a cell is this week's count in the cell to its north, drawn apart
     # from its own, so pulling this week's count toward the cell's mean misses by less.
     main = metrics["runs"]["main"]["scores"]["all_rows"]
