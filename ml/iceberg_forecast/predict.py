@@ -10,6 +10,10 @@ Writes `<folder>/forecast_<run>_<year>-W<week>.csv`, one row per cell any week o
 imaged, highest forecast first. Shrunk persistence starts from this week's rate, so a cell the
 table's last week did not image has no forecast: its `forecast_status` says so, and its
 `forecast_rate` and `this_week_rate` read NA, never a blank that could pass for 0.
+
+It pulls this week's rate toward the climatology of this week and the two after it in the
+run's fitted years. When none of those years imaged any cell in those weeks there is nothing to
+pull toward, and predict stops rather than fall back on another forecast.
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ from __future__ import annotations
 import argparse
 import logging
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +29,13 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from iceberg_forecast.features import cubes_by_year, feature_rows
+from iceberg_forecast.features import (
+    CLIMATOLOGY_WEEKS,
+    YearRates,
+    cubes_by_year,
+    feature_rows,
+    region_climatology,
+)
 from iceberg_forecast.fetch import DEFAULT_OUT
 from iceberg_forecast.folds import LABEL_COLUMNS
 from iceberg_forecast.region import CELL_HEIGHT_DEG, CELL_WIDTH_DEG, Week
@@ -38,7 +49,18 @@ FORECAST = "forecast"
 MISSING = "NA"
 
 
-def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> tuple[Week, pd.DataFrame]:
+@dataclass(frozen=True)
+class Forecast:
+    # The week after the table's last week.
+    week: Week
+    # One row per cell, as the CSV holds them.
+    cells: pd.DataFrame
+    # The fitted years the climatology of the table's last week draws on.
+    climatology_years: list[int]
+    fitted_years: list[int]
+
+
+def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> Forecast:
     """The week after the table's last week, and each cell's forecast `rate` for it.
 
     `latitude` and `longitude` are the cell's centre. `this_week_rate` is null where the
@@ -48,6 +70,10 @@ def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> tuple[Week, pd.Data
     """
     last_year = int(table["iso_year"].max())
     last = Week(last_year, int(table.loc[table["iso_year"] == last_year, "iso_week"].max()))
+    fitted_rates = fitted["model"].climatology.rates
+    drawn_on = climatology_years(last.iso_week, fitted_rates)
+    if not drawn_on:
+        raise SystemExit(no_climatology(fitted["run"], last, fitted_rates))
     rows = feature_rows(cubes_by_year(table), [last.iso_year], fitted["known_years"])
     rows = rows[rows["iso_week"] == last.iso_week]
     imaged = set(table.loc[table["rate"].notna(), "cell"])
@@ -71,9 +97,52 @@ def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> tuple[Week, pd.Data
             ),
         }
     )
-    return last.plus(1), result.sort_values(
-        ["forecast_rate", "cell"], ascending=[False, True], ignore_index=True, na_position="last"
+    return Forecast(
+        week=last.plus(1),
+        cells=result.sort_values(
+            ["forecast_rate", "cell"],
+            ascending=[False, True],
+            ignore_index=True,
+            na_position="last",
+        ),
+        climatology_years=drawn_on,
+        fitted_years=[rates.year for rates in fitted_rates],
     )
+
+
+def climatology_years(week: int, fitted_rates: Sequence[YearRates]) -> list[int]:
+    """The fitted years the climatology of `week` draws on: those whose own region-wide
+    climatology of that week exists, that is, those that imaged any cell in the weeks it
+    covers. With none, even the region's climatology is NaN."""
+    weeks = np.array([week])
+    return [
+        rates.year for rates in fitted_rates if not np.isnan(region_climatology(weeks, [rates])[0])
+    ]
+
+
+def no_climatology(run: str, last: Week, fitted_rates: Sequence[YearRates]) -> str:
+    """Why `run` cannot forecast the week after `last`: none of its fitted years imaged the
+    weeks the climatology of `last` covers."""
+    covered = [last.iso_week + offset for offset in CLIMATOLOGY_WEEKS]
+    seasons = {rates.year: _imaged_weeks(rates) for rates in fitted_rates}
+    reach = ", ".join(
+        f"{year} imaged weeks {weeks[0]} to {weeks[-1]}" if weeks else f"{year} imaged none"
+        for year, weeks in seasons.items()
+    )
+    imaged = [week for weeks in seasons.values() for week in weeks]
+    season = f", weeks {min(imaged)} to {max(imaged)}" if imaged else ""
+    return (
+        f"Run {run} cannot forecast {last.plus(1)}: it pulls {last}'s rate toward the rates of "
+        f"weeks {covered[0]} to {covered[-1]} in its fitted years, and none of them imaged any "
+        f"cell in those weeks ({reach}). A forecast for {last.plus(1)} needs a table whose last "
+        f"week lies inside the fitted years' season{season}"
+    )
+
+
+def _imaged_weeks(rates: YearRates) -> list[int]:
+    """The weeks in which the year imaged any cell."""
+    imaged = ~np.isnan(rates.rate).all(axis=(1, 2))
+    return [int(week) for week in rates.weeks[imaged]]
 
 
 def load_fitted(path: Path) -> dict[str, Any]:
@@ -137,18 +206,22 @@ def main(argv: Sequence[str] | None = None) -> None:
     table = read_table(
         table_path(args.data, Variant(fitted["variant"])), last_year=fitted["score_year"]
     )
-    week, cells = forecast(table, fitted)
+    result = forecast(table, fitted)
+    week, cells = result.week, result.cells
     out_path = args.out / f"forecast_{args.run}_{week}.csv"
     cells.to_csv(out_path, index=False, na_rep=MISSING)
     without = int((cells["forecast_status"] != FORECAST).sum())
+    drawn_on = climatology_summary(result)
     logger.info(
-        "forecast for %s from run %s written to %s: %d of %d cells have a forecast, %d have none",
+        "forecast for %s from run %s written to %s: %d of %d cells have a forecast, %d have "
+        "none. %s",
         week,
         args.run,
         out_path,
         len(cells) - without,
         len(cells),
         without,
+        drawn_on,
     )
     print(f"Bergs per full look forecast for {week}, highest {min(10, len(cells))} cells:")
     print(cells.head(10).to_string(index=False, na_rep=MISSING))
@@ -159,6 +232,18 @@ def main(argv: Sequence[str] | None = None) -> None:
         )
     else:
         print(f"All {len(cells)} cells have a forecast")
+    print(drawn_on)
+
+
+def climatology_summary(result: Forecast) -> str:
+    """How many fitted years the climatology draws on, so a thin one is visible."""
+    years = ", ".join(str(year) for year in result.climatology_years)
+    last = result.week.plus(-1).iso_week
+    return (
+        f"The climatology draws on {len(result.climatology_years)} of the "
+        f"{len(result.fitted_years)} fitted years ({years}), those that imaged any cell in "
+        f"weeks {last} to {last + CLIMATOLOGY_WEEKS[-1]}"
+    )
 
 
 if __name__ == "__main__":
