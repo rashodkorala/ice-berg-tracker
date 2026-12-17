@@ -44,7 +44,9 @@ The May detection counts did not step with it (5,458, 4,103, 6,910, 5,628, then 
 
 Fetch window: 1 February to 31 August, 2020 to 2026.
 The server has no files for February 2020, so 2020 runs from March and the window is 48 months.
-Region: 43°N to 61°N, 66°W to 45°W, which leaves out Cape Farewell.
+Region: 43°N to 61°N, 66°W to 45°W, without the cells whose south edge is at or north of 57°N and whose west edge is at or east of 55°W.
+That corner is south-west Greenland's coastal ice, which the owner put out of scope.
+The fetch still extracts the whole box; the table leaves the corner's cells out.
 A month is about 500 MB of zips in 2026, so the fetch extracts the region and deletes the zips.
 
 The login is `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD`, taken from the environment and otherwise from the repo-root `.env`, which the fetch reads itself.
@@ -85,6 +87,8 @@ Each rule has a test that names its ID.
 - F3. A spot is fixed, and all its detections are dropped, when detections lie within 100 m of each other on 4 or more distinct dates in 2 or more different calendar years.
   A berg does not come back to the same 100 m a year later.
 - F4. A detection within 150 m of a target listed in `apps/api/app/data/fixed_targets.json` is dropped.
+  That list was built from 2026 detections, so it is the one place 2026 touches training rows; it only removes rocks, and rule F3 finds fixed spots without 2026.
+- F3 detail: a spot is the 100 m disc around a detection, found from 2020 to 2025 detections only and dropped in every year.
 - F5. A frame and its detections are counted once, however many files or months carry them.
   Across month extracts, frames with one `frame_time` are merged and detections with one (`observed_at`, `lat`, `lon`) are one detection.
 - F6. A feature of the row for week `t` uses only weeks up to and including `t`.
@@ -115,15 +119,19 @@ For the row of cell `c` and week `t`:
 ## Model and scoring
 
 Model: scikit-learn `HistGradientBoostingRegressor` with `loss="poisson"`, sample weight `looks` of the label week.
-Settings are picked on 2025 from a small grid of learning rate, depth and iterations, then the model is refit on 2020 to 2025.
+A forecast is capped at the largest label among the rows the model was fitted on, because the log link can run far past anything seen.
+Settings are picked on 2025 from a small grid of learning rate, depth and iterations, by mean Poisson deviance, then the model is refit on 2020 to 2025.
+For the deviance every forecaster's value is floored at 0.01, since a forecast of exactly 0 has infinite deviance when a berg shows up.
 
 Baselines:
 
 - Persistence: next week equals this week.
 - Climatology: the mean `rate` of that cell in the label week and the weeks either side, over 2020 to 2025.
+- Zero: no bergs anywhere.
 
-Scores on 2026: mean absolute error and root mean squared error of `rate`, for all scored rows and for active cells only (cells with 20 or more `dots` in 2020 to 2024), overall and by month.
-Skill is `1 - MAE(model) / MAE(baseline)`, reported against each baseline.
+Scores on 2026: mean absolute error, root mean squared error and mean Poisson deviance of `rate`, for all scored rows and for active cells only (cells with 20 or more `dots` in 2020 to 2024), overall and by month.
+Skill is `1 - score(model) / score(baseline)`, reported for each of the three scores against each baseline.
+No single score is the headline: 79% of 2026 labels are zero, so the zero forecast has nearly the same absolute error as persistence (0.957 against 0.942 in the first run) while being useless, and absolute error alone cannot tell a good forecast from an empty one.
 The whole pipeline is also run with detections within 10 km of the ice edge dropped, because 46% of 2026 spring detections sit there and may be ice floes.
 A third run uses only the years after the November 2023 detector change: train on 2024, pick settings on 2025, score on 2026, with climatology from 2024 and 2025.
 It shows whether the four older years help or hurt, and it is reported next to the main run whatever it shows.
@@ -133,6 +141,22 @@ The detector changed between years, so these numbers show how far a count in one
 
 The report states the scores as they are.
 A model that does not beat both baselines is reported as not beating them.
+
+## First run, 2026-12-17
+
+The first full run is commit 6cdd68c, and its `metrics.json` is in the history.
+It used the whole box, picked settings by absolute error, had no cap and no zero baseline.
+On 2026, all rows, the main run scored MAE 0.986 and RMSE 4.33 against persistence at 0.942 and 4.64 and climatology at 1.519 and 5.84.
+So it lost to persistence on absolute error by 4.7% and beat it on squared error by 6.5%.
+
+Three things changed after that run, each for a reason that does not depend on wanting a better 2026 score:
+
+- The region: 60% of all counted dots (110,657 of 183,015) sat in the south-west Greenland corner, which is out of scope.
+- The scores: the zero baseline and the two extra scores, for the reason given under scoring.
+- The cap and the pick by deviance: on a trial split that never touched 2026 (train 2020 to 2023, pick 2024, score 2025), 1% of rows carried half the model's absolute error, with forecasts near 400 where the truth was 37 to 69.
+
+The 2026 scores had been seen when these were decided, so the second run's 2026 scores are not a first look.
+No further change to the method is made after the second run's scores.
 
 ## Layout
 
@@ -147,6 +171,8 @@ uv run python -m iceberg_forecast.predict
 ```
 
 - `fetch` is resumable: a month with a `.done` file is skipped.
+  A month the server has no files for is named in a warning and gets no `.done` file; any other failure stops the run.
+  A frame whose rings enclose no area has no outline and is left out, and the month's log line gives the count of such frames.
 - `table` writes the cell-week table.
 - `train` writes `ml/results/forecast/metrics.json` (aggregate numbers only) and the fitted model under `ml/data/forecast/`.
 - `predict` writes the forecast for the week after the last week in the table.
