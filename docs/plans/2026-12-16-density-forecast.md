@@ -273,7 +273,7 @@ Mean RMSE skill against persistence over the folds, with the skill in 2023, 2024
 | 8. Square-root scale with regularisation | +0.064 | +0.192 | +0.193 | -0.193 | reverted |
 
 No model beats shrunk persistence: the best model, attempt 5, is 0.023 below it with a paired noise of 0.041, and it loses to persistence in 2025.
-Shrunk persistence is the only forecaster above persistence in all three folds with the gate passed.
+Two forecasters are above persistence in all three folds with the gate passed, shrunk persistence and the blend of attempt 2, and shrunk persistence has the higher metric.
 Its weight `a` is the least-squares weight over the fitting years, clipped to 0 to 1, with each year's climatology taken from the other years; the folds chose 0.41, 0.34 and 0.30, and the fit on 2020 to 2025 gives 0.471 for all detections, 0.443 without ice-edge detections and 0.659 for 2024 and 2025 alone.
 An independent check rebuilt every fold number and weight without the package's code and matched them exactly, and found no path from a scored year or from 2026 into a fit or a choice.
 Two keep decisions (attempts 1 and 5) sat within 0.002 of the threshold and depend on the resampling seed; neither changes which forecaster is highest.
@@ -302,7 +302,8 @@ Each of attempts 9 to 11 was compared with shrunk persistence (+0.107):
 
 Nothing was kept, so there is no attempt 12.
 The round ends on shrunk persistence, with weights 0.471 (all detections), 0.443 (no ice-edge detections) and 0.659 (2024 and 2025 alone), on harness 231d1546162781e1 and table a495e38924e99886.
-Every model with learned features won 2023 and 2024 and lost 2025, the year most like 2026; shrunk persistence is the only forecaster above persistence in all three.
+Every model with learned features that passed the gate lost 2025, the year most like 2026, unless it was blended with persistence (attempt 2).
+Shrunk persistence, its `looks` variant of attempt 9 and the blend of attempt 2 are the forecasters above persistence in all three folds with the gate passed, and shrunk persistence has the highest metric of them.
 On the mean of the folds it has RMSE 6.43 against 7.32 for persistence, 7.14 for climatology and 7.40 for zero, and Poisson deviance 3.84 against 6.24, 5.58 and 16.17.
 On absolute error it is 1.254 against 1.328 for persistence and 1.226 for zero: it beats persistence in 2023 only and loses to it by 2% to 3% in 2024 and 2025.
 This section was committed before 2026 was scored.
@@ -338,6 +339,28 @@ What this stage can and cannot claim:
 - No forecaster tried here beats persistence on squared error in every year from 2023 to 2026. Shrunk persistence does in three of the four.
 - Shrunk persistence beats persistence on Poisson deviance in all four years.
 - No further change is made on the strength of 2026. A next method needs a year that has not been scored, which means the 2027 season.
+
+### After 2026 was scored
+
+Everything in this subsection was made after the 2026 scores were seen, and none of it changed the forecaster.
+
+The second run's model on the same rows.
+Scored on the 10,645 rows of today's region with the code and model of commit c04d996, the second run's model has MAE 0.790, RMSE 3.566 and Poisson deviance 1.442.
+So against that model shrunk persistence is better on squared error (3.186, RMSE skill against persistence -0.165 where the model had -0.304) and worse on absolute error (0.875) and on deviance (1.682).
+The round moved the forecast toward persistence on the score it aimed at and did not reach it.
+
+The satellite sensitivity run, `python -m iceberg_forecast.satellites`, written to `ml/results/forecast/satellite_sensitivity.json`.
+A pair is a cell-week that a satellite and Sentinel-1C each imaged in full in one pass.
+In 2025 Sentinel-1A counts 0.91 of 1C's dots (95% interval 0.77 to 1.08, 1,150 pairs), so the method does not manufacture a ratio.
+In 2026 Sentinel-1D counts 2.13 times 1C's dots (1.85 to 2.48, 2,289 pairs) and Sentinel-1A 2.33 times (1.55 to 3.52, on only 49 pairs in which 1C counted a dot).
+The excess is not in small dots or near the ice edge: the ratio is about 2 in every length class and on both sides of 10 km from the ice edge.
+It is larger where 1D and 1A image within minutes of each other, 2.61 against 1.64 for 1D alone, and those passes hold 54% of 1D's counted dots; why is not known.
+With 1A's and 1D's dots divided by their ratios, 2026 reads: shrunk persistence MAE 0.736, RMSE 2.691, deviance 1.334; persistence 0.419, 1.692, 1.316; climatology 1.135, 4.589, 2.111; zero 0.397, 1.907, 4.121.
+So the satellite mix does not explain the loss: on squared error persistence wins with or without the rescaling, and the rescaling makes shrunk persistence lose by more (RMSE skill -0.59), because it lowers 2026's rates further below the climatology.
+The deviance win over persistence is fragile under it: it turns into a tie (-0.014), and stays a win if 1A is left unscaled or 1D is scaled by its alone-pass ratio.
+
+The forecast after the season's end.
+The table's last 2026 week is week 35 and the forecast is for week 36; only 2020 reaches week 35, so the main run's climatology for that forecast rests on one year, and the run fitted on 2024 and 2025 has none and gives no forecast.
 
 ### What ships
 
