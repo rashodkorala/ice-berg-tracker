@@ -12,8 +12,18 @@ of that name in dataset cmems_sat-si_arc_berg-point_nrt_iw_d. It is the 2020 for
 numbers where 2026 files have 15 decimals, "Sentinel-1" without the unit letter, and the
 coverage layer's t_seconds as text.
 
-iceberg_point_iw_mosaic_202604180922-202604250917.zip is a copy of the API's fixture; its
-own cutter, apps/api/tests/fixtures/cut_mosaic_fixture.py, says what it holds.
+iceberg_point_iw_mosaic_202604180922-202604250917.zip is a copy of the API's fixture, cut by
+apps/api/tests/fixtures/cut_mosaic_fixture.py, and two things in it are planted, not real:
+
+- Its last detection, at 47.62N 57.73W, is a copy of a real one whose ais_chk the cutter set
+  to "1.5". The cutter says no real detection in the source file is within 2 km of a ship
+  (the smallest ais_chk there is 3.7 km), so the fixture's only ship distance under 2.0 km is
+  that planted 1.5 km.
+- Its coverage layer is one triangle the cutter drew, (-50.0, 47.0), (-49.0, 47.0),
+  (-49.5, 48.0), of area 0.5 square degrees, under the date_time of the source's first frame,
+  20260425_091717. It is not that frame's outline.
+
+The other 28 detections are real and unchanged.
 """
 
 from __future__ import annotations

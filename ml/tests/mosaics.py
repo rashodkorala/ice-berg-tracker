@@ -14,6 +14,8 @@ from pathlib import Path
 import shapefile
 
 FIXTURES = Path(__file__).parent / "fixtures"
+# A real 2026 file cut down, with a planted ship distance and a planted frame; see
+# fixtures/cut_iw_fixture.py.
 REAL_2026 = FIXTURES / "iceberg_point_iw_mosaic_202604180922-202604250917.zip"
 REAL_2020 = FIXTURES / "iceberg_point_iw_mosaic_202005080911-202005150908.zip"
 

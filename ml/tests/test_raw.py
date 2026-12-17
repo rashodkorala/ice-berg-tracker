@@ -50,8 +50,11 @@ def test_reads_a_real_2026_mosaic():
     }
     # ais_chk is "NA" on 10 of them, which is no AIS data, not a distance.
     assert detections["ais_km"].isna().sum() == 10
+    # The 1.5 km is planted, not real: the API's cutter copied a real detection and set its
+    # ais_chk to "1.5", as no real detection in the source file is within 2 km of a ship.
     assert sorted(detections["ais_km"].dropna())[0] == 1.5
 
+    # The one frame is planted too: a triangle the cutter drew, under the time of a real frame.
     assert list(mosaic.frames) == [utc("2026-04-25 09:17:17")]
     assert mosaic.frames[utc("2026-04-25 09:17:17")].area == pytest.approx(0.5)
 
