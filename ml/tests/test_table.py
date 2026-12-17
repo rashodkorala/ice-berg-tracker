@@ -70,21 +70,22 @@ def test_F10_a_week_that_ends_after_the_last_file_is_not_used():
 
 
 def test_F5_a_frame_and_detection_carried_by_two_months_count_once(tmp_path):
-    # A pass on Thursday 30 April 2026 that May's files still carry, clipped.
+    # A pass on Thursday 30 April 2026 whose frame April's files carry the west part of and
+    # May's files the east part of, each with the pass's one berg.
     imaged = at("2026-04-30 09:30")
     berg = Dot(imaged, *moved(*CELL, north_m=10_000, east_m=10_000), ais_km=40.0)
     write_extracted(
         tmp_path,
         Month(2026, 4),
         [berg],
-        {imaged: shapely.box(-50.0, 50.0, -49.0, 50.5)},
+        {imaged: shapely.box(-50.0, 50.0, -49.5, 50.5)},
         [("202604230900", "202604300930")],
     )
     write_extracted(
         tmp_path,
         Month(2026, 5),
         [berg],
-        {imaged: shapely.box(-50.0, 50.0, -49.5, 50.5)},
+        {imaged: shapely.box(-49.6, 50.0, -49.0, 50.5)},
         [("202604300930", "202605070930")],
     )
 
@@ -92,6 +93,37 @@ def test_F5_a_frame_and_detection_carried_by_two_months_count_once(tmp_path):
 
     row = cell_week(read_table(tmp_path), "50.0N 50.0W", Week(2026, 18))
     assert (row["looks"], row["dots"], row["rate"]) == (pytest.approx(1.0), 1, pytest.approx(1.0))
+    # The berg is one detection before any rule runs, so rule F2 has nothing to merge.
+    summary = json.loads((tmp_path / "table" / "summary.json").read_text())
+    per_year = summary["variants"]["all_detections"]["per_year"]["2026"]
+    assert per_year["detections_in_used_weeks"] == 1
+    assert per_year["dropped"]["F2_same_berg"] == 0
+
+
+def test_F3_and_F7_2026_detections_cannot_make_a_spot_fixed_in_the_table(tmp_path):
+    # One spot imaged on two dates in 2025 and two in 2026: four dates in two years only when
+    # 2026 counts.
+    spot = moved(*CELL, north_m=10_000, east_m=10_000)
+    for month, days, zip_window in (
+        (Month(2025, 4), ("2025-04-01", "2025-04-09"), ("202503250900", "202504150930")),
+        (Month(2026, 5), ("2026-05-01", "2026-05-20"), ("202604260900", "202605250930")),
+    ):
+        times = [at(f"{day} 09:30") for day in days]
+        write_extracted(
+            tmp_path,
+            month,
+            [Dot(time, *spot) for time in times],
+            {time: shapely.box(-50.0, 50.0, -49.0, 50.5) for time in times},
+            [zip_window],
+        )
+
+    build(tmp_path, no_targets(tmp_path))
+
+    table = read_table(tmp_path)
+    for week in (Week(2025, 14), Week(2025, 15), Week(2026, 18), Week(2026, 21)):
+        assert cell_week(table, "50.0N 50.0W", week)["dots"] == 1
+    summary = json.loads((tmp_path / "table" / "summary.json").read_text())
+    assert summary["fixed_spots"] == 0
 
 
 def test_rate_is_null_below_half_a_look_and_dots_still_count(tmp_path):
@@ -106,8 +138,8 @@ def test_rate_is_null_below_half_a_look_and_dots_still_count(tmp_path):
             Dot(second, *moved(*CELL, north_m=5_000, east_m=5_000)),
         ],
         {
-            # 0.4 of the cell, then exactly half of it.
-            first: shapely.box(-50.0, 50.0, -49.6, 50.5),
+            # 0.49 of the cell, then exactly half of it.
+            first: shapely.box(-50.0, 50.0, -49.51, 50.5),
             second: shapely.box(-50.0, 50.0, -49.5, 50.5),
         },
         [("202603010900", "202603080930"), ("202603090900", "202603160930")],
@@ -117,7 +149,7 @@ def test_rate_is_null_below_half_a_look_and_dots_still_count(tmp_path):
 
     table = read_table(tmp_path)
     not_imaged = cell_week(table, "50.0N 50.0W", Week(2026, 10))
-    assert (not_imaged["looks"], not_imaged["dots"]) == (pytest.approx(0.4), 2)
+    assert (not_imaged["looks"], not_imaged["dots"]) == (pytest.approx(0.49), 2)
     assert pd.isna(not_imaged["rate"])
     half = cell_week(table, "50.0N 50.0W", Week(2026, 11))
     assert (half["looks"], half["dots"], half["rate"]) == (
