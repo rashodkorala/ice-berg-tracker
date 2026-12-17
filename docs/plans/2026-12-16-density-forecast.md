@@ -99,13 +99,13 @@ Each rule has a test that names its ID.
 - F7. Train on 2020 to 2024, pick settings on 2025, score once on 2026.
   Nothing computed from 2026 may reach training or the choice of settings.
   A climatology value used in a row comes only from years other than that row's year and never from 2026 for training rows.
-- F8. The model, persistence and climatology are scored on the same rows: 2026 rows whose `rate` in week `t` is not null.
+- F8. The model, persistence, climatology and the zero forecast are scored on the same rows: 2026 rows whose `rate` in week `t` is not null.
+- F9. If a column the code needs is missing from a file, the fetch stops with an error naming the file and the column.
+  If an optional feature column (`icedist_km`) is missing in any year, that feature is left out of every year and the report says so.
 - F10. A week is used only when all seven of its days lie inside its year's fetched window: from the window start of the first zip named in that year's `.done` files, or 1 February 00:00 UTC when that is later, to the window end of the last zip named there.
   Passes imaged after that end are only in files that were not fetched.
 - F11. A year's fetched months must have no month missing between its first and its last, and a `.done` file must name at least one zip; otherwise the table stops with an error naming the year and the month.
   Days the server has no file for inside a fetched month are allowed, and the cell-weeks they leave unimaged have a null `rate`.
-- F9. If a column the code needs is missing from a file, the fetch stops with an error naming the file and the column.
-  If an optional feature column (`icedist_km`) is missing in any year, that feature is left out of every year and the report says so.
 
 ## Features
 
@@ -131,6 +131,7 @@ Baselines:
 
 - Persistence: next week equals this week.
 - Climatology: the mean `rate` of that cell in the label week and the weeks either side, over 2020 to 2025.
+  Where no year imaged the cell in those weeks it is the region's mean for those weeks (274 of the 12,318 scored rows in the main run).
 - Zero: no bergs anywhere.
 
 Scores on 2026: mean absolute error, root mean squared error and mean Poisson deviance of `rate`, for all scored rows and for active cells only (cells with 20 or more `dots` in 2020 to 2024), overall and by month.
