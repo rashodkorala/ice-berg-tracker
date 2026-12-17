@@ -54,7 +54,6 @@ def test_F7_changing_2026_changes_nothing_the_run_fits_or_chooses_and_no_climato
     original, after = fitted(table), fitted(changed)
 
     assert after.forecaster.weight == original.forecaster.weight
-    assert after.forecaster.zero_below == original.forecaster.zero_below
     probe = feature_rows(cubes_by_year(table), KNOWN_YEARS, KNOWN_YEARS)
     np.testing.assert_array_equal(
         after.forecaster.predict(probe), original.forecaster.predict(probe)
@@ -175,7 +174,6 @@ def test_the_run_after_the_detector_change_uses_no_year_before_2024():
 
     assert original.fold.fitting_years == (2024, 2025)
     assert after.forecaster.weight == original.forecaster.weight
-    assert after.forecaster.zero_below == original.forecaster.zero_below
     pd.testing.assert_frame_equal(
         after.scored.drop(columns="active"), original.scored.drop(columns="active")
     )
@@ -238,6 +236,9 @@ def test_scores_are_mae_rmse_and_deviance_with_skill_on_each_against_each_baseli
         )
     # The zero forecast's deviance is finite because it is floored at 0.01.
     assert math.isfinite(result["zero"]["poisson_deviance"])
+    # The model misses one row by 1, and persistence two rows by 1, but the model's miss is a
+    # forecast of 1 where no berg came, which the deviance weighs more.
+    assert result["lowest"] == {"mae": "model", "rmse": "model", "poisson_deviance": "persistence"}
 
 
 def test_a_perfect_baseline_gives_no_skill_rather_than_a_division_by_zero():
@@ -317,7 +318,7 @@ def write_tables(data_dir, table: pd.DataFrame, with_summary: bool = True) -> No
         (data_dir / "table" / "summary.json").write_text(json.dumps(summary))
 
 
-def test_train_writes_each_runs_scores_settings_reading_and_the_rounds_folds(tmp_path):
+def test_train_writes_each_runs_scores_settings_and_the_rounds_folds(tmp_path):
     table = random_table(16)
     write_tables(tmp_path / "data", table)
     out = tmp_path / "out"
@@ -332,10 +333,7 @@ def test_train_writes_each_runs_scores_settings_reading_and_the_rounds_folds(tmp
     assert main["fitting_years"] == list(KNOWN_YEARS)
     saved = joblib.load(model_path(out, "main"))
     assert saved["score_year"] == 2026
-    assert main["settings_chosen"] == {
-        "weight": saved["model"].weight,
-        "zero_below": saved["model"].zero_below,
-    }
+    assert main["settings_chosen"] == {"weight": saved["model"].weight}
     all_rows = main["scores"]["all_rows"]
     assert set(all_rows) >= {*FORECASTS, "skill_vs_shrunk_persistence"}
     assert all_rows["skill_vs_shrunk_persistence"] == {
@@ -343,12 +341,7 @@ def test_train_writes_each_runs_scores_settings_reading_and_the_rounds_folds(tmp
         "rmse": 0.0,
         "poisson_deviance": 0.0,
     }
-    # The absolute-error reading: the same forecast with every value below the threshold as 0.
-    scored = fitted(table).scored
-    shown = np.where(scored["model"] < saved["model"].zero_below, 0.0, scored["model"])
-    reading = main["absolute_error_reading"]
-    assert reading["zero_below"] == round(saved["model"].zero_below, 4)
-    assert reading["all_rows"]["mae"] == round(float(np.mean(np.abs(shown - scored["label"]))), 4)
+    assert set(all_rows["lowest"].values()) <= set(FORECASTS)
     # The round's folds, on the all-detections table up to 2025, with the harness's digest.
     round_ = metrics["round"]
     assert round_["candidate"] == "shrunk_persistence"

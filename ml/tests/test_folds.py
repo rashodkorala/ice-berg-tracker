@@ -417,9 +417,9 @@ def test_each_fold_records_the_settings_the_candidate_chose_from_its_fitting_yea
 
     run = json.loads(path.read_text())
     for fold in run["folds"]:
-        # Of the baselines only shrunk persistence chooses anything: its weight and threshold.
+        # Of the baselines only shrunk persistence chooses anything: its weight.
         assert set(fold["chosen"]) == {"candidate", "shrunk_persistence"}
-        assert set(fold["chosen"]["shrunk_persistence"]) == {"weight", "zero_below"}
+        assert set(fold["chosen"]["shrunk_persistence"]) == {"weight"}
         assert fold["chosen"]["candidate"] in [asdict(settings) for settings in SMALL_GRID]
 
 
@@ -572,34 +572,6 @@ def test_a_fold_fits_on_distinct_years_in_order_each_before_the_year_it_scores(
 ):
     with pytest.raises(ValueError):
         Fold(fitting_years, scored_year)
-
-
-def test_the_absolute_error_reading_shows_the_candidates_values_below_its_threshold_as_0(
-    table, tmp_path
-):
-    run = compare(table, tmp_path, "shrunk_persistence", None)
-    plain = compare(table, tmp_path, "persistence", None)
-
-    for fold in run["folds"]:
-        reading = fold["absolute_error_reading"]
-        assert reading["zero_below"] == fold["chosen"]["candidate"]["zero_below"] > 0
-        scored = fit_and_forecast(
-            table,
-            Fold(tuple(fold["fitting_years"]), fold["scored_year"]),
-            {"shrunk": candidates.ShrunkPersistence()},
-        ).scored
-        shown = np.where(scored["shrunk"] < reading["zero_below"], 0.0, scored["shrunk"])
-        for score, measure in SCORES.items():
-            assert reading["scores"][score] == pytest.approx(measure(scored["label"], shown))
-        # The plain forecast is what is scored, and the reading moves no skill.
-        assert fold["scores"]["candidate"]["mae"] == pytest.approx(
-            SCORES["mae"](scored["label"], scored["shrunk"])
-        )
-    assert run["mean_over_folds"]["absolute_error_reading"]["mae"] == pytest.approx(
-        np.mean([fold["absolute_error_reading"]["scores"]["mae"] for fold in run["folds"]])
-    )
-    assert all(fold["absolute_error_reading"] is None for fold in plain["folds"])
-    assert plain["mean_over_folds"]["absolute_error_reading"] is None
 
 
 @dataclass(frozen=True)

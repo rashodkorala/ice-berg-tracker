@@ -34,7 +34,6 @@ from iceberg_forecast.candidates import (
     ShrunkPersistence,
     ShrunkPersistenceForecast,
     chosen,
-    shown_for_absolute_error,
 )
 from iceberg_forecast.fetch import DEFAULT_OUT
 from iceberg_forecast.folds import (
@@ -65,8 +64,6 @@ FORECASTER = ShrunkPersistenceForecast
 # The forecast is the "model" column beside the baselines' columns.
 MODEL = "model"
 FORECASTS = (MODEL, *BASELINES)
-# The model's forecast read for absolute error: every value below its threshold shown as 0.
-ZERO_SHOWN = "model_zero_shown"
 
 
 class TableError(ValueError):
@@ -107,7 +104,7 @@ class FittedRun:
     forecaster: ShrunkPersistenceForecast
     rows_fitted: int
     # The score year's rows rule F8 scores, with `label`, a column per forecast of FORECASTS,
-    # ZERO_SHOWN, `active` and `month` (of the label week).
+    # `active` and `month` (of the label week).
     scored: pd.DataFrame
 
 
@@ -145,7 +142,6 @@ def fit_run(
     if not isinstance(forecaster, FORECASTER):
         raise TypeError(f"{PROCEDURE_NAME} fitted a {type(forecaster).__name__}")
     scored = forecasts.scored
-    scored[ZERO_SHOWN] = shown_for_absolute_error(scored[MODEL].to_numpy(), forecaster.zero_below)
     scored["active"] = scored["cell"].isin(active_cells)
     scored["month"] = [
         Week(int(year), int(week)).plus(1).thursday.month
@@ -197,8 +193,10 @@ def find_active_cells(table: pd.DataFrame) -> set[str]:
 
 
 def scores(scored: pd.DataFrame) -> dict[str, Any]:
-    """Each forecast's MAE, RMSE and mean Poisson deviance, and the model's skill on each score
-    against each baseline, `1 - score(model) / score(baseline)`."""
+    """Each forecast's MAE, RMSE and mean Poisson deviance, the model's skill on each score
+    against each baseline, `1 - score(model) / score(baseline)`, and which forecast has the
+    lowest of each score: 81% of labels are 0, so on absolute error that is often zero or
+    persistence."""
     result: dict[str, Any] = {"rows": len(scored)}
     if scored.empty:
         return result
@@ -212,17 +210,11 @@ def scores(scored: pd.DataFrame) -> dict[str, Any]:
         result[f"skill_vs_{baseline}"] = {
             name: _skill(by_forecast[MODEL][name], by_forecast[baseline][name]) for name in SCORES
         }
-    return result
-
-
-def reading_scores(scored: pd.DataFrame) -> dict[str, Any]:
-    """The scores of the model's absolute-error reading."""
-    result: dict[str, Any] = {"rows": len(scored)}
-    if scored.empty:
-        return result
-    return result | {
-        name: _round(score(scored["label"], scored[ZERO_SHOWN])) for name, score in SCORES.items()
+    # Ties go to the first forecast in FORECASTS, the model.
+    result["lowest"] = {
+        name: min(FORECASTS, key=lambda forecast: by_forecast[forecast][name]) for name in SCORES
     }
+    return result
 
 
 def _skill(model: float, baseline: float) -> float | None:
@@ -252,13 +244,6 @@ def run_metrics(fitted: FittedRun) -> dict[str, Any]:
             "active_cells": {
                 str(month): scores(rows) for month, rows in active.groupby("month", sort=True)
             },
-        },
-        "absolute_error_reading": {
-            "name": "the model's forecast with every value below zero_below shown as 0, the "
-            "threshold chosen on the fitting years by MAE; not part of the round's metric",
-            "zero_below": _round(fitted.forecaster.zero_below),
-            "all_rows": reading_scores(scored),
-            "active_cells": reading_scores(active),
         },
     }
 

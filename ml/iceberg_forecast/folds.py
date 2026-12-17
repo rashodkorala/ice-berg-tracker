@@ -17,10 +17,6 @@ in the metric between the two and its paired noise: the standard deviation of th
 over resamples of the scored weeks within each fold, the same resamples for both.
 
 Every run records a digest of the table it read and of the harness code that ran.
-
-A candidate with an absolute-error reading (candidates.ReadForAbsoluteError) is also scored
-with every value below its threshold shown as 0, beside its plain forecast; that reading never
-counts toward the metric or the gate.
 """
 
 from __future__ import annotations
@@ -45,9 +41,7 @@ from iceberg_forecast.candidates import (
     Candidate,
     Forecaster,
     History,
-    absolute_error_threshold,
     chosen,
-    shown_for_absolute_error,
 )
 from iceberg_forecast.features import cubes_by_year, feature_rows
 from iceberg_forecast.fetch import DEFAULT_OUT
@@ -217,9 +211,6 @@ class FoldScore:
     chosen: dict[str, dict[str, Any]]
     # Given `against`.
     paired: PairedFold | None
-    # The candidate's absolute-error reading: its threshold and the reading's scores, per score
-    # of SCORES; None for a candidate without one.
-    absolute_error_reading: dict[str, Any] | None
 
 
 @dataclass(frozen=True)
@@ -270,19 +261,7 @@ def score_fold(
             against_rmse_skill=skill(scores[AGAINST]["rmse"], scores["persistence"]["rmse"]),
             resampled_difference=_resampled_rmse_skill_difference(fold, scored),
         ),
-        absolute_error_reading=_absolute_error_reading(forecasts.fitted[CANDIDATE], scored),
     )
-
-
-def _absolute_error_reading(candidate: Forecaster, scored: pd.DataFrame) -> dict[str, Any] | None:
-    zero_below = absolute_error_threshold(candidate)
-    if zero_below is None:
-        return None
-    reading = shown_for_absolute_error(scored[CANDIDATE].to_numpy(), zero_below)
-    return {
-        "zero_below": zero_below,
-        "scores": {score: measure(scored["label"], reading) for score, measure in SCORES.items()},
-    }
 
 
 def week_resamples(fold: Fold, weeks: int) -> npt.NDArray[np.int64]:
@@ -438,7 +417,6 @@ def _fold_json(result: FoldScore | FoldFailure) -> dict[str, Any]:
         "scores": result.scores,
         "skill": result.skill,
         "chosen": result.chosen,
-        "absolute_error_reading": result.absolute_error_reading,
         "error": None,
     }
 
@@ -446,7 +424,6 @@ def _fold_json(result: FoldScore | FoldFailure) -> dict[str, Any]:
 def _mean_over_folds(scored: Sequence[FoldScore]) -> dict[str, Any]:
     """Each score and skill averaged over the folds, each fold counted once."""
     first = scored[0]
-    readings = [r.absolute_error_reading for r in scored]
     return {
         "rows_scored": sum(r.rows_scored for r in scored),
         "scores": {
@@ -457,9 +434,6 @@ def _mean_over_folds(scored: Sequence[FoldScore]) -> dict[str, Any]:
             baseline: {score: _mean([r.skill[baseline][score] for r in scored]) for score in values}
             for baseline, values in first.skill.items()
         },
-        "absolute_error_reading": None
-        if any(reading is None for reading in readings)
-        else {score: _mean([reading["scores"][score] for reading in readings]) for score in SCORES},
     }
 
 
@@ -512,7 +486,6 @@ def render(run: dict[str, Any]) -> str:
             f"{title}: {fold['rows_fitted']:,} rows fitted on, {fold['rows_scored']:,} rows scored"
         )
         lines += _score_lines(names, run["baselines"], fold["scores"], fold["skill"])
-        lines += _reading_lines(names, fold["absolute_error_reading"])
         lines += [
             f"  {names[name]} chose "
             + ", ".join(f"{setting} {value}" for setting, value in settings.items())
@@ -522,13 +495,6 @@ def render(run: dict[str, Any]) -> str:
     if mean:
         lines += ["", f"Mean over the {len(run['folds'])} folds, each fold counted once"]
         lines += _score_lines(names, run["baselines"], mean["scores"], mean["skill"])
-        if mean["absolute_error_reading"] is not None:
-            reading = mean["absolute_error_reading"]
-            lines.append(
-                f"  {names[CANDIDATE]} with values below each fold's threshold shown as 0 "
-                "(absolute-error reading, not in the metric): "
-                + ", ".join(f"{score} {_number(reading[score])}" for score in SCORES)
-            )
     metric, gate, work = run["metric"], run["gate"], run["work"]
     by_fold = ", ".join(f"{year} {_number(value)}" for year, value in metric["by_fold"].items())
     lines += [
@@ -548,16 +514,6 @@ def render(run: dict[str, Any]) -> str:
     if run["paired"] is not None:
         lines += _paired_lines(run["against"], run["metric"]["value"], run["paired"])
     return "\n".join(lines)
-
-
-def _reading_lines(names: dict[str, str], reading: dict[str, Any] | None) -> list[str]:
-    if reading is None:
-        return []
-    return [
-        f"  {names[CANDIDATE]} with values below {_number(reading['zero_below'])} shown as 0 "
-        "(absolute-error reading, not in the metric): "
-        + ", ".join(f"{score} {_number(reading['scores'][score])}" for score in SCORES)
-    ]
 
 
 def _names(run: dict[str, Any]) -> dict[str, str]:

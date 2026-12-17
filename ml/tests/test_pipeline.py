@@ -169,7 +169,6 @@ def test_train_scores_shrunk_persistence_and_every_baseline_in_every_run(world):
         assert all_rows["model"] == all_rows["shrunk_persistence"]
         for baseline in ("persistence", "climatology", "zero"):
             assert set(all_rows[f"skill_vs_{baseline}"]) == {"mae", "rmse", "poisson_deviance"}
-        assert run["absolute_error_reading"]["all_rows"]["rows"] == all_rows["rows"]
     # Next week's count in a cell is this week's count in the cell to its north, drawn apart
     # from its own, so pulling this week's count toward the cell's mean misses by less.
     main = metrics["runs"]["main"]["scores"]["all_rows"]
