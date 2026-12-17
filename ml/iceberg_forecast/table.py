@@ -232,16 +232,22 @@ def year_summary(
     weeks: Sequence[Week],
     windows: Mapping[int, Window],
 ) -> dict[int, dict[str, Any]]:
-    """Per year: the numbers that show how far one year's counts compare with another's."""
-    in_weeks = _in_weeks(clean.detections, weeks)
+    """Per year, over the forecast region only: the numbers that show how far one year's counts
+    compare with another's."""
+    # The corner's detections are labelled before any rule runs, so every other detection lies
+    # in the region.
+    in_region = ~clean.detections["dropped"].eq(Dropped.OUTSIDE_REGION).fillna(False)
+    in_region_weeks = in_region & _in_weeks(clean.detections, weeks)
     summary: dict[int, dict[str, Any]] = {}
     for year, rows in table.groupby("iso_year"):
-        year_detections = clean.detections[in_weeks & (clean.detections["iso_year"] == year)]
+        year_detections = clean.detections[in_region_weeks & (clean.detections["iso_year"] == year)]
         year_counted = counted[_in_weeks(counted, weeks) & (counted["iso_year"] == year)]
         dropped = year_detections["dropped"].value_counts()
+        looks_by_week = rows.groupby("iso_week")["looks"].sum()
         summary[int(year)] = {
             "era": era(windows[int(year)]),
             "weeks_used": int(rows["iso_week"].nunique()),
+            "weeks_with_any_look": int((looks_by_week > 0).sum()),
             "first_week": str(Week(int(year), int(rows["iso_week"].min()))),
             "last_week": str(Week(int(year), int(rows["iso_week"].max()))),
             "total_looks": round(float(rows["looks"].sum()), 3),
@@ -251,8 +257,13 @@ def year_summary(
             "median_length_m": _rounded(year_counted["length_m"].median()),
             "null_ais_km_share": _rounded(year_detections["ais_km"].isna().mean()),
             "null_icedist_km_share": _rounded(year_detections["icedist_km"].isna().mean()),
+            "counted_dots_share_by_sat": _shares(year_counted["sat"]),
             "detections_in_used_weeks": len(year_detections),
-            "dropped": {rule.value: int(dropped.get(rule.value, 0)) for rule in Dropped},
+            "dropped": {
+                rule.value: int(dropped.get(rule.value, 0))
+                for rule in Dropped
+                if rule is not Dropped.OUTSIDE_REGION
+            },
             "dropped_near_ice_edge": len(year_detections) - int(dropped.sum()) - len(year_counted),
         }
     return summary
@@ -267,6 +278,12 @@ def _in_weeks(detections: pd.DataFrame, weeks: Sequence[Week]) -> pd.Series:
 
 def _rounded(value: float) -> float | None:
     return None if pd.isna(value) else round(float(value), 4)
+
+
+def _shares(values: pd.Series) -> dict[str, float]:
+    """Each value's share of `values`, a null value counted as `null`."""
+    shares = values.fillna("null").value_counts(normalize=True).sort_index()
+    return {str(value): round(float(share), 4) for value, share in shares.items()}
 
 
 def build(out_dir: Path, fixed_targets_path: Path) -> None:

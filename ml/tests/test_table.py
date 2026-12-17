@@ -5,7 +5,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 import pytest
 import shapely
-from forecast_data import Dot, moved, write_extracted
+from forecast_data import Dot, detections, moved, write_extracted
 
 from iceberg_forecast.fetch import Month, month_files
 from iceberg_forecast.region import Week
@@ -163,9 +163,8 @@ def test_the_table_leaves_out_the_corner_at_or_north_of_57N_and_at_or_east_of_55
     assert cell_week(table, "56.5N 56.0W", week)["dots"] == 0
     summary = json.loads((tmp_path / "table" / "summary.json").read_text())
     assert (summary["region"]["cells"], summary["region"]["cells_left_out"]) == (676, 80)
-    dropped = summary["variants"]["all_detections"]["per_year"]["2026"]["dropped"]
-    assert dropped["outside_region"] == 3
-    assert summary["variants"]["all_detections"]["per_year"]["2026"]["total_dots"] == 2
+    per_year = summary["variants"]["all_detections"]["per_year"]["2026"]
+    assert (per_year["detections_in_used_weeks"], per_year["total_dots"]) == (2, 2)
 
 
 def test_F9_extracted_file_without_a_column_stops_the_table_naming_file_and_column(tmp_path):
@@ -274,3 +273,38 @@ def test_summary_marks_each_years_era_and_gives_the_null_ship_distance_share(tmp
         0.0,
     )
     assert per_year["2024"]["total_dots"] == 1
+
+
+def test_the_summary_counts_the_region_only_and_gives_imaged_weeks_and_satellite_shares(tmp_path):
+    first, second = at("2026-03-04 09:30"), at("2026-03-18 09:30")
+    in_region = [
+        Dot(first, *moved(*CELL, north_m=5_000, east_m=5_000), ais_km=30.0),
+        Dot(first, *moved(*CELL, north_m=15_000, east_m=5_000), ais_km=30.0),
+        Dot(second, *moved(*CELL, north_m=5_000, east_m=5_000), ais_km=30.0),
+        Dot(second, *moved(*CELL, north_m=15_000, east_m=5_000), ais_km=None, icedist_km=None),
+    ]
+    # Off south-west Greenland, in the corner left out of the region, none with a ship or
+    # ice edge distance.
+    in_corner = [Dot(first, 58.0 + i / 10, -50.0, ais_km=None, icedist_km=None) for i in range(4)]
+    dots = detections(in_region + in_corner)
+    dots["sat"] = ["Sentinel-1C"] * 3 + ["Sentinel-1D"] + ["Sentinel-1A"] * 4
+    frame = shapely.box(-50.0, 50.0, -49.0, 50.5)
+    write_extracted(
+        tmp_path,
+        Month(2026, 3),
+        dots,
+        {first: frame, second: frame},
+        [("202603010900", "202603310930")],
+    )
+
+    build(tmp_path, no_targets(tmp_path))
+
+    summary = json.loads((tmp_path / "table" / "summary.json").read_text())
+    per_year = summary["variants"]["all_detections"]["per_year"]["2026"]
+    # Weeks 10 to 13 are used, and passes imaged weeks 10 and 12.
+    assert (per_year["weeks_used"], per_year["weeks_with_any_look"]) == (4, 2)
+    assert (per_year["detections_in_used_weeks"], per_year["total_dots"]) == (4, 4)
+    assert per_year["null_ais_km_share"] == 0.25
+    assert per_year["null_icedist_km_share"] == 0.25
+    assert per_year["counted_dots_share_by_sat"] == {"Sentinel-1C": 0.75, "Sentinel-1D": 0.25}
+    assert "outside_region" not in per_year["dropped"]
