@@ -225,7 +225,8 @@ Every choice in this round is made on earlier years, and 2026 is scored once at 
 - An attempt is kept only when the metric rises by 0.01 or more and by at least twice its paired noise, and RMSE skill rises in at least two of the three folds, with the gate green. Otherwise it is reverted in full.
   The paired noise is the standard deviation of the difference in the metric between the attempt and the method it is compared with, over 2,000 resamples of the scored weeks within each fold, the same resamples for both.
 - A candidate is a whole procedure. Any setting it has (a weight, a threshold, a model setting) is chosen inside each fold from that fold's fitting years only, never from the scored year, so a fold's score is an out-of-sample score of the procedure.
-  Only the choice between procedures is made on the folds, which makes the final fold metric somewhat optimistic; 2026 is the only unbiased check.
+  Only the choice between procedures is made on the folds, which makes the final fold metric somewhat optimistic; 2026 is the only year not used to choose between procedures.
+  It is still not a fully clean check: the region cut and the list of hypotheses were made after 2026 had been scored twice.
 - Every run records the table's digest and a hash of the harness code.
 - The target is a metric of +0.05 or more, positive in at least two folds. The round does not stop before 8 attempts are logged, and it stops when the listed hypotheses and their sensible combinations are used up, whether or not the target is met.
 - Every attempt is one row in `ml/data/forecast/hillclimb/decision.tsv`: id, hypothesis, change, before, after, delta, per-fold values, tests, verdict, note.
@@ -255,6 +256,40 @@ Both only remove rocks and neither carries a label or a score.
 5. Fit on a square-root or log scale with squared error and transform back: the label's long tail dominates the fit.
 6. Fewer features: region-wide means carry the year's level, which differs between detector eras.
 
+### Attempts 0 to 8
+
+Mean RMSE skill against persistence over the folds, with the skill in 2023, 2024 and 2025:
+
+| Attempt | Metric | 2023 | 2024 | 2025 | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| 0. Second run's model | -0.007 | +0.178 | -0.012 | -0.187 | start |
+| 1. Shrunk persistence | +0.107 | +0.194 | +0.089 | +0.036 | not kept as a candidate by 0.0002; joins the baselines |
+| 2. Model blended with persistence | +0.086 | +0.178 | +0.038 | +0.042 | reverted |
+| 3. Forecast the change | +0.095 | +0.164 | +0.103 | +0.019 | reverted, deviance gate failed in 2025 |
+| 4. Stronger regularisation | +0.031 | +0.231 | +0.032 | -0.172 | reverted |
+| 5. Square-root scale | +0.083 | +0.206 | +0.169 | -0.125 | kept over the second run's model |
+| 6. Square-root scale, no region means | +0.076 | +0.204 | +0.177 | -0.155 | reverted |
+| 7. Square-root model mixed with shrunk persistence | +0.085 | +0.208 | +0.162 | -0.115 | reverted |
+| 8. Square-root scale with regularisation | +0.064 | +0.192 | +0.193 | -0.193 | reverted |
+
+No model beats shrunk persistence: the best model, attempt 5, is 0.023 below it with a paired noise of 0.041, and it loses to persistence in 2025.
+Shrunk persistence is the only forecaster above persistence in all three folds with the gate passed.
+Its weight `a` is the least-squares weight over the fitting years, clipped to 0 to 1, with each year's climatology taken from the other years; the folds chose 0.41, 0.34 and 0.30, and the fit on 2020 to 2025 gives 0.471 for all detections, 0.443 without ice-edge detections and 0.659 for 2024 and 2025 alone.
+An independent check rebuilt every fold number and weight without the package's code and matched them exactly, and found no path from a scored year or from 2026 into a fit or a choice.
+Two keep decisions (attempts 1 and 5) sat within 0.002 of the threshold and depend on the resampling seed; neither changes which forecaster is highest.
+
+### Attempts 9 on
+
+The listed hypotheses are not used up, so the round continues before 2026 is scored, each attempt compared with shrunk persistence under the same keep rule:
+
+9. Shrink by how well this week was seen, `a = looks / (looks + k)` with `k` chosen from the fitting years: a rate from a small part of one pass is noisier than a rate from several full passes.
+10. The square-root model mixed with shrunk persistence, the mixing weight chosen leaving one fitting year out at a time: attempt 7 chose its weight on one year and it swung between 0.54 and 0.96.
+11. A log scale in place of the square root (the other half of hypothesis 5).
+12. One combination of whatever attempts 9 to 11 keep.
+
+The round ends after these.
+If none is kept, shrunk persistence with the weights above is what is scored on 2026.
+
 ### What ships
 
 The method the round ends on replaces the second run's method in `train` and `predict`: the same procedure the folds ran, fitted on 2020 to 2025.
@@ -267,8 +302,10 @@ Rules F1 to F6 and F8 to F11 stand.
 ### Absolute error
 
 81% of labels are zero, so the forecast with the lowest absolute error is close to the median, which is zero almost everywhere, and a forecast of the expected count cannot also have the lowest absolute error.
-The report therefore gives a second reading of the same forecast for absolute error: values below a threshold are shown as zero, with the threshold chosen on the three folds by MAE.
-It is reported next to the plain forecast, and it does not count toward the metric.
+The round tried a second reading of the same forecast for absolute error: values below a threshold shown as zero, with the threshold chosen on each fold's fitting years by MAE.
+The chosen thresholds were 107, 103 and 91, which left 5 of the 20,058 fold forecasts above them: the reading was the zero forecast under another name, and in 2025 it was worse on absolute error than the plain forecast (1.316 against 1.184).
+So the reading is dropped from the code and the report.
+Absolute error is still reported for every forecaster, and the report says plainly where the zero forecast or persistence has the lowest.
 
 ### Satellites
 
