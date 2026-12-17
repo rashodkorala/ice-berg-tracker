@@ -14,15 +14,20 @@ from iceberg_forecast.candidates import (
     History,
     Persistence,
     ShrunkPersistence,
+    Sqrt,
     leave_one_year_out_climatology,
     shrink_weight,
 )
-from iceberg_forecast.features import cubes_by_year, feature_rows
+from iceberg_forecast.features import cubes_by_year, feature_names, feature_rows
 from iceberg_forecast.folds import FOLDS, Fold, fit_and_forecast
+from iceberg_forecast.model import Settings, fit_sqrt
 from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name
+from iceberg_forecast.scoring import poisson_deviance, scorable
 
 FOLD_2023 = FOLDS[0]
 FITTING_YEARS = FOLD_2023.fitting_years
+# On the random table the middle settings have the least deviance on 2022.
+SMALL_GRID = (Settings(0.3, 6, 100), Settings(0.1, 3, 20), Settings(0.05, 2, 10))
 
 
 @pytest.fixture(scope="module")
@@ -186,3 +191,59 @@ def test_shrink_weight_keeps_persistence_when_the_two_forecasts_agree_everywhere
     same = pd.Series([0.0, 2.0, 5.0])
 
     assert shrink_weight(pd.Series([1.0, 1.0, 1.0]), same, same) == 1.0
+
+
+def test_the_sqrt_model_fits_the_root_of_the_label_and_squares_its_forecast_back():
+    rows = feature_rows(cubes_by_year(random_table(2)), [2020], [2020])
+    # A label any tree splits exactly: 9 in the cells at or north of 52°N, 4 south of them.
+    rows = rows[rows["label"].notna()].assign(
+        label=lambda frame: np.where(frame["cell_lat"] >= 52, 9.0, 4.0)
+    )
+    features = feature_names(with_icedist=True)
+
+    model = fit_sqrt(rows, features, Settings(0.1, 3, 200))
+
+    # The regressor learned the root of each label, 3 or 2, and the forecast is its square.
+    roots = model.regressor.predict(rows[features])
+    np.testing.assert_allclose(roots, np.sqrt(rows["label"]), atol=0.01)
+    np.testing.assert_allclose(model.predict(rows), np.minimum(roots**2, 9.0), rtol=1e-12)
+    assert model.cap == 9.0
+    assert model.chosen()["max_iter"] == 200
+
+
+def test_sqrt_picks_its_settings_by_poisson_deviance_on_the_last_fitting_year(table):
+    keeper = KeepsHistory()
+    fit_and_forecast(table, FOLD_2023, {"keeper": keeper})
+    history = keeper.histories[0]
+    features = feature_names(with_icedist=True)
+    picking = feature_rows(history.cubes, FITTING_YEARS, climatology_years=(2020, 2021))
+    train = picking[picking["iso_year"].isin([2020, 2021]) & picking["label"].notna()]
+    select = scorable(picking[picking["iso_year"] == 2022])
+    deviance = {
+        settings: poisson_deviance(
+            select["label"], fit_sqrt(train, features, settings).predict(select)
+        )
+        for settings in SMALL_GRID
+    }
+
+    model = Sqrt(SMALL_GRID).fit(history)
+
+    assert len(set(deviance.values())) == len(SMALL_GRID)
+    assert model.settings == min(SMALL_GRID, key=deviance.__getitem__)
+    refit = fit_sqrt(history.rows, features, model.settings)
+    np.testing.assert_array_equal(model.predict(select), refit.predict(select))
+
+
+def test_F7_sqrt_chooses_and_fits_on_the_fitting_years_only(table):
+    later = changed_years(table, [2023, 2024, 2025, 2026], 8)
+    probe = feature_rows(cubes_by_year(table), list(FITTING_YEARS), list(FITTING_YEARS))
+
+    fitted = [
+        fit_and_forecast(version, FOLD_2023, {"sqrt": Sqrt(SMALL_GRID)}).fitted["sqrt"]
+        for version in (table, later)
+    ]
+
+    original, after = fitted
+    assert after.settings == original.settings
+    assert after.cap == original.cap
+    np.testing.assert_array_equal(after.predict(probe), original.predict(probe))
