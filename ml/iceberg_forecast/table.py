@@ -110,6 +110,24 @@ class CleanDetections:
     fixed_spots: int
 
 
+@dataclass(frozen=True)
+class TableInputs:
+    """What the cell-week tables are summed from."""
+
+    weeks: list[Week]
+    windows: dict[int, Window]
+    # The frames of the passes of used weeks: `frame_time`, `geometry` and `pass_start`.
+    frames: pd.DataFrame
+    # Each of those passes' look at each cell of the forecast region, as pass_looks gives it.
+    looks: pd.DataFrame
+    clean: CleanDetections
+
+    def counted(self, variant: Variant) -> pd.DataFrame:
+        """The detections the variant's table counts: kept by the rules and in a used week."""
+        counted = counted_detections(self.clean, variant)
+        return counted[_in_weeks(counted, self.weeks)]
+
+
 def used_weeks(windows: Mapping[int, Window]) -> list[Week]:
     """F10: the weeks whose seven days all lie inside their year's fetched window, which starts
     no earlier than 1 February 00:00 UTC."""
@@ -210,11 +228,16 @@ def cell_week_table(
     table = table.reset_index()
     table["looks"] = table["looks"].fillna(0.0)
     table["dots"] = table["dots"].fillna(0).astype(np.int64)
-    table["rate"] = (table["dots"] / table["looks"]).where(table["looks"] >= MIN_LOOKS)
+    table["rate"] = rate_of(table["dots"], table["looks"])
     table["cell"] = [cell_name(r, c) for r, c in zip(table["row"], table["col"], strict=True)]
     table["cell_lat"] = cell_south(table["row"])
     table["cell_lon"] = cell_west(table["col"])
     return table[TABLE_SCHEMA.names]
+
+
+def rate_of(dots: pd.Series, looks: pd.Series) -> pd.Series:
+    """`dots / looks`, the bergs seen per full look, null below MIN_LOOKS."""
+    return (dots / looks).where(looks >= MIN_LOOKS)
 
 
 def table_path(out_dir: Path, variant: Variant) -> Path:
@@ -316,7 +339,9 @@ def _shares(values: pd.Series) -> dict[str, float]:
     return {str(value): round(float(share), 4) for value, share in shares.items()}
 
 
-def build(out_dir: Path, fixed_targets_path: Path) -> None:
+def read_inputs(out_dir: Path, fixed_targets_path: Path) -> TableInputs:
+    """The extracted months under `out_dir`, cleaned, and the passes of used weeks with their
+    looks."""
     started = time.monotonic()
     extracts = read_extracts(out_dir / "extracted", SIMPLIFY_TOLERANCE_DEG)
     logger.info(
@@ -347,12 +372,24 @@ def build(out_dir: Path, fixed_targets_path: Path) -> None:
         int((clean.detections["dropped"] == Dropped.OUTSIDE_REGION).sum()),
         len(clean.detections),
     )
+    return TableInputs(
+        weeks=weeks,
+        windows=extracts.windows,
+        frames=frames[in_used_week],
+        looks=looks,
+        clean=clean,
+    )
+
+
+def build(out_dir: Path, fixed_targets_path: Path) -> None:
+    started = time.monotonic()
+    inputs = read_inputs(out_dir, fixed_targets_path)
     table_dir = out_dir / "table"
     table_dir.mkdir(parents=True, exist_ok=True)
     summary: dict[str, Any] = {
         "windows": {
             str(year): {"start": window.start.isoformat(), "end": window.end.isoformat()}
-            for year, window in sorted(extracts.windows.items())
+            for year, window in sorted(inputs.windows.items())
         },
         "region": {
             "fetch_box": asdict(FETCH_BOX),
@@ -361,21 +398,21 @@ def build(out_dir: Path, fixed_targets_path: Path) -> None:
             "cells_left_out": int(REGION_MASK.size - REGION_MASK.sum()),
         },
         "detector_change": DETECTOR_CHANGE.isoformat(),
-        "fixed_spots": clean.fixed_spots,
+        "fixed_spots": inputs.clean.fixed_spots,
         "spot_years": list(KNOWN_YEARS),
         "simplify_tolerance_deg": SIMPLIFY_TOLERANCE_DEG,
         "variants": {},
     }
     for variant in Variant:
-        counted = counted_detections(clean, variant)
-        table = cell_week_table(counted[_in_weeks(counted, weeks)], looks, weeks)
+        counted = inputs.counted(variant)
+        table = cell_week_table(counted, inputs.looks, inputs.weeks)
         pq.write_table(
             pa.Table.from_pandas(table, schema=TABLE_SCHEMA, preserve_index=False),
             table_path(out_dir, variant),
         )
         summary["variants"][variant.value] = {
             "rows": len(table),
-            "per_year": year_summary(table, clean, counted, weeks, extracts.windows),
+            "per_year": year_summary(table, inputs.clean, counted, inputs.weeks, inputs.windows),
         }
         logger.info(
             "%s: %d rows, %d with a rate, %d dots",
