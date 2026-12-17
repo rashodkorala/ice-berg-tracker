@@ -33,7 +33,7 @@ from iceberg_forecast.features import (
     region_climatology,
 )
 from iceberg_forecast.fetch import DEFAULT_OUT
-from iceberg_forecast.region import Week
+from iceberg_forecast.region import Week, in_region
 from iceberg_forecast.split import SPLIT, SPLIT_AFTER_CHANGE, Split
 from iceberg_forecast.table import TABLE_SCHEMA, Variant
 
@@ -228,7 +228,9 @@ def run_metrics(fitted: FittedRun) -> dict[str, Any]:
 
 
 def read_table(path: Path) -> pd.DataFrame:
-    """The cell-week table, checked against TABLE_SCHEMA where it enters."""
+    """The cell-week table, checked where it enters: the columns of TABLE_SCHEMA and only
+    cells of the forecast region, which a table built before the corner was cut does not
+    have."""
     try:
         table = pq.read_table(path)
     except OSError as exc:
@@ -238,7 +240,14 @@ def read_table(path: Path) -> pd.DataFrame:
     missing = [name for name in TABLE_SCHEMA.names if name not in table.column_names]
     if missing:
         raise SystemExit(f"{path} has no {', '.join(missing)} column")
-    return table.select(TABLE_SCHEMA.names).cast(TABLE_SCHEMA).to_pandas()
+    rows = table.select(TABLE_SCHEMA.names).cast(TABLE_SCHEMA).to_pandas()
+    outside = ~in_region(rows["cell_lat"], rows["cell_lon"])
+    if outside.any():
+        raise SystemExit(
+            f"{path} has {int(outside.sum())} rows of cells outside the forecast region. "
+            "Run python -m iceberg_forecast.table again"
+        )
+    return rows
 
 
 def model_path(out_dir: Path, run_name: str) -> Path:

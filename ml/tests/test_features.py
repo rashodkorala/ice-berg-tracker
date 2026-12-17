@@ -11,6 +11,7 @@ from iceberg_forecast.features import (
     feature_rows,
     icedist_available,
 )
+from iceberg_forecast.region import REGION_COLS, REGION_ROWS
 
 WEEKS = range(10, 15)
 NOT_IMAGED = {(2025, 12, 11, 11), (2025, 11, 10, 10)}
@@ -71,6 +72,34 @@ def test_region_and_season_means_cover_every_imaged_cell():
     assert row["season_region_rate"] == pytest.approx(11.0)
     # No other year: no climatology.
     assert np.isnan(row["climatology_rate"])
+
+
+def test_a_neighbour_in_the_cut_corner_is_left_out_of_a_mean_as_one_off_the_grid_is():
+    table = dense_table({2025: WEEKS}, lambda year, week, row, col: week + row / 10 + col / 100)
+
+    rows = feature_rows(cubes_by_year(table), [2025], climatology_years=[2025])
+
+    assert len(rows) == len(WEEKS) * 676
+    assert not ((rows["cell_lat"] >= 57.0) & (rows["cell_lon"] >= -55.0)).any()
+    # 56.5N 55.0W: its north and north-east neighbours, 57.0N 55.0W and 57.0N 54.0W, are in
+    # the corner.
+    row = row_of(rows, 2025, 12, 27, 11)
+    around = [(26, 10), (26, 11), (26, 12), (27, 10), (27, 12), (28, 10)]
+    assert row["neighbours_rate"] == pytest.approx(
+        12 + sum(r / 10 + c / 100 for r, c in around) / 6
+    )
+    assert row["north_rate"] == pytest.approx(12 + 2.8 + 0.10)
+    # 60.5N 56.0W: no cell north of it on the grid and none east of it in the region.
+    row = row_of(rows, 2025, 12, 35, 10)
+    around = [(34, 9), (34, 10), (35, 9)]
+    assert row["neighbours_rate"] == pytest.approx(
+        12 + sum(r / 10 + c / 100 for r, c in around) / 3
+    )
+    assert np.isnan(row["north_rate"])
+    # The region mean is over the region's cells.
+    assert row["region_rate"] == pytest.approx(
+        12 + REGION_ROWS.mean() / 10 + REGION_COLS.mean() / 100
+    )
 
 
 def test_F6_changing_later_weeks_does_not_change_a_rows_features():

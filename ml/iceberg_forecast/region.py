@@ -1,5 +1,11 @@
-"""The ocean the forecast covers, 43N to 61N, 66W to 45W, which leaves out Cape Farewell, the
-grid of cells cut from it, and the ISO weeks the counts are kept by."""
+"""The ocean the forecast covers, the grid of cells cut from it, and the ISO weeks the counts
+are kept by.
+
+The fetch extracts the box 43N to 61N, 66W to 45W, which leaves out Cape Farewell. The forecast
+region is that box without its north-east corner, the cells whose south edge is at or north of
+57N and whose west edge is at or east of 55W: south-west Greenland's coastal ice, which the
+owner put out of scope.
+"""
 
 from __future__ import annotations
 
@@ -35,34 +41,57 @@ class Box:
         return shapely.box(self.west, self.south, self.east, self.north)
 
 
-REGION = Box(south=43.0, north=61.0, west=-66.0, east=-45.0)
+# The box the fetch extracts.
+FETCH_BOX = Box(south=43.0, north=61.0, west=-66.0, east=-45.0)
+# South-west Greenland's coastal ice, out of the forecast region. Its south and west edges lie
+# on cell edges, so every cell is wholly in it or wholly out of it.
+GREENLAND_CORNER = Box(south=57.0, north=FETCH_BOX.north, west=-55.0, east=FETCH_BOX.east)
 
 
-# The forecast's grid: boxes 0.5 degrees of latitude by 1.0 degree of longitude, cut from
-# REGION and identified by their south-west corner. Both sizes are powers of two, so every
-# corner is exact in binary floating point and serves as a key.
+# The grid: boxes 0.5 degrees of latitude by 1.0 degree of longitude, cut from FETCH_BOX and
+# identified by their south-west corner. Both sizes are powers of two, so every corner is exact
+# in binary floating point and serves as a key.
 CELL_HEIGHT_DEG = 0.5
 CELL_WIDTH_DEG = 1.0
-GRID_ROWS = round((REGION.north - REGION.south) / CELL_HEIGHT_DEG)
-GRID_COLS = round((REGION.east - REGION.west) / CELL_WIDTH_DEG)
+GRID_ROWS = round((FETCH_BOX.north - FETCH_BOX.south) / CELL_HEIGHT_DEG)
+GRID_COLS = round((FETCH_BOX.east - FETCH_BOX.west) / CELL_WIDTH_DEG)
 
 
 def cell_row(lat: npt.ArrayLike) -> npt.NDArray[np.int64]:
-    """The grid row of each latitude in the region, 0 at its south edge."""
-    return np.floor((np.asarray(lat) - REGION.south) / CELL_HEIGHT_DEG).astype(np.int64)
+    """The grid row of each latitude in the box, 0 at its south edge."""
+    return np.floor((np.asarray(lat) - FETCH_BOX.south) / CELL_HEIGHT_DEG).astype(np.int64)
 
 
 def cell_col(lon: npt.ArrayLike) -> npt.NDArray[np.int64]:
-    """The grid column of each longitude in the region, 0 at its west edge."""
-    return np.floor((np.asarray(lon) - REGION.west) / CELL_WIDTH_DEG).astype(np.int64)
+    """The grid column of each longitude in the box, 0 at its west edge."""
+    return np.floor((np.asarray(lon) - FETCH_BOX.west) / CELL_WIDTH_DEG).astype(np.int64)
 
 
 def cell_south(row: npt.ArrayLike) -> npt.NDArray[np.float64]:
-    return REGION.south + np.asarray(row) * CELL_HEIGHT_DEG
+    return FETCH_BOX.south + np.asarray(row) * CELL_HEIGHT_DEG
 
 
 def cell_west(col: npt.ArrayLike) -> npt.NDArray[np.float64]:
-    return REGION.west + np.asarray(col) * CELL_WIDTH_DEG
+    return FETCH_BOX.west + np.asarray(col) * CELL_WIDTH_DEG
+
+
+def in_region(lat: npt.ArrayLike, lon: npt.ArrayLike) -> npt.NDArray[np.bool_]:
+    """Whether each point lies in the forecast region: in the box and not in the corner."""
+    return FETCH_BOX.contains(lat, lon) & ~GREENLAND_CORNER.contains(lat, lon)
+
+
+def _region_mask() -> npt.NDArray[np.bool_]:
+    rows, cols = np.indices((GRID_ROWS, GRID_COLS))
+    # A cell's south-west corner lies in the corner exactly when the whole cell does.
+    mask = in_region(cell_south(rows), cell_west(cols))
+    mask.flags.writeable = False
+    return mask
+
+
+# Whether each cell of the grid, indexed (row, col), is in the forecast region.
+REGION_MASK = _region_mask()
+# The rows and columns of the region's cells, in row-major order.
+REGION_ROWS, REGION_COLS = np.nonzero(REGION_MASK)
 
 
 def cell_name(row: int, col: int) -> str:
@@ -70,10 +99,8 @@ def cell_name(row: int, col: int) -> str:
     return f"{float(cell_south(row)):.1f}N {-float(cell_west(col)):.1f}W"
 
 
-def cell_boxes() -> npt.NDArray[np.object_]:
-    """Every cell's box as a polygon, in row-major order: cell (row, col) is at
-    `row * GRID_COLS + col`."""
-    rows, cols = np.divmod(np.arange(GRID_ROWS * GRID_COLS), GRID_COLS)
+def cell_boxes(rows: npt.ArrayLike, cols: npt.ArrayLike) -> npt.NDArray[np.object_]:
+    """The box of each given cell, as a polygon."""
     south, west = cell_south(rows), cell_west(cols)
     return shapely.box(west, south, west + CELL_WIDTH_DEG, south + CELL_HEIGHT_DEG)
 

@@ -1,11 +1,21 @@
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 from forecast_data import dense_table
 
 from iceberg_forecast.features import cubes_by_year, feature_names, feature_rows
 from iceberg_forecast.split import SPLIT
-from iceberg_forecast.train import RUNS, Settings, find_active_cells, fit_run, scores
+from iceberg_forecast.table import TABLE_SCHEMA
+from iceberg_forecast.train import (
+    RUNS,
+    Settings,
+    find_active_cells,
+    fit_run,
+    read_table,
+    scores,
+)
 
 WEEKS = range(10, 16)
 YEARS = range(2020, 2027)
@@ -140,3 +150,18 @@ def test_F6_a_row_exists_only_when_next_weeks_rate_is_known():
         and not np.isnan(rate.get((key[0], key[1] + 1, key[2]), np.nan))
     ]
     assert result.refit_rows == len(with_label)
+
+
+def test_a_table_with_cells_of_the_cut_corner_is_refused(tmp_path):
+    table = dense_table({2025: [10]}, lambda *_: 1.0)
+    corner = table.iloc[[0]].assign(cell="57.0N 55.0W", cell_lat=57.0, cell_lon=-55.0)
+    path = tmp_path / "cell_weeks_all_detections.parquet"
+    pq.write_table(
+        pa.Table.from_pandas(pd.concat([table, corner]), schema=TABLE_SCHEMA, preserve_index=False),
+        path,
+    )
+
+    with pytest.raises(SystemExit) as error:
+        read_table(path)
+
+    assert "1 rows of cells outside the forecast region" in str(error.value)

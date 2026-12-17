@@ -2,7 +2,7 @@
 
 In the world, bergs drift one cell south a week: next week's rate in a cell is this week's
 rate in the cell to its north, and new bergs enter along the northern edge. Every week one
-pass images the whole region.
+pass images the whole fetch box, and bergs lie in the south-west Greenland corner too.
 """
 
 import json
@@ -20,9 +20,11 @@ from iceberg_forecast.raw import DETECTIONS_SCHEMA
 from iceberg_forecast.region import (
     CELL_HEIGHT_DEG,
     CELL_WIDTH_DEG,
+    FETCH_BOX,
     GRID_COLS,
     GRID_ROWS,
-    REGION,
+    REGION_COLS,
+    REGION_ROWS,
     Week,
     cell_name,
     cell_south,
@@ -98,7 +100,7 @@ def world(tmp_path_factory):
             imaged = pd.Timestamp(week.start + timedelta(days=2, hours=12))
             detections, frames = by_month[imaged.month]
             detections.append(bergs(random, year, imaged, row_counts))
-            frames[imaged.to_pydatetime()] = REGION.polygon
+            frames[imaged.to_pydatetime()] = FETCH_BOX.polygon
         windows = {
             2: [(f"{year}01250900", f"{year}02280900")],
             3: [(f"{year}02280900", f"{year}03310900")],
@@ -122,7 +124,7 @@ def world(tmp_path_factory):
     return out, counts_by_year
 
 
-def test_table_counts_every_berg_of_every_cell_and_week(world):
+def test_table_counts_every_berg_of_every_cell_of_the_region_and_week(world):
     out, counts_by_year = world
 
     cell_weeks = pq.read_table(out / "table" / "cell_weeks_all_detections.parquet").to_pandas()
@@ -130,11 +132,8 @@ def test_table_counts_every_berg_of_every_cell_and_week(world):
     expected = []
     for year, (weeks, counts) in counts_by_year.items():
         for week, row_counts in zip(weeks, counts, strict=True):
-            for row in range(GRID_ROWS):
-                for col in range(GRID_COLS):
-                    expected.append(
-                        (cell_name(row, col), year, week.iso_week, float(row_counts[row]))
-                    )
+            for row, col in zip(REGION_ROWS, REGION_COLS, strict=True):
+                expected.append((cell_name(row, col), year, week.iso_week, float(row_counts[row])))
     expected = pd.DataFrame(expected, columns=["cell", "iso_year", "iso_week", "rate"])
     merged = expected.merge(
         cell_weeks, on=["cell", "iso_year", "iso_week"], suffixes=("", "_table")
@@ -178,7 +177,7 @@ def test_predict_forecasts_the_week_after_the_table_from_the_cell_to_the_north(w
         "forecast_rate",
         "this_week_rate",
     ]
-    assert len(forecast) == GRID_ROWS * GRID_COLS
+    assert len(forecast) == len(REGION_ROWS) == 676
     assert (forecast["forecast_rate"] >= 0).all()
     by_cell = forecast.set_index("cell")
     last = counts[-1]

@@ -17,7 +17,7 @@ import shapely
 from iceberg_forecast.cleaning import EARTH_RADIUS_M
 from iceberg_forecast.fetch import Month, month_files
 from iceberg_forecast.raw import DETECTIONS_SCHEMA, FRAMES_SCHEMA
-from iceberg_forecast.region import GRID_COLS, GRID_ROWS, cell_name, cell_south, cell_west
+from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name, cell_south, cell_west
 from iceberg_forecast.table import TABLE_SCHEMA
 
 METRES_PER_DEGREE = EARTH_RADIUS_M * math.pi / 180
@@ -103,27 +103,27 @@ def dense_table(
     rate: Callable[[int, int, int, int], float],
     looks: float = 1.0,
 ) -> pd.DataFrame:
-    """A cell-week table holding every cell of the given weeks. `rate(year, week, row, col)`
-    gives each rate; a NaN rate is a cell not imaged that week (no looks, no dots)."""
+    """A cell-week table holding every cell of the forecast region in the given weeks, as the
+    table step writes it. `rate(year, week, row, col)` gives each rate; a NaN rate is a cell
+    not imaged that week (no looks, no dots)."""
     rows = []
     for year, weeks in weeks_by_year.items():
         for week in weeks:
-            for row in range(GRID_ROWS):
-                for col in range(GRID_COLS):
-                    value = rate(year, week, row, col)
-                    imaged = not np.isnan(value)
-                    rows.append(
-                        {
-                            "cell": cell_name(row, col),
-                            "cell_lat": float(cell_south(row)),
-                            "cell_lon": float(cell_west(col)),
-                            "iso_year": year,
-                            "iso_week": week,
-                            "looks": looks if imaged else 0.0,
-                            "dots": round(value * looks) if imaged else 0,
-                            "rate": value if imaged else None,
-                            "icedist_median_km": 40.0 if imaged and value > 0 else None,
-                            "ice_edge_share": 0.25 if imaged and value > 0 else None,
-                        }
-                    )
+            for row, col in zip(REGION_ROWS.tolist(), REGION_COLS.tolist(), strict=True):
+                value = rate(year, week, row, col)
+                imaged = not np.isnan(value)
+                rows.append(
+                    {
+                        "cell": cell_name(row, col),
+                        "cell_lat": float(cell_south(row)),
+                        "cell_lon": float(cell_west(col)),
+                        "iso_year": year,
+                        "iso_week": week,
+                        "looks": looks if imaged else 0.0,
+                        "dots": round(value * looks) if imaged else 0,
+                        "rate": value if imaged else None,
+                        "icedist_median_km": 40.0 if imaged and value > 0 else None,
+                        "ice_edge_share": 0.25 if imaged and value > 0 else None,
+                    }
+                )
     return pa.Table.from_pylist(rows, schema=TABLE_SCHEMA).to_pandas()

@@ -125,9 +125,47 @@ def test_rate_is_null_below_half_a_look_and_dots_still_count(tmp_path):
         1,
         pytest.approx(2.0),
     )
-    # Every cell of every used week has a row; a cell no pass imaged has no rate.
-    assert len(table) == 2 * 36 * 21
+    # Every cell of the region in every used week has a row; a cell no pass imaged has no rate.
+    assert len(table) == 2 * 676
     assert table[table["looks"] == 0]["rate"].isna().all()
+
+
+def test_the_table_leaves_out_the_corner_at_or_north_of_57N_and_at_or_east_of_55W(tmp_path):
+    imaged = at("2026-03-04 09:30")
+    write_extracted(
+        tmp_path,
+        Month(2026, 3),
+        [
+            # On the corner's south-west point, on its south edge and on its west edge: in the
+            # corner.
+            Dot(imaged, 57.0, -55.0),
+            Dot(imaged, 57.0, -54.5),
+            Dot(imaged, 57.4, -55.0),
+            # Just south of the south edge and just west of the west edge: in the region.
+            Dot(imaged, 56.9999, -54.5),
+            Dot(imaged, 57.4, -55.0001),
+        ],
+        # One pass over the four cells that meet at 57N 55W.
+        {imaged: shapely.box(-56.0, 56.5, -54.0, 57.5)},
+        [("202603010900", "202603090930")],
+    )
+
+    build(tmp_path, no_targets(tmp_path))
+
+    table = read_table(tmp_path)
+    assert len(table) == 676
+    assert "57.0N 55.0W" not in set(table["cell"])
+    assert not ((table["cell_lat"] >= 57.0) & (table["cell_lon"] >= -55.0)).any()
+    week = Week(2026, 10)
+    for cell in ("56.5N 55.0W", "57.0N 56.0W"):
+        row = cell_week(table, cell, week)
+        assert (row["looks"], row["dots"]) == (pytest.approx(1.0), 1)
+    assert cell_week(table, "56.5N 56.0W", week)["dots"] == 0
+    summary = json.loads((tmp_path / "table" / "summary.json").read_text())
+    assert (summary["region"]["cells"], summary["region"]["cells_left_out"]) == (676, 80)
+    dropped = summary["variants"]["all_detections"]["per_year"]["2026"]["dropped"]
+    assert dropped["outside_region"] == 3
+    assert summary["variants"]["all_detections"]["per_year"]["2026"]["total_dots"] == 2
 
 
 def test_F9_extracted_file_without_a_column_stops_the_table_naming_file_and_column(tmp_path):

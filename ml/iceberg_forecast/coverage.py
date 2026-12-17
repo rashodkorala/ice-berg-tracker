@@ -15,7 +15,13 @@ import numpy as np
 import pandas as pd
 import shapely
 
-from iceberg_forecast.region import CELL_HEIGHT_DEG, CELL_WIDTH_DEG, GRID_COLS, cell_boxes
+from iceberg_forecast.region import (
+    CELL_HEIGHT_DEG,
+    CELL_WIDTH_DEG,
+    REGION_COLS,
+    REGION_ROWS,
+    cell_boxes,
+)
 
 PASS_GAP = timedelta(minutes=20)
 
@@ -37,13 +43,13 @@ def pass_starts(frame_times: pd.Series) -> pd.Series:
 
 
 def pass_looks(frames: pd.DataFrame) -> pd.DataFrame:
-    """Each pass's look at each cell it imaged.
+    """Each pass's look at each cell of the forecast region it imaged.
 
     `frames` has `geometry` (shapely polygons in degrees) and `pass_start`. The result has
     one row per (pass, cell) with a share above zero: `pass_start`, `row`, `col` and `look`,
     the share of the cell's area the pass imaged.
     """
-    boxes = cell_boxes()
+    boxes = cell_boxes(REGION_ROWS, REGION_COLS)
     tree = shapely.STRtree(boxes)
     cell_area = CELL_HEIGHT_DEG * CELL_WIDTH_DEG
     parts: list[pd.DataFrame] = []
@@ -52,9 +58,16 @@ def pass_looks(frames: pd.DataFrame) -> pd.DataFrame:
         candidates = tree.query(footprint, predicate="intersects")
         share = shapely.area(shapely.intersection(footprint, boxes[candidates])) / cell_area
         imaged = share > 0
-        rows, cols = np.divmod(candidates[imaged], GRID_COLS)
+        cells = candidates[imaged]
         parts.append(
-            pd.DataFrame({"pass_start": start, "row": rows, "col": cols, "look": share[imaged]})
+            pd.DataFrame(
+                {
+                    "pass_start": start,
+                    "row": REGION_ROWS[cells],
+                    "col": REGION_COLS[cells],
+                    "look": share[imaged],
+                }
+            )
         )
     if not parts:
         return pd.DataFrame(

@@ -2,6 +2,13 @@
 
 The row of cell `c` and week `t` has features from weeks up to and including `t` of its own
 year, and a climatology from other years; its label is the cell's `rate` in week `t + 1`.
+
+Each year is held as arrays over the whole grid, where a cell that was not imaged, a cell of
+the south-west Greenland corner and a cell off the grid all read as NaN. A mean over cells,
+of neighbours or of the region, is the mean over the cells that read a rate; so a cell next to
+the corner averages its neighbours in the region, as a cell on the box edge averages those on
+the grid, and the feature is NaN when none of them was imaged. Rows exist only for the cells
+of the forecast region.
 """
 
 from __future__ import annotations
@@ -16,6 +23,8 @@ import pandas as pd
 from iceberg_forecast.region import (
     GRID_COLS,
     GRID_ROWS,
+    REGION_COLS,
+    REGION_ROWS,
     cell_col,
     cell_name,
     cell_row,
@@ -70,7 +79,8 @@ class YearCubes:
 
 
 def cubes_by_year(table: pd.DataFrame) -> dict[int, YearCubes]:
-    """The table, which holds every cell of every used week, as arrays per year."""
+    """The table, which holds every cell of the forecast region in every used week, as arrays
+    per year."""
     cubes: dict[int, YearCubes] = {}
     for year, rows in table.groupby("iso_year"):
         first, last = int(rows["iso_week"].min()), int(rows["iso_week"].max())
@@ -112,8 +122,9 @@ def feature_names(with_icedist: bool) -> list[str]:
 def feature_rows(
     cubes: dict[int, YearCubes], years: Collection[int], climatology_years: Collection[int]
 ) -> pd.DataFrame:
-    """One row per cell and week of `years`, with every feature, `label` (the rate in week
-    `t + 1`, null when that week is not imaged or not in the table) and `label_looks`.
+    """One row per cell of the forecast region and week of `years`, with every feature,
+    `label` (the rate in week `t + 1`, null when that week is not imaged or not in the table)
+    and `label_looks`.
 
     The climatology of a row comes from `climatology_years` other than the row's own year
     (rule F7). Rows with a null label are kept, for the forecast of the week after the table.
@@ -121,15 +132,8 @@ def feature_rows(
     parts: list[pd.DataFrame] = []
     for year in sorted(years):
         cube = cubes[year]
-        weeks, rows, cols = np.meshgrid(
-            cube.weeks, np.arange(GRID_ROWS), np.arange(GRID_COLS), indexing="ij"
-        )
         others = [cubes[y] for y in sorted(climatology_years) if y != year and y in cubes]
-        columns = {
-            "iso_year": np.full(weeks.size, year),
-            "iso_week": weeks.ravel(),
-            "row": rows.ravel(),
-            "col": cols.ravel(),
+        by_cell = {
             "rate": cube.rate,
             "rate_lag1": _earlier(cube.rate, 1),
             "rate_lag2": _earlier(cube.rate, 2),
@@ -146,7 +150,22 @@ def feature_rows(
             "label": _later(cube.rate, 1),
             "label_looks": _later(cube.looks, 1),
         }
-        parts.append(pd.DataFrame({name: np.ravel(values) for name, values in columns.items()}))
+        weeks, cells = len(cube.weeks), len(REGION_ROWS)
+        parts.append(
+            pd.DataFrame(
+                {
+                    "iso_year": np.full(weeks * cells, year),
+                    "iso_week": np.repeat(cube.weeks, cells),
+                    "row": np.tile(REGION_ROWS, weeks),
+                    "col": np.tile(REGION_COLS, weeks),
+                    # Each cube read at the region's cells, week by week.
+                    **{
+                        name: values[:, REGION_ROWS, REGION_COLS].ravel()
+                        for name, values in by_cell.items()
+                    },
+                }
+            )
+        )
     frame = pd.concat(parts, ignore_index=True)
     frame["cell"] = [cell_name(r, c) for r, c in zip(frame["row"], frame["col"], strict=True)]
     frame["cell_lat"] = cell_south(frame["row"].to_numpy())

@@ -1,4 +1,4 @@
-"""Read Copernicus Sentinel-1 IW mosaic zips into the region's detections and radar frames.
+"""Read Copernicus Sentinel-1 IW mosaic zips into the fetch box's detections and radar frames.
 
 Each zip holds a point shapefile of detections, `iceberg_point_iw_mosaic_<window>`, and a
 `satcov_poly_iw_mosaic_<window>` shapefile with one or more polygons per radar frame. A
@@ -24,7 +24,7 @@ import pyarrow as pa
 import shapefile
 import shapely
 
-from iceberg_forecast.region import REGION
+from iceberg_forecast.region import FETCH_BOX
 
 logger = logging.getLogger(__name__)
 
@@ -85,11 +85,11 @@ class MosaicFormatError(ValueError):
 
 @dataclass(frozen=True)
 class Mosaic:
-    """What one mosaic zip holds in the region."""
+    """What one mosaic zip holds in the fetch box."""
 
-    # The columns of DETECTIONS_SCHEMA, one row per detection in the region.
+    # The columns of DETECTIONS_SCHEMA, one row per detection in the box.
     detections: pd.DataFrame
-    # Each frame that touches the region, by its time, as the polygonal area it imaged.
+    # Each frame that touches the box, by its time, as the polygonal area it imaged.
     frames: dict[datetime, shapely.Geometry]
 
 
@@ -102,7 +102,7 @@ class MonthExtract:
 
 
 def read_mosaic(zip_path: Path) -> Mosaic:
-    """The detections in the region and the frames touching it, from one mosaic zip.
+    """The detections in the fetch box and the frames touching it, from one mosaic zip.
 
     Raises `MosaicFormatError`, naming the file, when the zip cannot be read or lacks a
     required field (rule F9).
@@ -124,7 +124,7 @@ def read_mosaic(zip_path: Path) -> Mosaic:
 
 
 def extract_month(zip_paths: Iterable[Path]) -> MonthExtract:
-    """The region's detections and frames over a month's mosaics, each once (rule F5).
+    """The fetch box's detections and frames over a month's mosaics, each once (rule F5).
 
     A detection carried by several files is kept from the earliest one, and a frame is the
     union of its polygons over all the files, since later files clip it.
@@ -190,8 +190,8 @@ def _read_detections(zip_path: Path, layer: str) -> pd.DataFrame:
     except (ValueError, TypeError) as exc:
         raise MosaicFormatError(f"{zip_path.name}: unreadable value in {layer}: {exc}") from exc
 
-    in_region = REGION.contains(detections["lat"], detections["lon"])
-    return detections[in_region].reset_index(drop=True)
+    in_box = FETCH_BOX.contains(detections["lat"], detections["lon"])
+    return detections[in_box].reset_index(drop=True)
 
 
 def _ais_km(value: str | float | None) -> float | None:
@@ -205,7 +205,7 @@ def _ais_km(value: str | float | None) -> float | None:
 
 
 def _read_frames(zip_path: Path, layer: str) -> dict[datetime, shapely.Geometry]:
-    region = REGION.polygon
+    box = FETCH_BOX.polygon
     parts: dict[datetime, list[shapely.Geometry]] = defaultdict(list)
     with shapefile.Reader(f"{zip_path}/{layer}.shp") as reader:
         present = {field.name for field in reader.fields[1:]}
@@ -219,7 +219,7 @@ def _read_frames(zip_path: Path, layer: str) -> dict[datetime, shapely.Geometry]
                     f"{zip_path.name}: frame {shape_record.record['date_time']} has no "
                     f"valid outline: {exc}"
                 ) from exc
-            if outline.intersects(region):
+            if outline.intersects(box):
                 parts[frame_time].append(outline)
     return {frame_time: _union(polygons) for frame_time, polygons in parts.items()}
 

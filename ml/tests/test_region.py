@@ -5,21 +5,53 @@ import pandas as pd
 from iceberg_forecast.region import (
     GRID_COLS,
     GRID_ROWS,
+    REGION_COLS,
+    REGION_MASK,
+    REGION_ROWS,
     Week,
     cell_boxes,
     cell_col,
     cell_name,
     cell_row,
+    in_region,
     week_keys,
 )
 
 
-def test_grid_cuts_the_region_into_half_degree_by_one_degree_cells():
+def test_grid_cuts_the_box_into_half_degree_by_one_degree_cells():
     assert (GRID_ROWS, GRID_COLS) == (36, 21)
-    boxes = cell_boxes()
-    assert len(boxes) == 36 * 21
+    boxes = cell_boxes([0, 35], [0, 20])
     assert boxes[0].bounds == (-66.0, 43.0, -65.0, 43.5)
-    assert boxes[-1].bounds == (-46.0, 60.5, -45.0, 61.0)
+    assert boxes[1].bounds == (-46.0, 60.5, -45.0, 61.0)
+
+
+def test_region_leaves_out_the_cells_at_or_north_of_57N_and_at_or_east_of_55W():
+    names = {cell_name(row, col) for row, col in zip(REGION_ROWS, REGION_COLS, strict=True)}
+
+    # 8 rows from 57.0N to 60.5N by 10 columns from 55.0W to 46.0W.
+    assert len(names) == 36 * 21 - 8 * 10 == int(REGION_MASK.sum())
+    assert "57.0N 55.0W" not in names
+    assert "60.5N 46.0W" not in names
+    # Each side of the 57N edge, and each side of the 55W edge.
+    assert "56.5N 55.0W" in names
+    assert "56.5N 46.0W" in names
+    assert "57.0N 56.0W" in names
+    assert "60.5N 56.0W" in names
+
+
+def test_a_point_on_the_corner_edges_is_in_the_corner():
+    lat, lon = zip(
+        (57.0, -55.0),
+        (60.999, -45.001),
+        (56.9999, -55.0),
+        (57.0, -55.0001),
+        (56.9999, -45.001),
+        (60.999, -55.0001),
+        (61.0, -60.0),
+        strict=True,
+    )
+
+    assert in_region(lat, lon).tolist() == [False, False, True, True, True, True, False]
 
 
 def test_a_point_belongs_to_the_cell_whose_south_west_corner_is_at_or_below_it():

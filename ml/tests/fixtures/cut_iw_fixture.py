@@ -25,7 +25,7 @@ from pathlib import Path
 
 import shapefile
 
-from iceberg_forecast.region import REGION
+from iceberg_forecast.region import FETCH_BOX
 
 
 def main(source_zip: Path, keep: int, out_dir: Path) -> Path:
@@ -42,7 +42,7 @@ def main(source_zip: Path, keep: int, out_dir: Path) -> Path:
             out.fields = source.fields[1:]
             for shape_record in source.iterShapeRecords():
                 record = shape_record.record.as_dict()
-                if not REGION.contains(record["lat"], record["lon"]):
+                if not FETCH_BOX.contains(record["lat"], record["lon"]):
                     continue
                 out.shape(shape_record.shape)
                 out.record(**record)

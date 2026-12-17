@@ -1,4 +1,4 @@
-"""Download Copernicus Sentinel-1 IW mosaics month by month and keep only the region.
+"""Download Copernicus Sentinel-1 IW mosaics month by month and keep only the fetch box.
 
     uv run python -m iceberg_forecast.fetch --years 2020-2026 --months 2-8
 

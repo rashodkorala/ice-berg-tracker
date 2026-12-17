@@ -1,5 +1,5 @@
-"""Turn the extracted months into the cell-week table: how often each cell was imaged each week
-and how many bergs it held.
+"""Turn the extracted months into the cell-week table: how often each cell of the forecast region
+was imaged each week and how many bergs it held.
 
     uv run python -m iceberg_forecast.table
 
@@ -15,7 +15,7 @@ import json
 import logging
 import time
 from collections.abc import Callable, Collection, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
 from functools import partial
@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
@@ -31,14 +32,18 @@ from iceberg_forecast import cleaning
 from iceberg_forecast.coverage import SIMPLIFY_TOLERANCE_DEG, pass_looks, pass_starts
 from iceberg_forecast.fetch import DEFAULT_OUT
 from iceberg_forecast.region import (
-    GRID_COLS,
-    GRID_ROWS,
+    FETCH_BOX,
+    GREENLAND_CORNER,
+    REGION_COLS,
+    REGION_MASK,
+    REGION_ROWS,
     Week,
     cell_col,
     cell_name,
     cell_row,
     cell_south,
     cell_west,
+    in_region,
     week_keys,
 )
 from iceberg_forecast.sources import (
@@ -67,6 +72,8 @@ class Variant(StrEnum):
 class Dropped(StrEnum):
     """Why a detection is not counted, by the first rule that drops it."""
 
+    # In the fetch box but in the south-west Greenland corner the forecast leaves out.
+    OUTSIDE_REGION = "outside_region"
     NO_FRAME = "no_frame"
     SHIP = "F1_ship"
     FIXED_TARGET = "F4_fixed_target"
@@ -123,10 +130,11 @@ def clean_detections(
     fixed_targets: Sequence[FixedTarget],
     spot_years: Collection[int],
 ) -> CleanDetections:
-    """Apply F1, F4, F2 and F3 in that order, each to what the ones before it kept.
+    """Drop detections outside the forecast region and those without a frame, then apply F1,
+    F4, F2 and F3 in that order, each to what the ones before it kept.
 
     `frames` has `frame_time` and `pass_start`. A detection whose time matches no frame has no
-    pass and no look, so it is not counted either. Fixed spots (F3) are found among the kept
+    pass and no look, so it is not counted. Fixed spots (F3) are found among the kept
     detections of `spot_years` only, so a year left out of them cannot change which
     detections of the others are dropped (rule F7), and are dropped in every year.
     """
@@ -138,13 +146,16 @@ def clean_detections(
     out["row"] = cell_row(out["lat"])
     out["col"] = cell_col(out["lon"])
     out["dropped"] = pd.Series(pd.NA, index=out.index, dtype="string")
-    out.loc[out["pass_start"].isna(), "dropped"] = Dropped.NO_FRAME
 
-    def drop(rule: Dropped, keep: Callable[[pd.DataFrame], pd.Series]) -> pd.DataFrame:
+    def drop(
+        rule: Dropped, keep: Callable[[pd.DataFrame], pd.Series | npt.NDArray[np.bool_]]
+    ) -> pd.DataFrame:
         counted = out[out["dropped"].isna()]
         out.loc[counted.index[~keep(counted)], "dropped"] = rule
         return out[out["dropped"].isna()]
 
+    drop(Dropped.OUTSIDE_REGION, lambda kept: in_region(kept["lat"], kept["lon"]))
+    drop(Dropped.NO_FRAME, lambda kept: kept["pass_start"].notna())
     drop(Dropped.SHIP, cleaning.keep_not_ships)
     drop(
         Dropped.FIXED_TARGET, partial(cleaning.keep_away_from_fixed_targets, targets=fixed_targets)
@@ -166,7 +177,7 @@ def counted_detections(clean: CleanDetections, variant: Variant) -> pd.DataFrame
 def cell_week_table(
     counted: pd.DataFrame, looks: pd.DataFrame, weeks: Sequence[Week]
 ) -> pd.DataFrame:
-    """One row per cell and used week, in TABLE_SCHEMA.
+    """One row per cell of the forecast region and used week, in TABLE_SCHEMA.
 
     `counted` holds the counted detections with `iso_year`, `iso_week`, `row`, `col`; `looks`
     holds each pass's look at each cell with `pass_start`, `row`, `col`, `look`.
@@ -176,8 +187,7 @@ def cell_week_table(
         [
             (week.iso_year, week.iso_week, row, col)
             for week in weeks
-            for row in range(GRID_ROWS)
-            for col in range(GRID_COLS)
+            for row, col in zip(REGION_ROWS.tolist(), REGION_COLS.tolist(), strict=True)
         ],
         names=key,
     )
@@ -285,12 +295,23 @@ def build(out_dir: Path, fixed_targets_path: Path) -> None:
     clean = clean_detections(
         extracts.detections, frames, read_fixed_targets(fixed_targets_path), SPLIT.known_years
     )
+    logger.info(
+        "%d of %d detections lie in the corner left out of the forecast region",
+        int((clean.detections["dropped"] == Dropped.OUTSIDE_REGION).sum()),
+        len(clean.detections),
+    )
     table_dir = out_dir / "table"
     table_dir.mkdir(parents=True, exist_ok=True)
     summary: dict[str, Any] = {
         "windows": {
             str(year): {"start": window.start.isoformat(), "end": window.end.isoformat()}
             for year, window in sorted(extracts.windows.items())
+        },
+        "region": {
+            "fetch_box": asdict(FETCH_BOX),
+            "left_out": asdict(GREENLAND_CORNER),
+            "cells": int(REGION_MASK.sum()),
+            "cells_left_out": int(REGION_MASK.size - REGION_MASK.sum()),
         },
         "detector_change": DETECTOR_CHANGE.isoformat(),
         "fixed_spots": clean.fixed_spots,
