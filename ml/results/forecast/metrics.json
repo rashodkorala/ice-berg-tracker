@@ -1,48 +1,10 @@
 {
   "spec": "docs/plans/2026-12-16-density-forecast.md",
-  "icedist_features": "used",
-  "settings_grid": [
-    {
-      "learning_rate": 0.05,
-      "max_depth": 3,
-      "max_iter": 100
-    },
-    {
-      "learning_rate": 0.05,
-      "max_depth": 3,
-      "max_iter": 300
-    },
-    {
-      "learning_rate": 0.05,
-      "max_depth": 6,
-      "max_iter": 100
-    },
-    {
-      "learning_rate": 0.05,
-      "max_depth": 6,
-      "max_iter": 300
-    },
-    {
-      "learning_rate": 0.1,
-      "max_depth": 3,
-      "max_iter": 100
-    },
-    {
-      "learning_rate": 0.1,
-      "max_depth": 3,
-      "max_iter": 300
-    },
-    {
-      "learning_rate": 0.1,
-      "max_depth": 6,
-      "max_iter": 100
-    },
-    {
-      "learning_rate": 0.1,
-      "max_depth": 6,
-      "max_iter": 300
-    }
-  ],
+  "score_year": 2026,
+  "procedure": {
+    "name": "shrunk_persistence",
+    "description": "a x this week's rate + (1 - a) x the climatology, with the weight a chosen leave one year out over the fitting years by squared error; no model"
+  },
   "baselines": [
     "persistence",
     "climatology",
@@ -63,715 +25,721 @@
       2024
     ],
     "min_dots": 20,
-    "cells": 189
+    "cells": 185
   },
   "runs": {
     "main": {
       "variant": "all_detections",
-      "train_years": [
+      "procedure": "shrunk_persistence",
+      "fitting_years": [
         2020,
         2021,
         2022,
         2023,
-        2024
+        2024,
+        2025
       ],
-      "select_year": 2025,
       "score_year": 2026,
-      "features": [
-        "rate",
-        "rate_lag1",
-        "rate_lag2",
-        "looks",
-        "neighbours_rate",
-        "north_rate",
-        "north_rate_lag1",
-        "south_rate",
-        "region_rate",
-        "season_region_rate",
-        "iso_week",
-        "cell_lat",
-        "cell_lon",
-        "climatology_rate",
-        "icedist_median_km",
-        "ice_edge_share"
-      ],
-      "settings_picked": {
-        "learning_rate": 0.05,
-        "max_depth": 3,
-        "max_iter": 100
+      "settings_chosen": {
+        "weight": 0.4709389727074108
       },
-      "selection_poisson_deviance": [
-        {
-          "learning_rate": 0.05,
-          "max_depth": 3,
-          "max_iter": 100,
-          "poisson_deviance": 2.8739
-        },
-        {
-          "learning_rate": 0.05,
-          "max_depth": 3,
-          "max_iter": 300,
-          "poisson_deviance": 3.3959
-        },
-        {
-          "learning_rate": 0.05,
-          "max_depth": 6,
-          "max_iter": 100,
-          "poisson_deviance": 2.8797
-        },
-        {
-          "learning_rate": 0.05,
-          "max_depth": 6,
-          "max_iter": 300,
-          "poisson_deviance": 3.8562
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 3,
-          "max_iter": 100,
-          "poisson_deviance": 3.2977
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 3,
-          "max_iter": 300,
-          "poisson_deviance": 3.9405
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 6,
-          "max_iter": 100,
-          "poisson_deviance": 3.5646
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 6,
-          "max_iter": 300,
-          "poisson_deviance": 4.5327
-        }
-      ],
-      "forecast_cap": 369.0175,
       "rows": {
-        "train": 46447,
-        "select": 9379,
-        "refit": 57630,
-        "scored": 12318,
-        "scored_active": 4781,
-        "scored_capped": 0,
-        "climatology_from_region": 274
+        "fitted": 54326,
+        "scored": 10645,
+        "scored_active": 4675
       },
       "scores": {
         "all_rows": {
-          "rows": 12318,
+          "rows": 10645,
           "model": {
-            "mae": 0.7969,
-            "rmse": 3.6023,
-            "poisson_deviance": 1.4476
+            "mae": 0.8754,
+            "rmse": 3.1861,
+            "poisson_deviance": 1.6822
           },
           "persistence": {
-            "mae": 0.6565,
-            "rmse": 2.8388,
-            "poisson_deviance": 2.1697
+            "mae": 0.6406,
+            "rmse": 2.7347,
+            "poisson_deviance": 2.1898
           },
           "climatology": {
-            "mae": 1.1606,
-            "rmse": 4.5834,
-            "poisson_deviance": 2.4225
+            "mae": 1.2367,
+            "rmse": 4.7993,
+            "poisson_deviance": 2.4931
           },
           "zero": {
-            "mae": 0.6567,
-            "rmse": 3.1957,
-            "poisson_deviance": 7.4937
+            "mae": 0.6478,
+            "rmse": 3.1379,
+            "poisson_deviance": 7.3407
           },
           "skill_vs_persistence": {
-            "mae": -0.2139,
-            "rmse": -0.269,
-            "poisson_deviance": 0.3328
+            "mae": -0.3665,
+            "rmse": -0.1651,
+            "poisson_deviance": 0.2318
           },
           "skill_vs_climatology": {
-            "mae": 0.3133,
-            "rmse": 0.2141,
-            "poisson_deviance": 0.4024
+            "mae": 0.2922,
+            "rmse": 0.3361,
+            "poisson_deviance": 0.3253
           },
           "skill_vs_zero": {
-            "mae": -0.2135,
-            "rmse": -0.1273,
-            "poisson_deviance": 0.8068
+            "mae": -0.3512,
+            "rmse": -0.0153,
+            "poisson_deviance": 0.7708
+          },
+          "lowest": {
+            "mae": "persistence",
+            "rmse": "persistence",
+            "poisson_deviance": "model"
           }
         },
         "active_cells": {
-          "rows": 4781,
+          "rows": 4675,
           "model": {
-            "mae": 1.4347,
-            "rmse": 5.1059,
-            "poisson_deviance": 2.5209
+            "mae": 1.7237,
+            "rmse": 4.5611,
+            "poisson_deviance": 3.111
           },
           "persistence": {
-            "mae": 1.1934,
-            "rmse": 3.8308,
-            "poisson_deviance": 3.8616
+            "mae": 1.1851,
+            "rmse": 3.8112,
+            "poisson_deviance": 3.8797
           },
           "climatology": {
-            "mae": 2.4902,
-            "rmse": 6.903,
-            "poisson_deviance": 4.8143
+            "mae": 2.5133,
+            "rmse": 6.9572,
+            "poisson_deviance": 4.8695
           },
           "zero": {
-            "mae": 1.2352,
-            "rmse": 4.3669,
-            "poisson_deviance": 14.1198
+            "mae": 1.2257,
+            "rmse": 4.3504,
+            "poisson_deviance": 13.9968
           },
           "skill_vs_persistence": {
-            "mae": -0.2022,
-            "rmse": -0.3329,
-            "poisson_deviance": 0.3472
+            "mae": -0.4545,
+            "rmse": -0.1968,
+            "poisson_deviance": 0.1981
           },
           "skill_vs_climatology": {
-            "mae": 0.4238,
-            "rmse": 0.2603,
-            "poisson_deviance": 0.4764
+            "mae": 0.3142,
+            "rmse": 0.3444,
+            "poisson_deviance": 0.3611
           },
           "skill_vs_zero": {
-            "mae": -0.1615,
-            "rmse": -0.1692,
-            "poisson_deviance": 0.8215
+            "mae": -0.4063,
+            "rmse": -0.0484,
+            "poisson_deviance": 0.7777
+          },
+          "lowest": {
+            "mae": "persistence",
+            "rmse": "persistence",
+            "poisson_deviance": "model"
           }
         }
       },
       "scores_by_month": {
         "all_rows": {
           "2": {
-            "rows": 1302,
+            "rows": 1104,
             "model": {
-              "mae": 0.1263,
-              "rmse": 0.3488,
-              "poisson_deviance": 0.3566
+              "mae": 0.3542,
+              "rmse": 1.0647,
+              "poisson_deviance": 0.8428
             },
             "persistence": {
-              "mae": 0.102,
-              "rmse": 0.4247,
-              "poisson_deviance": 0.5112
+              "mae": 0.1075,
+              "rmse": 0.4447,
+              "poisson_deviance": 0.5283
             },
             "climatology": {
-              "mae": 0.5358,
-              "rmse": 1.7862,
-              "poisson_deviance": 1.219
+              "mae": 0.5881,
+              "rmse": 1.9322,
+              "poisson_deviance": 1.3164
             },
             "zero": {
-              "mae": 0.0696,
-              "rmse": 0.3645,
-              "poisson_deviance": 0.5646
+              "mae": 0.0728,
+              "rmse": 0.3794,
+              "poisson_deviance": 0.5929
             },
             "skill_vs_persistence": {
-              "mae": -0.2381,
-              "rmse": 0.1787,
-              "poisson_deviance": 0.3024
+              "mae": -2.2954,
+              "rmse": -1.3941,
+              "poisson_deviance": -0.5955
             },
             "skill_vs_climatology": {
-              "mae": 0.7643,
-              "rmse": 0.8047,
-              "poisson_deviance": 0.7074
+              "mae": 0.3977,
+              "rmse": 0.449,
+              "poisson_deviance": 0.3597
             },
             "skill_vs_zero": {
-              "mae": -0.8136,
-              "rmse": 0.0431,
-              "poisson_deviance": 0.3684
+              "mae": -3.8652,
+              "rmse": -1.8067,
+              "poisson_deviance": -0.4216
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "persistence"
             }
           },
           "3": {
-            "rows": 1374,
+            "rows": 1166,
             "model": {
-              "mae": 0.1442,
-              "rmse": 0.3796,
-              "poisson_deviance": 0.4571
+              "mae": 0.4279,
+              "rmse": 1.1289,
+              "poisson_deviance": 1.178
             },
             "persistence": {
-              "mae": 0.127,
-              "rmse": 0.5457,
-              "poisson_deviance": 0.6617
+              "mae": 0.1412,
+              "rmse": 0.5808,
+              "poisson_deviance": 0.7446
             },
             "climatology": {
-              "mae": 0.639,
-              "rmse": 1.852,
-              "poisson_deviance": 1.5557
+              "mae": 0.6917,
+              "rmse": 1.9989,
+              "poisson_deviance": 1.7048
             },
             "zero": {
-              "mae": 0.0731,
-              "rmse": 0.3657,
-              "poisson_deviance": 0.5922
+              "mae": 0.0837,
+              "rmse": 0.3925,
+              "poisson_deviance": 0.6746
             },
             "skill_vs_persistence": {
-              "mae": -0.1353,
-              "rmse": 0.3044,
-              "poisson_deviance": 0.3092
+              "mae": -2.0313,
+              "rmse": -0.9437,
+              "poisson_deviance": -0.5821
             },
             "skill_vs_climatology": {
-              "mae": 0.7743,
-              "rmse": 0.795,
-              "poisson_deviance": 0.7062
+              "mae": 0.3814,
+              "rmse": 0.4353,
+              "poisson_deviance": 0.309
             },
             "skill_vs_zero": {
-              "mae": -0.9731,
-              "rmse": -0.0378,
-              "poisson_deviance": 0.2281
+              "mae": -4.115,
+              "rmse": -1.8763,
+              "poisson_deviance": -0.7462
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "zero"
             }
           },
           "4": {
-            "rows": 2298,
+            "rows": 1957,
             "model": {
-              "mae": 0.4336,
-              "rmse": 1.1336,
-              "poisson_deviance": 1.0657
+              "mae": 0.6925,
+              "rmse": 1.716,
+              "poisson_deviance": 1.5366
             },
             "persistence": {
-              "mae": 0.3928,
-              "rmse": 1.1694,
-              "poisson_deviance": 1.8727
+              "mae": 0.4027,
+              "rmse": 1.1984,
+              "poisson_deviance": 1.9323
             },
             "climatology": {
-              "mae": 0.9764,
-              "rmse": 2.7236,
-              "poisson_deviance": 2.2703
+              "mae": 1.0634,
+              "rmse": 2.8915,
+              "poisson_deviance": 2.3362
             },
             "zero": {
-              "mae": 0.362,
-              "rmse": 1.2629,
-              "poisson_deviance": 3.4371
+              "mae": 0.3602,
+              "rmse": 1.2689,
+              "poisson_deviance": 3.4153
             },
             "skill_vs_persistence": {
-              "mae": -0.1038,
-              "rmse": 0.0306,
-              "poisson_deviance": 0.4309
+              "mae": -0.7198,
+              "rmse": -0.432,
+              "poisson_deviance": 0.2048
             },
             "skill_vs_climatology": {
-              "mae": 0.5559,
-              "rmse": 0.5838,
-              "poisson_deviance": 0.5306
+              "mae": 0.3488,
+              "rmse": 0.4065,
+              "poisson_deviance": 0.3423
             },
             "skill_vs_zero": {
-              "mae": -0.1978,
-              "rmse": 0.1024,
-              "poisson_deviance": 0.6899
+              "mae": -0.9224,
+              "rmse": -0.3523,
+              "poisson_deviance": 0.5501
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "persistence",
+              "poisson_deviance": "model"
             }
           },
           "5": {
-            "rows": 1882,
+            "rows": 1604,
             "model": {
-              "mae": 1.1836,
-              "rmse": 3.4985,
-              "poisson_deviance": 2.1017
+              "mae": 0.978,
+              "rmse": 2.7735,
+              "poisson_deviance": 1.9772
             },
             "persistence": {
-              "mae": 1.0166,
-              "rmse": 3.0362,
-              "poisson_deviance": 3.7825
+              "mae": 0.9497,
+              "rmse": 2.8935,
+              "poisson_deviance": 3.8101
             },
             "climatology": {
-              "mae": 1.1831,
-              "rmse": 3.4756,
-              "poisson_deviance": 2.6416
+              "mae": 1.1754,
+              "rmse": 3.4547,
+              "poisson_deviance": 2.394
             },
             "zero": {
-              "mae": 1.1699,
-              "rmse": 3.9001,
-              "poisson_deviance": 13.2525
+              "mae": 1.1215,
+              "rmse": 3.8094,
+              "poisson_deviance": 12.6465
             },
             "skill_vs_persistence": {
-              "mae": -0.1643,
-              "rmse": -0.1523,
-              "poisson_deviance": 0.4444
+              "mae": -0.0298,
+              "rmse": 0.0415,
+              "poisson_deviance": 0.4811
             },
             "skill_vs_climatology": {
-              "mae": -0.0005,
-              "rmse": -0.0066,
-              "poisson_deviance": 0.2044
+              "mae": 0.168,
+              "rmse": 0.1972,
+              "poisson_deviance": 0.1741
             },
             "skill_vs_zero": {
-              "mae": -0.0118,
-              "rmse": 0.103,
-              "poisson_deviance": 0.8414
+              "mae": 0.128,
+              "rmse": 0.2719,
+              "poisson_deviance": 0.8437
+            },
+            "lowest": {
+              "mae": "persistence",
+              "rmse": "model",
+              "poisson_deviance": "model"
             }
           },
           "6": {
-            "rows": 1630,
+            "rows": 1409,
             "model": {
-              "mae": 1.8589,
-              "rmse": 5.6661,
-              "poisson_deviance": 3.1047
+              "mae": 1.5822,
+              "rmse": 5.0711,
+              "poisson_deviance": 2.9494
             },
             "persistence": {
-              "mae": 1.5451,
-              "rmse": 5.2245,
-              "poisson_deviance": 4.6849
+              "mae": 1.4275,
+              "rmse": 5.0042,
+              "poisson_deviance": 4.5551
             },
             "climatology": {
-              "mae": 2.1042,
-              "rmse": 6.8659,
-              "poisson_deviance": 4.6773
+              "mae": 2.1212,
+              "rmse": 6.9365,
+              "poisson_deviance": 4.706
             },
             "zero": {
-              "mae": 1.8079,
-              "rmse": 6.5133,
-              "poisson_deviance": 22.6412
+              "mae": 1.6706,
+              "rmse": 6.2026,
+              "poisson_deviance": 20.7395
             },
             "skill_vs_persistence": {
-              "mae": -0.203,
-              "rmse": -0.0845,
-              "poisson_deviance": 0.3373
+              "mae": -0.1084,
+              "rmse": -0.0134,
+              "poisson_deviance": 0.3525
             },
             "skill_vs_climatology": {
-              "mae": 0.1166,
-              "rmse": 0.1747,
-              "poisson_deviance": 0.3362
+              "mae": 0.2541,
+              "rmse": 0.2689,
+              "poisson_deviance": 0.3733
             },
             "skill_vs_zero": {
-              "mae": -0.0282,
-              "rmse": 0.1301,
-              "poisson_deviance": 0.8629
+              "mae": 0.0529,
+              "rmse": 0.1824,
+              "poisson_deviance": 0.8578
+            },
+            "lowest": {
+              "mae": "persistence",
+              "rmse": "persistence",
+              "poisson_deviance": "model"
             }
           },
           "7": {
-            "rows": 2008,
+            "rows": 1833,
             "model": {
-              "mae": 1.3022,
-              "rmse": 6.2782,
-              "poisson_deviance": 2.0235
+              "mae": 1.5001,
+              "rmse": 5.1874,
+              "poisson_deviance": 2.2824
             },
             "persistence": {
-              "mae": 0.9334,
-              "rmse": 3.942,
-              "poisson_deviance": 1.9879
+              "mae": 0.9069,
+              "rmse": 3.6997,
+              "poisson_deviance": 1.9423
             },
             "climatology": {
-              "mae": 2.0966,
-              "rmse": 8.0819,
-              "poisson_deviance": 3.4481
+              "mae": 2.2722,
+              "rmse": 8.4548,
+              "poisson_deviance": 3.7042
             },
             "zero": {
-              "mae": 0.7386,
-              "rmse": 3.3053,
-              "poisson_deviance": 8.4223
+              "mae": 0.7875,
+              "rmse": 3.4517,
+              "poisson_deviance": 9.0364
             },
             "skill_vs_persistence": {
-              "mae": -0.3952,
-              "rmse": -0.5926,
-              "poisson_deviance": -0.0179
+              "mae": -0.6541,
+              "rmse": -0.4021,
+              "poisson_deviance": -0.1751
             },
             "skill_vs_climatology": {
-              "mae": 0.3789,
-              "rmse": 0.2232,
-              "poisson_deviance": 0.4131
+              "mae": 0.3398,
+              "rmse": 0.3865,
+              "poisson_deviance": 0.3838
             },
             "skill_vs_zero": {
-              "mae": -0.7631,
-              "rmse": -0.8994,
-              "poisson_deviance": 0.7597
+              "mae": -0.905,
+              "rmse": -0.5028,
+              "poisson_deviance": 0.7474
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "persistence"
             }
           },
           "8": {
-            "rows": 1824,
+            "rows": 1572,
             "model": {
-              "mae": 0.3207,
-              "rmse": 1.054,
-              "poisson_deviance": 0.664
+              "mae": 0.3343,
+              "rmse": 1.0286,
+              "poisson_deviance": 0.6902
             },
             "persistence": {
-              "mae": 0.3127,
-              "rmse": 1.1558,
-              "poisson_deviance": 1.1518
+              "mae": 0.3504,
+              "rmse": 1.2312,
+              "poisson_deviance": 1.2646
             },
             "climatology": {
-              "mae": 0.3346,
-              "rmse": 1.0814,
-              "poisson_deviance": 0.7561
+              "mae": 0.3747,
+              "rmse": 1.1503,
+              "poisson_deviance": 0.8048
             },
             "zero": {
-              "mae": 0.2383,
-              "rmse": 1.0627,
-              "poisson_deviance": 2.2489
+              "mae": 0.2655,
+              "rmse": 1.1293,
+              "poisson_deviance": 2.5105
             },
             "skill_vs_persistence": {
-              "mae": -0.0255,
-              "rmse": 0.0882,
-              "poisson_deviance": 0.4235
+              "mae": 0.0458,
+              "rmse": 0.1646,
+              "poisson_deviance": 0.4542
             },
             "skill_vs_climatology": {
-              "mae": 0.0414,
-              "rmse": 0.0253,
-              "poisson_deviance": 0.1218
+              "mae": 0.1078,
+              "rmse": 0.1058,
+              "poisson_deviance": 0.1424
             },
             "skill_vs_zero": {
-              "mae": -0.3455,
-              "rmse": 0.0082,
-              "poisson_deviance": 0.7047
+              "mae": -0.2595,
+              "rmse": 0.0892,
+              "poisson_deviance": 0.7251
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "model",
+              "poisson_deviance": "model"
             }
           }
         },
         "active_cells": {
           "2": {
-            "rows": 510,
+            "rows": 498,
             "model": {
-              "mae": 0.2046,
-              "rmse": 0.4712,
-              "poisson_deviance": 0.5583
+              "mae": 0.6941,
+              "rmse": 1.5566,
+              "poisson_deviance": 1.515
             },
             "persistence": {
-              "mae": 0.1856,
-              "rmse": 0.593,
-              "poisson_deviance": 0.8589
+              "mae": 0.1891,
+              "rmse": 0.5997,
+              "poisson_deviance": 0.8772
             },
             "climatology": {
-              "mae": 1.1469,
-              "rmse": 2.8177,
-              "poisson_deviance": 2.437
+              "mae": 1.1746,
+              "rmse": 2.8515,
+              "poisson_deviance": 2.4954
             },
             "zero": {
-              "mae": 0.1273,
-              "rmse": 0.4983,
-              "poisson_deviance": 1.0216
+              "mae": 0.1304,
+              "rmse": 0.5043,
+              "poisson_deviance": 1.0457
             },
             "skill_vs_persistence": {
-              "mae": -0.1024,
-              "rmse": 0.2054,
-              "poisson_deviance": 0.35
+              "mae": -2.6713,
+              "rmse": -1.5958,
+              "poisson_deviance": -0.7271
             },
             "skill_vs_climatology": {
-              "mae": 0.8216,
-              "rmse": 0.8328,
-              "poisson_deviance": 0.7709
+              "mae": 0.4091,
+              "rmse": 0.4541,
+              "poisson_deviance": 0.3929
             },
             "skill_vs_zero": {
-              "mae": -0.6071,
-              "rmse": 0.0544,
-              "poisson_deviance": 0.4535
+              "mae": -4.3238,
+              "rmse": -2.087,
+              "poisson_deviance": -0.4488
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "persistence"
             }
           },
           "3": {
-            "rows": 497,
+            "rows": 481,
             "model": {
-              "mae": 0.1727,
-              "rmse": 0.3924,
-              "poisson_deviance": 0.491
+              "mae": 0.8122,
+              "rmse": 1.67,
+              "poisson_deviance": 1.8353
             },
             "persistence": {
-              "mae": 0.1254,
-              "rmse": 0.5907,
-              "poisson_deviance": 0.6388
+              "mae": 0.1296,
+              "rmse": 0.6005,
+              "poisson_deviance": 0.6594
             },
             "climatology": {
-              "mae": 1.3984,
-              "rmse": 3.0139,
-              "poisson_deviance": 2.9779
+              "mae": 1.4362,
+              "rmse": 3.0624,
+              "poisson_deviance": 3.059
             },
             "zero": {
-              "mae": 0.0667,
-              "rmse": 0.3594,
-              "poisson_deviance": 0.55
+              "mae": 0.069,
+              "rmse": 0.3653,
+              "poisson_deviance": 0.5677
             },
             "skill_vs_persistence": {
-              "mae": -0.3775,
-              "rmse": 0.3357,
-              "poisson_deviance": 0.2315
+              "mae": -5.2686,
+              "rmse": -1.781,
+              "poisson_deviance": -1.7832
             },
             "skill_vs_climatology": {
-              "mae": 0.8765,
-              "rmse": 0.8698,
-              "poisson_deviance": 0.8351
+              "mae": 0.4345,
+              "rmse": 0.4547,
+              "poisson_deviance": 0.4
             },
             "skill_vs_zero": {
-              "mae": -1.5879,
-              "rmse": -0.092,
-              "poisson_deviance": 0.1074
+              "mae": -10.777,
+              "rmse": -3.5718,
+              "poisson_deviance": -2.2331
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "zero"
             }
           },
           "4": {
-            "rows": 858,
+            "rows": 838,
             "model": {
-              "mae": 0.728,
-              "rmse": 1.5972,
-              "poisson_deviance": 1.6727
+              "mae": 1.3837,
+              "rmse": 2.5489,
+              "poisson_deviance": 2.772
             },
             "persistence": {
-              "mae": 0.6683,
-              "rmse": 1.6644,
-              "poisson_deviance": 3.2407
+              "mae": 0.6667,
+              "rmse": 1.6726,
+              "poisson_deviance": 3.2368
             },
             "climatology": {
-              "mae": 2.2301,
-              "rmse": 4.3274,
-              "poisson_deviance": 4.4452
+              "mae": 2.2607,
+              "rmse": 4.3741,
+              "poisson_deviance": 4.5159
             },
             "zero": {
-              "mae": 0.6548,
-              "rmse": 1.8098,
-              "poisson_deviance": 6.3607
+              "mae": 0.6501,
+              "rmse": 1.8154,
+              "poisson_deviance": 6.3286
             },
             "skill_vs_persistence": {
-              "mae": -0.0893,
-              "rmse": 0.0404,
-              "poisson_deviance": 0.4838
+              "mae": -1.0756,
+              "rmse": -0.5239,
+              "poisson_deviance": 0.1436
             },
             "skill_vs_climatology": {
-              "mae": 0.6736,
-              "rmse": 0.6309,
-              "poisson_deviance": 0.6237
+              "mae": 0.3879,
+              "rmse": 0.4173,
+              "poisson_deviance": 0.3862
             },
             "skill_vs_zero": {
-              "mae": -0.1117,
-              "rmse": 0.1175,
-              "poisson_deviance": 0.737
+              "mae": -1.1285,
+              "rmse": -0.4041,
+              "poisson_deviance": 0.562
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "persistence",
+              "poisson_deviance": "model"
             }
           },
           "5": {
-            "rows": 739,
+            "rows": 723,
             "model": {
-              "mae": 2.2049,
-              "rmse": 4.9133,
-              "poisson_deviance": 3.8795
+              "mae": 2.024,
+              "rmse": 4.1064,
+              "poisson_deviance": 3.8398
             },
             "persistence": {
-              "mae": 1.9524,
-              "rmse": 4.3061,
-              "poisson_deviance": 7.7122
+              "mae": 1.9305,
+              "rmse": 4.2735,
+              "poisson_deviance": 7.7104
             },
             "climatology": {
-              "mae": 2.4726,
-              "rmse": 5.1228,
-              "poisson_deviance": 4.7383
+              "mae": 2.467,
+              "rmse": 5.1269,
+              "poisson_deviance": 4.7518
             },
             "zero": {
-              "mae": 2.3756,
-              "rmse": 5.6674,
-              "poisson_deviance": 27.2051
+              "mae": 2.3625,
+              "rmse": 5.6531,
+              "poisson_deviance": 27.0595
             },
             "skill_vs_persistence": {
-              "mae": -0.1293,
-              "rmse": -0.141,
-              "poisson_deviance": 0.497
+              "mae": -0.0484,
+              "rmse": 0.0391,
+              "poisson_deviance": 0.502
             },
             "skill_vs_climatology": {
-              "mae": 0.1083,
-              "rmse": 0.0409,
-              "poisson_deviance": 0.1813
+              "mae": 0.1796,
+              "rmse": 0.199,
+              "poisson_deviance": 0.1919
             },
             "skill_vs_zero": {
-              "mae": 0.0718,
-              "rmse": 0.1331,
-              "poisson_deviance": 0.8574
+              "mae": 0.1433,
+              "rmse": 0.2736,
+              "poisson_deviance": 0.8581
+            },
+            "lowest": {
+              "mae": "persistence",
+              "rmse": "model",
+              "poisson_deviance": "model"
             }
           },
           "6": {
-            "rows": 677,
+            "rows": 662,
             "model": {
-              "mae": 3.2602,
-              "rmse": 7.3276,
-              "poisson_deviance": 5.5165
+              "mae": 3.0811,
+              "rmse": 7.2345,
+              "poisson_deviance": 5.6507
             },
             "persistence": {
-              "mae": 2.7885,
-              "rmse": 7.1201,
-              "poisson_deviance": 8.1547
+              "mae": 2.7565,
+              "rmse": 7.1307,
+              "poisson_deviance": 8.2602
             },
             "climatology": {
-              "mae": 4.2038,
-              "rmse": 9.8789,
-              "poisson_deviance": 9.2554
+              "mae": 4.1858,
+              "rmse": 9.9087,
+              "poisson_deviance": 9.2852
             },
             "zero": {
-              "mae": 3.263,
-              "rmse": 8.7928,
-              "poisson_deviance": 40.7829
+              "mae": 3.1873,
+              "rmse": 8.7214,
+              "poisson_deviance": 39.7785
             },
             "skill_vs_persistence": {
-              "mae": -0.1692,
-              "rmse": -0.0291,
-              "poisson_deviance": 0.3235
+              "mae": -0.1178,
+              "rmse": -0.0146,
+              "poisson_deviance": 0.3159
             },
             "skill_vs_climatology": {
-              "mae": 0.2245,
-              "rmse": 0.2583,
-              "poisson_deviance": 0.404
+              "mae": 0.2639,
+              "rmse": 0.2699,
+              "poisson_deviance": 0.3914
             },
             "skill_vs_zero": {
-              "mae": 0.0009,
-              "rmse": 0.1666,
-              "poisson_deviance": 0.8647
+              "mae": 0.0333,
+              "rmse": 0.1705,
+              "poisson_deviance": 0.8579
+            },
+            "lowest": {
+              "mae": "persistence",
+              "rmse": "persistence",
+              "poisson_deviance": "model"
             }
           },
           "7": {
-            "rows": 812,
+            "rows": 801,
             "model": {
-              "mae": 2.3305,
-              "rmse": 9.1221,
-              "poisson_deviance": 3.5718
+              "mae": 2.8964,
+              "rmse": 7.2193,
+              "poisson_deviance": 4.3165
             },
             "persistence": {
-              "mae": 1.6247,
-              "rmse": 4.7856,
-              "poisson_deviance": 3.3918
+              "mae": 1.6021,
+              "rmse": 4.6795,
+              "poisson_deviance": 3.3508
             },
             "climatology": {
-              "mae": 4.4592,
-              "rmse": 11.983,
-              "poisson_deviance": 7.267
+              "mae": 4.5065,
+              "rmse": 12.0633,
+              "poisson_deviance": 7.3452
             },
             "zero": {
-              "mae": 1.2727,
-              "rmse": 3.7494,
-              "poisson_deviance": 14.0555
+              "mae": 1.2796,
+              "rmse": 3.7716,
+              "poisson_deviance": 14.1551
             },
             "skill_vs_persistence": {
-              "mae": -0.4344,
-              "rmse": -0.9062,
-              "poisson_deviance": -0.0531
+              "mae": -0.8078,
+              "rmse": -0.5427,
+              "poisson_deviance": -0.2882
             },
             "skill_vs_climatology": {
-              "mae": 0.4774,
-              "rmse": 0.2387,
-              "poisson_deviance": 0.5085
+              "mae": 0.3573,
+              "rmse": 0.4015,
+              "poisson_deviance": 0.4123
             },
             "skill_vs_zero": {
-              "mae": -0.8311,
-              "rmse": -1.4329,
-              "poisson_deviance": 0.7459
+              "mae": -1.2636,
+              "rmse": -0.9141,
+              "poisson_deviance": 0.6951
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "persistence"
             }
           },
           "8": {
-            "rows": 688,
+            "rows": 672,
             "model": {
-              "mae": 0.459,
-              "rmse": 0.8553,
-              "poisson_deviance": 0.8522
+              "mae": 0.5052,
+              "rmse": 1.0048,
+              "poisson_deviance": 0.907
             },
             "persistence": {
-              "mae": 0.4729,
-              "rmse": 1.0854,
-              "poisson_deviance": 1.3835
+              "mae": 0.4782,
+              "rmse": 1.0944,
+              "poisson_deviance": 1.4051
             },
             "climatology": {
-              "mae": 0.6077,
-              "rmse": 1.2825,
-              "poisson_deviance": 1.1805
+              "mae": 0.6174,
+              "rmse": 1.2952,
+              "poisson_deviance": 1.1917
             },
             "zero": {
-              "mae": 0.3598,
-              "rmse": 0.9931,
-              "poisson_deviance": 3.0918
+              "mae": 0.3636,
+              "rmse": 1.0012,
+              "poisson_deviance": 3.1281
             },
             "skill_vs_persistence": {
-              "mae": 0.0295,
-              "rmse": 0.212,
-              "poisson_deviance": 0.384
+              "mae": -0.0563,
+              "rmse": 0.0818,
+              "poisson_deviance": 0.3545
             },
             "skill_vs_climatology": {
-              "mae": 0.2447,
-              "rmse": 0.3331,
-              "poisson_deviance": 0.2781
+              "mae": 0.1817,
+              "rmse": 0.2242,
+              "poisson_deviance": 0.2389
             },
             "skill_vs_zero": {
-              "mae": -0.2757,
-              "rmse": 0.1388,
-              "poisson_deviance": 0.7244
+              "mae": -0.3894,
+              "rmse": -0.0036,
+              "poisson_deviance": 0.71
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "model"
             }
           }
         }
@@ -779,710 +747,716 @@
     },
     "no_ice_edge": {
       "variant": "no_ice_edge",
-      "train_years": [
+      "procedure": "shrunk_persistence",
+      "fitting_years": [
         2020,
         2021,
         2022,
         2023,
-        2024
+        2024,
+        2025
       ],
-      "select_year": 2025,
       "score_year": 2026,
-      "features": [
-        "rate",
-        "rate_lag1",
-        "rate_lag2",
-        "looks",
-        "neighbours_rate",
-        "north_rate",
-        "north_rate_lag1",
-        "south_rate",
-        "region_rate",
-        "season_region_rate",
-        "iso_week",
-        "cell_lat",
-        "cell_lon",
-        "climatology_rate",
-        "icedist_median_km",
-        "ice_edge_share"
-      ],
-      "settings_picked": {
-        "learning_rate": 0.05,
-        "max_depth": 3,
-        "max_iter": 300
+      "settings_chosen": {
+        "weight": 0.4433134620215477
       },
-      "selection_poisson_deviance": [
-        {
-          "learning_rate": 0.05,
-          "max_depth": 3,
-          "max_iter": 100,
-          "poisson_deviance": 1.7631
-        },
-        {
-          "learning_rate": 0.05,
-          "max_depth": 3,
-          "max_iter": 300,
-          "poisson_deviance": 1.7629
-        },
-        {
-          "learning_rate": 0.05,
-          "max_depth": 6,
-          "max_iter": 100,
-          "poisson_deviance": 2.0522
-        },
-        {
-          "learning_rate": 0.05,
-          "max_depth": 6,
-          "max_iter": 300,
-          "poisson_deviance": 2.3806
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 3,
-          "max_iter": 100,
-          "poisson_deviance": 1.7654
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 3,
-          "max_iter": 300,
-          "poisson_deviance": 1.8616
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 6,
-          "max_iter": 100,
-          "poisson_deviance": 2.3999
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 6,
-          "max_iter": 300,
-          "poisson_deviance": 2.7193
-        }
-      ],
-      "forecast_cap": 217.6512,
       "rows": {
-        "train": 46447,
-        "select": 9379,
-        "refit": 57630,
-        "scored": 12318,
-        "scored_active": 4781,
-        "scored_capped": 0,
-        "climatology_from_region": 274
+        "fitted": 54326,
+        "scored": 10645,
+        "scored_active": 4675
       },
       "scores": {
         "all_rows": {
-          "rows": 12318,
+          "rows": 10645,
           "model": {
-            "mae": 0.5344,
-            "rmse": 2.1966,
-            "poisson_deviance": 1.0322
+            "mae": 0.6093,
+            "rmse": 2.4486,
+            "poisson_deviance": 1.2311
           },
           "persistence": {
-            "mae": 0.459,
-            "rmse": 2.1468,
-            "poisson_deviance": 1.605
+            "mae": 0.4558,
+            "rmse": 2.1977,
+            "poisson_deviance": 1.6233
           },
           "climatology": {
-            "mae": 0.7671,
-            "rmse": 3.2889,
-            "poisson_deviance": 1.7163
+            "mae": 0.8183,
+            "rmse": 3.476,
+            "poisson_deviance": 1.7463
           },
           "zero": {
-            "mae": 0.4184,
-            "rmse": 2.2162,
-            "poisson_deviance": 4.5393
+            "mae": 0.4165,
+            "rmse": 2.2644,
+            "poisson_deviance": 4.5334
           },
           "skill_vs_persistence": {
-            "mae": -0.1644,
-            "rmse": -0.0232,
-            "poisson_deviance": 0.3569
+            "mae": -0.3369,
+            "rmse": -0.1142,
+            "poisson_deviance": 0.2416
           },
           "skill_vs_climatology": {
-            "mae": 0.3033,
-            "rmse": 0.3321,
-            "poisson_deviance": 0.3986
+            "mae": 0.2554,
+            "rmse": 0.2956,
+            "poisson_deviance": 0.295
           },
           "skill_vs_zero": {
-            "mae": -0.2773,
-            "rmse": 0.0089,
-            "poisson_deviance": 0.7726
+            "mae": -0.4628,
+            "rmse": -0.0813,
+            "poisson_deviance": 0.7284
+          },
+          "lowest": {
+            "mae": "zero",
+            "rmse": "persistence",
+            "poisson_deviance": "model"
           }
         },
         "active_cells": {
-          "rows": 4781,
+          "rows": 4675,
           "model": {
-            "mae": 1.0051,
-            "rmse": 3.1732,
-            "poisson_deviance": 1.8449
+            "mae": 1.1874,
+            "rmse": 3.4908,
+            "poisson_deviance": 2.2276
           },
           "persistence": {
-            "mae": 0.8249,
-            "rmse": 2.9535,
-            "poisson_deviance": 2.8263
+            "mae": 0.821,
+            "rmse": 2.9687,
+            "poisson_deviance": 2.8377
           },
           "climatology": {
-            "mae": 1.6396,
-            "rmse": 5.0475,
-            "poisson_deviance": 3.2407
+            "mae": 1.6523,
+            "rmse": 5.0906,
+            "poisson_deviance": 3.2595
           },
           "zero": {
-            "mae": 0.7711,
-            "rmse": 3.0364,
-            "poisson_deviance": 8.3863
+            "mae": 0.7635,
+            "rmse": 3.0391,
+            "poisson_deviance": 8.3088
           },
           "skill_vs_persistence": {
-            "mae": -0.2184,
-            "rmse": -0.0744,
-            "poisson_deviance": 0.3472
+            "mae": -0.4463,
+            "rmse": -0.1758,
+            "poisson_deviance": 0.215
           },
           "skill_vs_climatology": {
-            "mae": 0.387,
-            "rmse": 0.3713,
-            "poisson_deviance": 0.4307
+            "mae": 0.2813,
+            "rmse": 0.3143,
+            "poisson_deviance": 0.3166
           },
           "skill_vs_zero": {
-            "mae": -0.3035,
-            "rmse": -0.0451,
-            "poisson_deviance": 0.78
+            "mae": -0.5552,
+            "rmse": -0.1486,
+            "poisson_deviance": 0.7319
+          },
+          "lowest": {
+            "mae": "zero",
+            "rmse": "persistence",
+            "poisson_deviance": "model"
           }
         }
       },
       "scores_by_month": {
         "all_rows": {
           "2": {
-            "rows": 1302,
+            "rows": 1104,
             "model": {
-              "mae": 0.0757,
-              "rmse": 0.2375,
-              "poisson_deviance": 0.25
+              "mae": 0.1658,
+              "rmse": 0.5312,
+              "poisson_deviance": 0.4343
             },
             "persistence": {
-              "mae": 0.0649,
-              "rmse": 0.3017,
-              "poisson_deviance": 0.3429
+              "mae": 0.068,
+              "rmse": 0.3114,
+              "poisson_deviance": 0.3535
             },
             "climatology": {
-              "mae": 0.2283,
-              "rmse": 0.824,
-              "poisson_deviance": 0.5638
+              "mae": 0.2486,
+              "rmse": 0.8886,
+              "poisson_deviance": 0.6041
             },
             "zero": {
-              "mae": 0.0393,
-              "rmse": 0.241,
-              "poisson_deviance": 0.3136
+              "mae": 0.04,
+              "rmse": 0.2429,
+              "poisson_deviance": 0.3181
             },
             "skill_vs_persistence": {
-              "mae": -0.167,
-              "rmse": 0.2129,
-              "poisson_deviance": 0.271
+              "mae": -1.4367,
+              "rmse": -0.7059,
+              "poisson_deviance": -0.2283
             },
             "skill_vs_climatology": {
-              "mae": 0.6684,
-              "rmse": 0.7118,
-              "poisson_deviance": 0.5566
+              "mae": 0.3333,
+              "rmse": 0.4022,
+              "poisson_deviance": 0.2811
             },
             "skill_vs_zero": {
-              "mae": -0.9258,
-              "rmse": 0.0147,
-              "poisson_deviance": 0.2029
+              "mae": -3.1392,
+              "rmse": -1.1873,
+              "poisson_deviance": -0.3653
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "zero"
             }
           },
           "3": {
-            "rows": 1374,
+            "rows": 1166,
             "model": {
-              "mae": 0.107,
-              "rmse": 0.3235,
-              "poisson_deviance": 0.4021
+              "mae": 0.248,
+              "rmse": 0.7359,
+              "poisson_deviance": 0.7806
             },
             "persistence": {
-              "mae": 0.1013,
-              "rmse": 0.4307,
-              "poisson_deviance": 0.5474
+              "mae": 0.1138,
+              "rmse": 0.4572,
+              "poisson_deviance": 0.624
             },
             "climatology": {
-              "mae": 0.331,
-              "rmse": 1.1159,
-              "poisson_deviance": 0.9152
+              "mae": 0.3566,
+              "rmse": 1.1999,
+              "poisson_deviance": 1.0035
             },
             "zero": {
-              "mae": 0.0621,
-              "rmse": 0.3196,
-              "poisson_deviance": 0.4995
+              "mae": 0.0721,
+              "rmse": 0.3449,
+              "poisson_deviance": 0.5765
             },
             "skill_vs_persistence": {
-              "mae": -0.0557,
-              "rmse": 0.2491,
-              "poisson_deviance": 0.2654
+              "mae": -1.1781,
+              "rmse": -0.6094,
+              "poisson_deviance": -0.2509
             },
             "skill_vs_climatology": {
-              "mae": 0.6768,
-              "rmse": 0.7101,
-              "poisson_deviance": 0.5606
+              "mae": 0.3046,
+              "rmse": 0.3867,
+              "poisson_deviance": 0.2221
             },
             "skill_vs_zero": {
-              "mae": -0.7226,
-              "rmse": -0.0121,
-              "poisson_deviance": 0.195
+              "mae": -2.4401,
+              "rmse": -1.1338,
+              "poisson_deviance": -0.354
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "zero"
             }
           },
           "4": {
-            "rows": 2298,
+            "rows": 1957,
             "model": {
-              "mae": 0.2959,
-              "rmse": 0.8632,
-              "poisson_deviance": 0.7711
+              "mae": 0.376,
+              "rmse": 1.0292,
+              "poisson_deviance": 0.9095
             },
             "persistence": {
-              "mae": 0.2649,
-              "rmse": 0.8749,
-              "poisson_deviance": 1.273
+              "mae": 0.2568,
+              "rmse": 0.8539,
+              "poisson_deviance": 1.2185
             },
             "climatology": {
-              "mae": 0.4964,
-              "rmse": 1.4484,
-              "poisson_deviance": 1.3139
+              "mae": 0.5146,
+              "rmse": 1.4947,
+              "poisson_deviance": 1.2596
             },
             "zero": {
-              "mae": 0.228,
-              "rmse": 0.9601,
-              "poisson_deviance": 2.1143
+              "mae": 0.2096,
+              "rmse": 0.9194,
+              "poisson_deviance": 1.926
             },
             "skill_vs_persistence": {
-              "mae": -0.1171,
-              "rmse": 0.0133,
-              "poisson_deviance": 0.3942
+              "mae": -0.4641,
+              "rmse": -0.2053,
+              "poisson_deviance": 0.2536
             },
             "skill_vs_climatology": {
-              "mae": 0.4039,
-              "rmse": 0.404,
-              "poisson_deviance": 0.4131
+              "mae": 0.2692,
+              "rmse": 0.3114,
+              "poisson_deviance": 0.2779
             },
             "skill_vs_zero": {
-              "mae": -0.2981,
-              "rmse": 0.1009,
-              "poisson_deviance": 0.6353
+              "mae": -0.7942,
+              "rmse": -0.1194,
+              "poisson_deviance": 0.5278
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "persistence",
+              "poisson_deviance": "model"
             }
           },
           "5": {
-            "rows": 1882,
+            "rows": 1604,
             "model": {
-              "mae": 0.6725,
-              "rmse": 1.841,
-              "poisson_deviance": 1.2787
+              "mae": 0.5851,
+              "rmse": 1.55,
+              "poisson_deviance": 1.1811
             },
             "persistence": {
-              "mae": 0.6829,
-              "rmse": 1.9068,
-              "poisson_deviance": 2.3545
+              "mae": 0.6204,
+              "rmse": 1.7201,
+              "poisson_deviance": 2.2848
             },
             "climatology": {
-              "mae": 0.6762,
-              "rmse": 1.9541,
-              "poisson_deviance": 1.6511
+              "mae": 0.6412,
+              "rmse": 1.7916,
+              "poisson_deviance": 1.3265
             },
             "zero": {
-              "mae": 0.6598,
-              "rmse": 2.1716,
-              "poisson_deviance": 6.7744
+              "mae": 0.6064,
+              "rmse": 1.9868,
+              "poisson_deviance": 6.1307
             },
             "skill_vs_persistence": {
-              "mae": 0.0153,
-              "rmse": 0.0345,
-              "poisson_deviance": 0.4569
+              "mae": 0.0569,
+              "rmse": 0.0989,
+              "poisson_deviance": 0.4831
             },
             "skill_vs_climatology": {
-              "mae": 0.0055,
-              "rmse": 0.0579,
-              "poisson_deviance": 0.2256
+              "mae": 0.0875,
+              "rmse": 0.1348,
+              "poisson_deviance": 0.1096
             },
             "skill_vs_zero": {
-              "mae": -0.0192,
-              "rmse": 0.1522,
-              "poisson_deviance": 0.8113
+              "mae": 0.0352,
+              "rmse": 0.2198,
+              "poisson_deviance": 0.8073
+            },
+            "lowest": {
+              "mae": "model",
+              "rmse": "model",
+              "poisson_deviance": "model"
             }
           },
           "6": {
-            "rows": 1630,
+            "rows": 1409,
             "model": {
-              "mae": 1.2095,
-              "rmse": 3.8431,
-              "poisson_deviance": 2.2885
+              "mae": 1.138,
+              "rmse": 3.8401,
+              "poisson_deviance": 2.4299
             },
             "persistence": {
-              "mae": 1.0306,
-              "rmse": 3.8093,
-              "poisson_deviance": 4.0612
+              "mae": 0.9896,
+              "rmse": 3.8912,
+              "poisson_deviance": 4.0793
             },
             "climatology": {
-              "mae": 1.4158,
-              "rmse": 4.5336,
-              "poisson_deviance": 3.638
+              "mae": 1.4549,
+              "rmse": 4.7251,
+              "poisson_deviance": 3.6872
             },
             "zero": {
-              "mae": 1.1,
-              "rmse": 4.3733,
-              "poisson_deviance": 13.0228
+              "mae": 1.0641,
+              "rmse": 4.484,
+              "poisson_deviance": 12.7202
             },
             "skill_vs_persistence": {
-              "mae": -0.1736,
-              "rmse": -0.0089,
-              "poisson_deviance": 0.4365
+              "mae": -0.15,
+              "rmse": 0.0131,
+              "poisson_deviance": 0.4043
             },
             "skill_vs_climatology": {
-              "mae": 0.1457,
-              "rmse": 0.1523,
-              "poisson_deviance": 0.371
+              "mae": 0.2178,
+              "rmse": 0.1873,
+              "poisson_deviance": 0.341
             },
             "skill_vs_zero": {
-              "mae": -0.0995,
-              "rmse": 0.1212,
-              "poisson_deviance": 0.8243
+              "mae": -0.0695,
+              "rmse": 0.1436,
+              "poisson_deviance": 0.809
+            },
+            "lowest": {
+              "mae": "persistence",
+              "rmse": "model",
+              "poisson_deviance": "model"
             }
           },
           "7": {
-            "rows": 2008,
+            "rows": 1833,
             "model": {
-              "mae": 1.0119,
-              "rmse": 3.5821,
-              "poisson_deviance": 1.5501
+              "mae": 1.2631,
+              "rmse": 4.3652,
+              "poisson_deviance": 2.0052
             },
             "persistence": {
-              "mae": 0.7278,
-              "rmse": 3.3487,
-              "poisson_deviance": 1.5374
+              "mae": 0.7468,
+              "rmse": 3.4597,
+              "poisson_deviance": 1.5814
             },
             "climatology": {
-              "mae": 1.7247,
-              "rmse": 6.4475,
-              "poisson_deviance": 2.9523
+              "mae": 1.8749,
+              "rmse": 6.7467,
+              "poisson_deviance": 3.1906
             },
             "zero": {
-              "mae": 0.5844,
-              "rmse": 2.8907,
-              "poisson_deviance": 6.6351
+              "mae": 0.6267,
+              "rmse": 3.0217,
+              "poisson_deviance": 7.1599
             },
             "skill_vs_persistence": {
-              "mae": -0.3904,
-              "rmse": -0.0697,
-              "poisson_deviance": -0.0083
+              "mae": -0.6914,
+              "rmse": -0.2617,
+              "poisson_deviance": -0.268
             },
             "skill_vs_climatology": {
-              "mae": 0.4133,
-              "rmse": 0.4444,
-              "poisson_deviance": 0.4749
+              "mae": 0.3263,
+              "rmse": 0.353,
+              "poisson_deviance": 0.3715
             },
             "skill_vs_zero": {
-              "mae": -0.7315,
-              "rmse": -0.2392,
-              "poisson_deviance": 0.7664
+              "mae": -1.0153,
+              "rmse": -0.4446,
+              "poisson_deviance": 0.7199
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "persistence"
             }
           },
           "8": {
-            "rows": 1824,
+            "rows": 1572,
             "model": {
-              "mae": 0.213,
-              "rmse": 0.8398,
-              "poisson_deviance": 0.4472
+              "mae": 0.2676,
+              "rmse": 0.8911,
+              "poisson_deviance": 0.5991
             },
             "persistence": {
-              "mae": 0.2163,
-              "rmse": 0.9439,
-              "poisson_deviance": 0.8274
+              "mae": 0.2435,
+              "rmse": 1.0133,
+              "poisson_deviance": 0.9328
             },
             "climatology": {
-              "mae": 0.2811,
-              "rmse": 0.9549,
-              "poisson_deviance": 0.6385
+              "mae": 0.3168,
+              "rmse": 1.0255,
+              "poisson_deviance": 0.7099
             },
             "zero": {
-              "mae": 0.1563,
-              "rmse": 0.8566,
-              "poisson_deviance": 1.4598
+              "mae": 0.1748,
+              "rmse": 0.9188,
+              "poisson_deviance": 1.6442
             },
             "skill_vs_persistence": {
-              "mae": 0.0151,
-              "rmse": 0.1103,
-              "poisson_deviance": 0.4595
+              "mae": -0.0991,
+              "rmse": 0.1206,
+              "poisson_deviance": 0.3577
             },
             "skill_vs_climatology": {
-              "mae": 0.2422,
-              "rmse": 0.1205,
-              "poisson_deviance": 0.2996
+              "mae": 0.1553,
+              "rmse": 0.1311,
+              "poisson_deviance": 0.156
             },
             "skill_vs_zero": {
-              "mae": -0.3629,
-              "rmse": 0.0196,
-              "poisson_deviance": 0.6937
+              "mae": -0.5308,
+              "rmse": 0.0301,
+              "poisson_deviance": 0.6356
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "model",
+              "poisson_deviance": "model"
             }
           }
         },
         "active_cells": {
           "2": {
-            "rows": 510,
+            "rows": 498,
             "model": {
-              "mae": 0.117,
-              "rmse": 0.303,
-              "poisson_deviance": 0.3749
+              "mae": 0.3074,
+              "rmse": 0.7629,
+              "poisson_deviance": 0.7282
             },
             "persistence": {
-              "mae": 0.1123,
-              "rmse": 0.4055,
-              "poisson_deviance": 0.5641
+              "mae": 0.114,
+              "rmse": 0.4097,
+              "poisson_deviance": 0.5753
             },
             "climatology": {
-              "mae": 0.4614,
-              "rmse": 1.2857,
-              "poisson_deviance": 1.0487
+              "mae": 0.4725,
+              "rmse": 1.3011,
+              "poisson_deviance": 1.0736
             },
             "zero": {
-              "mae": 0.0674,
-              "rmse": 0.3095,
-              "poisson_deviance": 0.5183
+              "mae": 0.069,
+              "rmse": 0.3132,
+              "poisson_deviance": 0.5303
             },
             "skill_vs_persistence": {
-              "mae": -0.042,
-              "rmse": 0.2527,
-              "poisson_deviance": 0.3354
+              "mae": -1.6968,
+              "rmse": -0.8618,
+              "poisson_deviance": -0.2659
             },
             "skill_vs_climatology": {
-              "mae": 0.7464,
-              "rmse": 0.7643,
-              "poisson_deviance": 0.6425
+              "mae": 0.3495,
+              "rmse": 0.4137,
+              "poisson_deviance": 0.3217
             },
             "skill_vs_zero": {
-              "mae": -0.7351,
-              "rmse": 0.021,
-              "poisson_deviance": 0.2766
+              "mae": -3.4516,
+              "rmse": -1.4357,
+              "poisson_deviance": -0.3733
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "zero"
             }
           },
           "3": {
-            "rows": 497,
+            "rows": 481,
             "model": {
-              "mae": 0.111,
-              "rmse": 0.3082,
-              "poisson_deviance": 0.3629
+              "mae": 0.404,
+              "rmse": 1.0426,
+              "poisson_deviance": 0.9816
             },
             "persistence": {
-              "mae": 0.0775,
-              "rmse": 0.3944,
-              "poisson_deviance": 0.4358
+              "mae": 0.0801,
+              "rmse": 0.4009,
+              "poisson_deviance": 0.4496
             },
             "climatology": {
-              "mae": 0.6458,
-              "rmse": 1.781,
-              "poisson_deviance": 1.4545
+              "mae": 0.6647,
+              "rmse": 1.81,
+              "poisson_deviance": 1.4972
             },
             "zero": {
-              "mae": 0.0462,
-              "rmse": 0.2964,
-              "poisson_deviance": 0.3884
+              "mae": 0.0478,
+              "rmse": 0.3013,
+              "poisson_deviance": 0.4007
             },
             "skill_vs_persistence": {
-              "mae": -0.432,
-              "rmse": 0.2186,
-              "poisson_deviance": 0.1673
+              "mae": -4.0451,
+              "rmse": -1.6005,
+              "poisson_deviance": -1.1831
             },
             "skill_vs_climatology": {
-              "mae": 0.8281,
-              "rmse": 0.827,
-              "poisson_deviance": 0.7505
+              "mae": 0.3922,
+              "rmse": 0.424,
+              "poisson_deviance": 0.3444
             },
             "skill_vs_zero": {
-              "mae": -1.4011,
-              "rmse": -0.0397,
-              "poisson_deviance": 0.0658
+              "mae": -7.4596,
+              "rmse": -2.4601,
+              "poisson_deviance": -1.4498
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "zero"
             }
           },
           "4": {
-            "rows": 858,
+            "rows": 838,
             "model": {
-              "mae": 0.4489,
-              "rmse": 1.1357,
-              "poisson_deviance": 1.0775
+              "mae": 0.7093,
+              "rmse": 1.5071,
+              "poisson_deviance": 1.5009
             },
             "persistence": {
-              "mae": 0.4083,
-              "rmse": 1.1861,
-              "poisson_deviance": 1.9981
+              "mae": 0.4007,
+              "rmse": 1.1842,
+              "poisson_deviance": 1.965
             },
             "climatology": {
-              "mae": 1.031,
-              "rmse": 2.2154,
-              "poisson_deviance": 2.1517
+              "mae": 1.0356,
+              "rmse": 2.2354,
+              "poisson_deviance": 2.1731
             },
             "zero": {
-              "mae": 0.3758,
-              "rmse": 1.3264,
-              "poisson_deviance": 3.5754
+              "mae": 0.3651,
+              "rmse": 1.3209,
+              "poisson_deviance": 3.4837
             },
             "skill_vs_persistence": {
-              "mae": -0.0993,
-              "rmse": 0.0425,
-              "poisson_deviance": 0.4607
+              "mae": -0.7701,
+              "rmse": -0.2726,
+              "poisson_deviance": 0.2362
             },
             "skill_vs_climatology": {
-              "mae": 0.5646,
-              "rmse": 0.4873,
-              "poisson_deviance": 0.4992
+              "mae": 0.3151,
+              "rmse": 0.3258,
+              "poisson_deviance": 0.3094
             },
             "skill_vs_zero": {
-              "mae": -0.1946,
-              "rmse": 0.1438,
-              "poisson_deviance": 0.6986
+              "mae": -0.9427,
+              "rmse": -0.1409,
+              "poisson_deviance": 0.5692
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "persistence",
+              "poisson_deviance": "model"
             }
           },
           "5": {
-            "rows": 739,
+            "rows": 723,
             "model": {
-              "mae": 1.2467,
-              "rmse": 2.5491,
-              "poisson_deviance": 2.3535
+              "mae": 1.1838,
+              "rmse": 2.2839,
+              "poisson_deviance": 2.1936
             },
             "persistence": {
-              "mae": 1.2648,
-              "rmse": 2.5462,
-              "poisson_deviance": 4.5341
+              "mae": 1.2407,
+              "rmse": 2.5239,
+              "poisson_deviance": 4.4832
             },
             "climatology": {
-              "mae": 1.3324,
-              "rmse": 2.6596,
-              "poisson_deviance": 2.5478
+              "mae": 1.3179,
+              "rmse": 2.6504,
+              "poisson_deviance": 2.5282
             },
             "zero": {
-              "mae": 1.2869,
-              "rmse": 2.9597,
-              "poisson_deviance": 13.2008
+              "mae": 1.2695,
+              "rmse": 2.9412,
+              "poisson_deviance": 13.0194
             },
             "skill_vs_persistence": {
-              "mae": 0.0143,
-              "rmse": -0.0011,
-              "poisson_deviance": 0.4809
+              "mae": 0.0459,
+              "rmse": 0.0951,
+              "poisson_deviance": 0.5107
             },
             "skill_vs_climatology": {
-              "mae": 0.0643,
-              "rmse": 0.0415,
-              "poisson_deviance": 0.0763
+              "mae": 0.1018,
+              "rmse": 0.1383,
+              "poisson_deviance": 0.1323
             },
             "skill_vs_zero": {
-              "mae": 0.0312,
-              "rmse": 0.1387,
-              "poisson_deviance": 0.8217
+              "mae": 0.0675,
+              "rmse": 0.2235,
+              "poisson_deviance": 0.8315
+            },
+            "lowest": {
+              "mae": "model",
+              "rmse": "model",
+              "poisson_deviance": "model"
             }
           },
           "6": {
-            "rows": 677,
+            "rows": 662,
             "model": {
-              "mae": 2.3516,
-              "rmse": 5.7007,
-              "poisson_deviance": 4.455
+              "mae": 2.219,
+              "rmse": 5.4607,
+              "poisson_deviance": 4.7111
             },
             "persistence": {
-              "mae": 1.9211,
-              "rmse": 5.4832,
-              "poisson_deviance": 7.5349
+              "mae": 1.9053,
+              "rmse": 5.5115,
+              "poisson_deviance": 7.6457
             },
             "climatology": {
-              "mae": 2.8944,
-              "rmse": 6.7369,
-              "poisson_deviance": 6.8305
+              "mae": 2.875,
+              "rmse": 6.7601,
+              "poisson_deviance": 6.7513
             },
             "zero": {
-              "mae": 2.0532,
-              "rmse": 6.257,
-              "poisson_deviance": 24.5447
+              "mae": 2.0101,
+              "rmse": 6.253,
+              "poisson_deviance": 24.0507
             },
             "skill_vs_persistence": {
-              "mae": -0.224,
-              "rmse": -0.0397,
-              "poisson_deviance": 0.4087
+              "mae": -0.1646,
+              "rmse": 0.0092,
+              "poisson_deviance": 0.3838
             },
             "skill_vs_climatology": {
-              "mae": 0.1876,
-              "rmse": 0.1538,
-              "poisson_deviance": 0.3478
+              "mae": 0.2282,
+              "rmse": 0.1922,
+              "poisson_deviance": 0.3022
             },
             "skill_vs_zero": {
-              "mae": -0.1453,
-              "rmse": 0.0889,
-              "poisson_deviance": 0.8185
+              "mae": -0.104,
+              "rmse": 0.1267,
+              "poisson_deviance": 0.8041
+            },
+            "lowest": {
+              "mae": "persistence",
+              "rmse": "model",
+              "poisson_deviance": "model"
             }
           },
           "7": {
-            "rows": 812,
+            "rows": 801,
             "model": {
-              "mae": 1.9648,
-              "rmse": 4.9536,
-              "poisson_deviance": 2.9746
+              "mae": 2.5183,
+              "rmse": 6.1523,
+              "poisson_deviance": 3.9228
             },
             "persistence": {
-              "mae": 1.3057,
-              "rmse": 4.2721,
-              "poisson_deviance": 2.7964
+              "mae": 1.31,
+              "rmse": 4.2961,
+              "poisson_deviance": 2.8079
             },
             "climatology": {
-              "mae": 3.8165,
-              "rmse": 9.8259,
-              "poisson_deviance": 6.4385
+              "mae": 3.8608,
+              "rmse": 9.8925,
+              "poisson_deviance": 6.5125
             },
             "zero": {
-              "mae": 1.0098,
-              "rmse": 3.3695,
-              "poisson_deviance": 11.114
+              "mae": 1.0162,
+              "rmse": 3.3903,
+              "poisson_deviance": 11.205
             },
             "skill_vs_persistence": {
-              "mae": -0.5048,
-              "rmse": -0.1595,
-              "poisson_deviance": -0.0637
+              "mae": -0.9224,
+              "rmse": -0.4321,
+              "poisson_deviance": -0.397
             },
             "skill_vs_climatology": {
-              "mae": 0.4852,
-              "rmse": 0.4959,
-              "poisson_deviance": 0.538
+              "mae": 0.3477,
+              "rmse": 0.3781,
+              "poisson_deviance": 0.3976
             },
             "skill_vs_zero": {
-              "mae": -0.9457,
-              "rmse": -0.4701,
-              "poisson_deviance": 0.7324
+              "mae": -1.4782,
+              "rmse": -0.8147,
+              "poisson_deviance": 0.6499
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "persistence"
             }
           },
           "8": {
-            "rows": 688,
+            "rows": 672,
             "model": {
-              "mae": 0.2862,
-              "rmse": 0.5566,
-              "poisson_deviance": 0.5143
+              "mae": 0.3977,
+              "rmse": 0.7907,
+              "poisson_deviance": 0.7064
             },
             "persistence": {
-              "mae": 0.2942,
-              "rmse": 0.7348,
-              "poisson_deviance": 0.8303
+              "mae": 0.2967,
+              "rmse": 0.7391,
+              "poisson_deviance": 0.8404
             },
             "climatology": {
-              "mae": 0.5158,
-              "rmse": 1.0964,
-              "poisson_deviance": 0.9519
+              "mae": 0.5249,
+              "rmse": 1.1084,
+              "poisson_deviance": 0.9652
             },
             "zero": {
-              "mae": 0.2119,
-              "rmse": 0.6382,
-              "poisson_deviance": 1.705
+              "mae": 0.2137,
+              "rmse": 0.6436,
+              "poisson_deviance": 1.7231
             },
             "skill_vs_persistence": {
-              "mae": 0.0274,
-              "rmse": 0.2425,
-              "poisson_deviance": 0.3806
+              "mae": -0.3401,
+              "rmse": -0.0698,
+              "poisson_deviance": 0.1594
             },
             "skill_vs_climatology": {
-              "mae": 0.4452,
-              "rmse": 0.4923,
-              "poisson_deviance": 0.4597
+              "mae": 0.2424,
+              "rmse": 0.2866,
+              "poisson_deviance": 0.2681
             },
             "skill_vs_zero": {
-              "mae": -0.3504,
-              "rmse": 0.1278,
-              "poisson_deviance": 0.6984
+              "mae": -0.861,
+              "rmse": -0.2286,
+              "poisson_deviance": 0.59
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "model"
             }
           }
         }
@@ -1490,711 +1464,984 @@
     },
     "after_detector_change": {
       "variant": "all_detections",
-      "train_years": [
-        2024
+      "procedure": "shrunk_persistence",
+      "fitting_years": [
+        2024,
+        2025
       ],
-      "select_year": 2025,
       "score_year": 2026,
-      "features": [
-        "rate",
-        "rate_lag1",
-        "rate_lag2",
-        "looks",
-        "neighbours_rate",
-        "north_rate",
-        "north_rate_lag1",
-        "south_rate",
-        "region_rate",
-        "season_region_rate",
-        "iso_week",
-        "cell_lat",
-        "cell_lon",
-        "climatology_rate",
-        "icedist_median_km",
-        "ice_edge_share"
-      ],
-      "settings_picked": {
-        "learning_rate": 0.05,
-        "max_depth": 3,
-        "max_iter": 100
+      "settings_chosen": {
+        "weight": 0.6589634907921491
       },
-      "selection_poisson_deviance": [
-        {
-          "learning_rate": 0.05,
-          "max_depth": 3,
-          "max_iter": 100,
-          "poisson_deviance": 4.375
-        },
-        {
-          "learning_rate": 0.05,
-          "max_depth": 3,
-          "max_iter": 300,
-          "poisson_deviance": 5.162
-        },
-        {
-          "learning_rate": 0.05,
-          "max_depth": 6,
-          "max_iter": 100,
-          "poisson_deviance": 4.8939
-        },
-        {
-          "learning_rate": 0.05,
-          "max_depth": 6,
-          "max_iter": 300,
-          "poisson_deviance": 7.0887
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 3,
-          "max_iter": 100,
-          "poisson_deviance": 4.7893
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 3,
-          "max_iter": 300,
-          "poisson_deviance": 6.2522
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 6,
-          "max_iter": 100,
-          "poisson_deviance": 5.0189
-        },
-        {
-          "learning_rate": 0.1,
-          "max_depth": 6,
-          "max_iter": 300,
-          "poisson_deviance": 8.171
-        }
-      ],
-      "forecast_cap": 369.0175,
       "rows": {
-        "train": 9313,
-        "select": 9379,
-        "refit": 20496,
-        "scored": 12318,
-        "scored_active": 4781,
-        "scored_capped": 0,
-        "climatology_from_region": 759
+        "fitted": 18643,
+        "scored": 10645,
+        "scored_active": 4675
       },
       "scores": {
         "all_rows": {
-          "rows": 12318,
+          "rows": 10645,
           "model": {
-            "mae": 0.7509,
-            "rmse": 3.5871,
-            "poisson_deviance": 1.3231
+            "mae": 0.8339,
+            "rmse": 3.4179,
+            "poisson_deviance": 1.7601
           },
           "persistence": {
-            "mae": 0.6565,
-            "rmse": 2.8388,
-            "poisson_deviance": 2.1697
+            "mae": 0.6406,
+            "rmse": 2.7347,
+            "poisson_deviance": 2.1898
           },
           "climatology": {
-            "mae": 1.3443,
-            "rmse": 6.8723,
-            "poisson_deviance": 3.416
+            "mae": 1.4397,
+            "rmse": 7.2947,
+            "poisson_deviance": 3.6742
           },
           "zero": {
-            "mae": 0.6567,
-            "rmse": 3.1957,
-            "poisson_deviance": 7.4937
+            "mae": 0.6478,
+            "rmse": 3.1379,
+            "poisson_deviance": 7.3407
           },
           "skill_vs_persistence": {
-            "mae": -0.1439,
-            "rmse": -0.2636,
-            "poisson_deviance": 0.3902
+            "mae": -0.3017,
+            "rmse": -0.2498,
+            "poisson_deviance": 0.1962
           },
           "skill_vs_climatology": {
-            "mae": 0.4414,
-            "rmse": 0.478,
-            "poisson_deviance": 0.6127
+            "mae": 0.4208,
+            "rmse": 0.5315,
+            "poisson_deviance": 0.521
           },
           "skill_vs_zero": {
-            "mae": -0.1434,
-            "rmse": -0.1225,
-            "poisson_deviance": 0.8234
+            "mae": -0.2871,
+            "rmse": -0.0892,
+            "poisson_deviance": 0.7602
+          },
+          "lowest": {
+            "mae": "persistence",
+            "rmse": "persistence",
+            "poisson_deviance": "model"
           }
         },
         "active_cells": {
-          "rows": 4781,
+          "rows": 4675,
           "model": {
-            "mae": 1.287,
-            "rmse": 5.0396,
-            "poisson_deviance": 2.2369
+            "mae": 1.6258,
+            "rmse": 4.9481,
+            "poisson_deviance": 3.3048
           },
           "persistence": {
-            "mae": 1.1934,
-            "rmse": 3.8308,
-            "poisson_deviance": 3.8616
+            "mae": 1.1851,
+            "rmse": 3.8112,
+            "poisson_deviance": 3.8797
           },
           "climatology": {
-            "mae": 2.9212,
-            "rmse": 10.7129,
-            "poisson_deviance": 7.4469
+            "mae": 2.9527,
+            "rmse": 10.822,
+            "poisson_deviance": 7.5696
           },
           "zero": {
-            "mae": 1.2352,
-            "rmse": 4.3669,
-            "poisson_deviance": 14.1198
+            "mae": 1.2257,
+            "rmse": 4.3504,
+            "poisson_deviance": 13.9968
           },
           "skill_vs_persistence": {
-            "mae": -0.0784,
-            "rmse": -0.3156,
-            "poisson_deviance": 0.4207
+            "mae": -0.3719,
+            "rmse": -0.2983,
+            "poisson_deviance": 0.1482
           },
           "skill_vs_climatology": {
-            "mae": 0.5594,
-            "rmse": 0.5296,
-            "poisson_deviance": 0.6996
+            "mae": 0.4494,
+            "rmse": 0.5428,
+            "poisson_deviance": 0.5634
           },
           "skill_vs_zero": {
-            "mae": -0.0419,
-            "rmse": -0.1541,
-            "poisson_deviance": 0.8416
+            "mae": -0.3264,
+            "rmse": -0.1374,
+            "poisson_deviance": 0.7639
+          },
+          "lowest": {
+            "mae": "persistence",
+            "rmse": "persistence",
+            "poisson_deviance": "model"
           }
         }
       },
       "scores_by_month": {
         "all_rows": {
           "2": {
-            "rows": 1302,
+            "rows": 1104,
             "model": {
-              "mae": 0.1786,
-              "rmse": 0.3651,
-              "poisson_deviance": 0.4127
+              "mae": 0.1492,
+              "rmse": 0.4339,
+              "poisson_deviance": 0.4718
             },
             "persistence": {
-              "mae": 0.102,
-              "rmse": 0.4247,
-              "poisson_deviance": 0.5112
+              "mae": 0.1075,
+              "rmse": 0.4447,
+              "poisson_deviance": 0.5283
             },
             "climatology": {
-              "mae": 0.2245,
-              "rmse": 0.6273,
-              "poisson_deviance": 0.6046
+              "mae": 0.2438,
+              "rmse": 0.6717,
+              "poisson_deviance": 0.6381
             },
             "zero": {
-              "mae": 0.0696,
-              "rmse": 0.3645,
-              "poisson_deviance": 0.5646
+              "mae": 0.0728,
+              "rmse": 0.3794,
+              "poisson_deviance": 0.5929
             },
             "skill_vs_persistence": {
-              "mae": -0.7515,
-              "rmse": 0.1403,
-              "poisson_deviance": 0.1927
+              "mae": -0.3885,
+              "rmse": 0.0243,
+              "poisson_deviance": 0.1068
             },
             "skill_vs_climatology": {
-              "mae": 0.2042,
-              "rmse": 0.418,
-              "poisson_deviance": 0.3174
+              "mae": 0.3879,
+              "rmse": 0.354,
+              "poisson_deviance": 0.2606
             },
             "skill_vs_zero": {
-              "mae": -1.5657,
-              "rmse": -0.0017,
-              "poisson_deviance": 0.2691
+              "mae": -1.05,
+              "rmse": -0.1439,
+              "poisson_deviance": 0.2042
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "model"
             }
           },
           "3": {
-            "rows": 1374,
+            "rows": 1166,
             "model": {
-              "mae": 0.2146,
-              "rmse": 0.4665,
-              "poisson_deviance": 0.5044
+              "mae": 0.2566,
+              "rmse": 0.7088,
+              "poisson_deviance": 0.747
             },
             "persistence": {
-              "mae": 0.127,
-              "rmse": 0.5457,
-              "poisson_deviance": 0.6617
+              "mae": 0.1412,
+              "rmse": 0.5808,
+              "poisson_deviance": 0.7446
             },
             "climatology": {
-              "mae": 0.4537,
-              "rmse": 1.4302,
-              "poisson_deviance": 1.0696
+              "mae": 0.4877,
+              "rmse": 1.5422,
+              "poisson_deviance": 1.1596
             },
             "zero": {
-              "mae": 0.0731,
-              "rmse": 0.3657,
-              "poisson_deviance": 0.5922
+              "mae": 0.0837,
+              "rmse": 0.3925,
+              "poisson_deviance": 0.6746
             },
             "skill_vs_persistence": {
-              "mae": -0.6896,
-              "rmse": 0.1451,
-              "poisson_deviance": 0.2377
+              "mae": -0.8176,
+              "rmse": -0.2205,
+              "poisson_deviance": -0.0033
             },
             "skill_vs_climatology": {
-              "mae": 0.527,
-              "rmse": 0.6738,
-              "poisson_deviance": 0.5284
+              "mae": 0.474,
+              "rmse": 0.5404,
+              "poisson_deviance": 0.3558
             },
             "skill_vs_zero": {
-              "mae": -1.9364,
-              "rmse": -0.2755,
-              "poisson_deviance": 0.1482
+              "mae": -2.0671,
+              "rmse": -0.8061,
+              "poisson_deviance": -0.1073
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "zero"
             }
           },
           "4": {
-            "rows": 2298,
+            "rows": 1957,
             "model": {
-              "mae": 0.4457,
-              "rmse": 1.0624,
-              "poisson_deviance": 0.9694
+              "mae": 0.5082,
+              "rmse": 1.2288,
+              "poisson_deviance": 1.3436
             },
             "persistence": {
-              "mae": 0.3928,
-              "rmse": 1.1694,
-              "poisson_deviance": 1.8727
+              "mae": 0.4027,
+              "rmse": 1.1984,
+              "poisson_deviance": 1.9323
             },
             "climatology": {
-              "mae": 0.8165,
-              "rmse": 2.2716,
-              "poisson_deviance": 2.0954
+              "mae": 0.8378,
+              "rmse": 2.2513,
+              "poisson_deviance": 2.0775
             },
             "zero": {
-              "mae": 0.362,
-              "rmse": 1.2629,
-              "poisson_deviance": 3.4371
+              "mae": 0.3602,
+              "rmse": 1.2689,
+              "poisson_deviance": 3.4153
             },
             "skill_vs_persistence": {
-              "mae": -0.1344,
-              "rmse": 0.0915,
-              "poisson_deviance": 0.4824
+              "mae": -0.2621,
+              "rmse": -0.0254,
+              "poisson_deviance": 0.3046
             },
             "skill_vs_climatology": {
-              "mae": 0.4542,
-              "rmse": 0.5323,
-              "poisson_deviance": 0.5374
+              "mae": 0.3934,
+              "rmse": 0.4542,
+              "poisson_deviance": 0.3533
             },
             "skill_vs_zero": {
-              "mae": -0.231,
-              "rmse": 0.1588,
-              "poisson_deviance": 0.718
+              "mae": -0.4108,
+              "rmse": 0.0316,
+              "poisson_deviance": 0.6066
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "persistence",
+              "poisson_deviance": "model"
             }
           },
           "5": {
-            "rows": 1882,
+            "rows": 1604,
             "model": {
-              "mae": 1.121,
-              "rmse": 3.2144,
-              "poisson_deviance": 2.0662
+              "mae": 0.9004,
+              "rmse": 2.6747,
+              "poisson_deviance": 2.549
             },
             "persistence": {
-              "mae": 1.0166,
-              "rmse": 3.0362,
-              "poisson_deviance": 3.7825
+              "mae": 0.9497,
+              "rmse": 2.8935,
+              "poisson_deviance": 3.8101
             },
             "climatology": {
-              "mae": 1.0888,
-              "rmse": 3.4713,
-              "poisson_deviance": 3.308
+              "mae": 1.0111,
+              "rmse": 3.1981,
+              "poisson_deviance": 3.1877
             },
             "zero": {
-              "mae": 1.1699,
-              "rmse": 3.9001,
-              "poisson_deviance": 13.2525
+              "mae": 1.1215,
+              "rmse": 3.8094,
+              "poisson_deviance": 12.6465
             },
             "skill_vs_persistence": {
-              "mae": -0.1027,
-              "rmse": -0.0587,
-              "poisson_deviance": 0.4538
+              "mae": 0.0519,
+              "rmse": 0.0756,
+              "poisson_deviance": 0.331
             },
             "skill_vs_climatology": {
-              "mae": -0.0297,
-              "rmse": 0.074,
-              "poisson_deviance": 0.3754
+              "mae": 0.1095,
+              "rmse": 0.1637,
+              "poisson_deviance": 0.2004
             },
             "skill_vs_zero": {
-              "mae": 0.0417,
-              "rmse": 0.1758,
-              "poisson_deviance": 0.8441
+              "mae": 0.1971,
+              "rmse": 0.2979,
+              "poisson_deviance": 0.7984
+            },
+            "lowest": {
+              "mae": "model",
+              "rmse": "model",
+              "poisson_deviance": "model"
             }
           },
           "6": {
-            "rows": 1630,
+            "rows": 1409,
             "model": {
-              "mae": 1.7636,
-              "rmse": 7.7241,
-              "poisson_deviance": 2.9201
+              "mae": 1.7297,
+              "rmse": 5.6481,
+              "poisson_deviance": 3.5225
             },
             "persistence": {
-              "mae": 1.5451,
-              "rmse": 5.2245,
-              "poisson_deviance": 4.6849
+              "mae": 1.4275,
+              "rmse": 5.0042,
+              "poisson_deviance": 4.5551
             },
             "climatology": {
-              "mae": 2.7371,
-              "rmse": 10.3509,
-              "poisson_deviance": 10.0652
+              "mae": 2.8885,
+              "rmse": 10.9203,
+              "poisson_deviance": 11.2141
             },
             "zero": {
-              "mae": 1.8079,
-              "rmse": 6.5133,
-              "poisson_deviance": 22.6412
+              "mae": 1.6706,
+              "rmse": 6.2026,
+              "poisson_deviance": 20.7395
             },
             "skill_vs_persistence": {
-              "mae": -0.1414,
-              "rmse": -0.4784,
-              "poisson_deviance": 0.3767
+              "mae": -0.2117,
+              "rmse": -0.1287,
+              "poisson_deviance": 0.2267
             },
             "skill_vs_climatology": {
-              "mae": 0.3557,
-              "rmse": 0.2538,
-              "poisson_deviance": 0.7099
+              "mae": 0.4012,
+              "rmse": 0.4828,
+              "poisson_deviance": 0.6859
             },
             "skill_vs_zero": {
-              "mae": 0.0245,
-              "rmse": -0.1859,
-              "poisson_deviance": 0.871
+              "mae": -0.0354,
+              "rmse": 0.0894,
+              "poisson_deviance": 0.8302
+            },
+            "lowest": {
+              "mae": "persistence",
+              "rmse": "persistence",
+              "poisson_deviance": "model"
             }
           },
           "7": {
-            "rows": 2008,
+            "rows": 1833,
             "model": {
-              "mae": 1.0409,
-              "rmse": 4.3019,
-              "poisson_deviance": 1.5109
+              "mae": 1.5966,
+              "rmse": 5.8183,
+              "poisson_deviance": 2.4443
             },
             "persistence": {
-              "mae": 0.9334,
-              "rmse": 3.942,
-              "poisson_deviance": 1.9879
+              "mae": 0.9069,
+              "rmse": 3.6997,
+              "poisson_deviance": 1.9423
             },
             "climatology": {
-              "mae": 3.1463,
-              "rmse": 13.4755,
-              "poisson_deviance": 5.2754
+              "mae": 3.4077,
+              "rmse": 14.0967,
+              "poisson_deviance": 5.685
             },
             "zero": {
-              "mae": 0.7386,
-              "rmse": 3.3053,
-              "poisson_deviance": 8.4223
+              "mae": 0.7875,
+              "rmse": 3.4517,
+              "poisson_deviance": 9.0364
             },
             "skill_vs_persistence": {
-              "mae": -0.1153,
-              "rmse": -0.0913,
-              "poisson_deviance": 0.24
+              "mae": -0.7606,
+              "rmse": -0.5726,
+              "poisson_deviance": -0.2584
             },
             "skill_vs_climatology": {
-              "mae": 0.6692,
-              "rmse": 0.6808,
-              "poisson_deviance": 0.7136
+              "mae": 0.5315,
+              "rmse": 0.5873,
+              "poisson_deviance": 0.5701
             },
             "skill_vs_zero": {
-              "mae": -0.4093,
-              "rmse": -0.3015,
-              "poisson_deviance": 0.8206
+              "mae": -1.0276,
+              "rmse": -0.6856,
+              "poisson_deviance": 0.7295
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "persistence"
             }
           },
           "8": {
-            "rows": 1824,
+            "rows": 1572,
             "model": {
-              "mae": 0.3418,
-              "rmse": 0.9299,
-              "poisson_deviance": 0.6349
+              "mae": 0.3881,
+              "rmse": 1.1648,
+              "poisson_deviance": 0.7523
             },
             "persistence": {
-              "mae": 0.3127,
-              "rmse": 1.1558,
-              "poisson_deviance": 1.1518
+              "mae": 0.3504,
+              "rmse": 1.2312,
+              "poisson_deviance": 1.2646
             },
             "climatology": {
-              "mae": 0.5145,
-              "rmse": 1.5944,
-              "poisson_deviance": 0.9768
+              "mae": 0.5786,
+              "rmse": 1.7061,
+              "poisson_deviance": 1.0527
             },
             "zero": {
-              "mae": 0.2383,
-              "rmse": 1.0627,
-              "poisson_deviance": 2.2489
+              "mae": 0.2655,
+              "rmse": 1.1293,
+              "poisson_deviance": 2.5105
             },
             "skill_vs_persistence": {
-              "mae": -0.093,
-              "rmse": 0.1955,
-              "poisson_deviance": 0.4488
+              "mae": -0.1075,
+              "rmse": 0.0539,
+              "poisson_deviance": 0.4051
             },
             "skill_vs_climatology": {
-              "mae": 0.3357,
-              "rmse": 0.4168,
-              "poisson_deviance": 0.35
+              "mae": 0.3294,
+              "rmse": 0.3173,
+              "poisson_deviance": 0.2853
             },
             "skill_vs_zero": {
-              "mae": -0.434,
-              "rmse": 0.1249,
-              "poisson_deviance": 0.7177
+              "mae": -0.4619,
+              "rmse": -0.0314,
+              "poisson_deviance": 0.7003
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "model"
             }
           }
         },
         "active_cells": {
           "2": {
-            "rows": 510,
+            "rows": 498,
             "model": {
-              "mae": 0.27,
-              "rmse": 0.4897,
-              "poisson_deviance": 0.6191
+              "mae": 0.2632,
+              "rmse": 0.5783,
+              "poisson_deviance": 0.7376
             },
             "persistence": {
-              "mae": 0.1856,
-              "rmse": 0.593,
-              "poisson_deviance": 0.8589
+              "mae": 0.1891,
+              "rmse": 0.5997,
+              "poisson_deviance": 0.8772
             },
             "climatology": {
-              "mae": 0.4257,
-              "rmse": 0.8963,
-              "poisson_deviance": 1.015
+              "mae": 0.4373,
+              "rmse": 0.9072,
+              "poisson_deviance": 1.0411
             },
             "zero": {
-              "mae": 0.1273,
-              "rmse": 0.4983,
-              "poisson_deviance": 1.0216
+              "mae": 0.1304,
+              "rmse": 0.5043,
+              "poisson_deviance": 1.0457
             },
             "skill_vs_persistence": {
-              "mae": -0.4549,
-              "rmse": 0.1742,
-              "poisson_deviance": 0.2792
+              "mae": -0.3923,
+              "rmse": 0.0356,
+              "poisson_deviance": 0.1591
             },
             "skill_vs_climatology": {
-              "mae": 0.3658,
-              "rmse": 0.4537,
-              "poisson_deviance": 0.39
+              "mae": 0.3981,
+              "rmse": 0.3626,
+              "poisson_deviance": 0.2915
             },
             "skill_vs_zero": {
-              "mae": -1.121,
-              "rmse": 0.0173,
-              "poisson_deviance": 0.394
+              "mae": -1.019,
+              "rmse": -0.1468,
+              "poisson_deviance": 0.2946
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "model"
             }
           },
           "3": {
-            "rows": 497,
+            "rows": 481,
             "model": {
-              "mae": 0.2631,
-              "rmse": 0.5296,
-              "poisson_deviance": 0.5928
+              "mae": 0.3957,
+              "rmse": 0.9371,
+              "poisson_deviance": 0.9417
             },
             "persistence": {
-              "mae": 0.1254,
-              "rmse": 0.5907,
-              "poisson_deviance": 0.6388
+              "mae": 0.1296,
+              "rmse": 0.6005,
+              "poisson_deviance": 0.6594
             },
             "climatology": {
-              "mae": 0.8984,
-              "rmse": 2.2959,
-              "poisson_deviance": 1.8759
+              "mae": 0.922,
+              "rmse": 2.3326,
+              "poisson_deviance": 1.9243
             },
             "zero": {
-              "mae": 0.0667,
-              "rmse": 0.3594,
-              "poisson_deviance": 0.55
+              "mae": 0.069,
+              "rmse": 0.3653,
+              "poisson_deviance": 0.5677
             },
             "skill_vs_persistence": {
-              "mae": -1.0981,
-              "rmse": 0.1035,
-              "poisson_deviance": 0.0721
+              "mae": -2.0537,
+              "rmse": -0.5606,
+              "poisson_deviance": -0.4281
             },
             "skill_vs_climatology": {
-              "mae": 0.7072,
-              "rmse": 0.7693,
-              "poisson_deviance": 0.684
+              "mae": 0.5709,
+              "rmse": 0.5983,
+              "poisson_deviance": 0.5106
             },
             "skill_vs_zero": {
-              "mae": -2.9417,
-              "rmse": -0.4738,
-              "poisson_deviance": -0.0777
+              "mae": -4.737,
+              "rmse": -1.5654,
+              "poisson_deviance": -0.6589
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "zero"
             }
           },
           "4": {
-            "rows": 858,
+            "rows": 838,
             "model": {
-              "mae": 0.7015,
-              "rmse": 1.5046,
-              "poisson_deviance": 1.527
+              "mae": 0.9351,
+              "rmse": 1.767,
+              "poisson_deviance": 2.3108
             },
             "persistence": {
-              "mae": 0.6683,
-              "rmse": 1.6644,
-              "poisson_deviance": 3.2407
+              "mae": 0.6667,
+              "rmse": 1.6726,
+              "poisson_deviance": 3.2368
             },
             "climatology": {
-              "mae": 1.7043,
-              "rmse": 3.3568,
-              "poisson_deviance": 3.8956
+              "mae": 1.7133,
+              "rmse": 3.3834,
+              "poisson_deviance": 3.9405
             },
             "zero": {
-              "mae": 0.6548,
-              "rmse": 1.8098,
-              "poisson_deviance": 6.3607
+              "mae": 0.6501,
+              "rmse": 1.8154,
+              "poisson_deviance": 6.3286
             },
             "skill_vs_persistence": {
-              "mae": -0.0497,
-              "rmse": 0.096,
-              "poisson_deviance": 0.5288
+              "mae": -0.4027,
+              "rmse": -0.0564,
+              "poisson_deviance": 0.2861
             },
             "skill_vs_climatology": {
-              "mae": 0.5884,
-              "rmse": 0.5518,
-              "poisson_deviance": 0.608
+              "mae": 0.4542,
+              "rmse": 0.4778,
+              "poisson_deviance": 0.4136
             },
             "skill_vs_zero": {
-              "mae": -0.0713,
-              "rmse": 0.1686,
-              "poisson_deviance": 0.7599
+              "mae": -0.4384,
+              "rmse": 0.0267,
+              "poisson_deviance": 0.6349
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "persistence",
+              "poisson_deviance": "model"
             }
           },
           "5": {
-            "rows": 739,
+            "rows": 723,
             "model": {
-              "mae": 2.0079,
-              "rmse": 4.4541,
-              "poisson_deviance": 3.6976
+              "mae": 1.8314,
+              "rmse": 3.954,
+              "poisson_deviance": 5.0761
             },
             "persistence": {
-              "mae": 1.9524,
-              "rmse": 4.3061,
-              "poisson_deviance": 7.7122
+              "mae": 1.9305,
+              "rmse": 4.2735,
+              "poisson_deviance": 7.7104
             },
             "climatology": {
-              "mae": 2.1015,
-              "rmse": 4.7446,
-              "poisson_deviance": 6.4211
+              "mae": 2.0706,
+              "rmse": 4.7394,
+              "poisson_deviance": 6.4649
             },
             "zero": {
-              "mae": 2.3756,
-              "rmse": 5.6674,
-              "poisson_deviance": 27.2051
+              "mae": 2.3625,
+              "rmse": 5.6531,
+              "poisson_deviance": 27.0595
             },
             "skill_vs_persistence": {
-              "mae": -0.0284,
-              "rmse": -0.0344,
-              "poisson_deviance": 0.5206
+              "mae": 0.0513,
+              "rmse": 0.0748,
+              "poisson_deviance": 0.3417
             },
             "skill_vs_climatology": {
-              "mae": 0.0445,
-              "rmse": 0.0612,
-              "poisson_deviance": 0.4242
+              "mae": 0.1155,
+              "rmse": 0.1657,
+              "poisson_deviance": 0.2148
             },
             "skill_vs_zero": {
-              "mae": 0.1548,
-              "rmse": 0.2141,
-              "poisson_deviance": 0.8641
+              "mae": 0.2248,
+              "rmse": 0.3006,
+              "poisson_deviance": 0.8124
+            },
+            "lowest": {
+              "mae": "model",
+              "rmse": "model",
+              "poisson_deviance": "model"
             }
           },
           "6": {
-            "rows": 677,
+            "rows": 662,
             "model": {
-              "mae": 3.1561,
-              "rmse": 11.5064,
-              "poisson_deviance": 5.2878
+              "mae": 3.3842,
+              "rmse": 8.1076,
+              "poisson_deviance": 6.8567
             },
             "persistence": {
-              "mae": 2.7885,
-              "rmse": 7.1201,
-              "poisson_deviance": 8.1547
+              "mae": 2.7565,
+              "rmse": 7.1307,
+              "poisson_deviance": 8.2602
             },
             "climatology": {
-              "mae": 5.7246,
-              "rmse": 15.6488,
-              "poisson_deviance": 22.6289
+              "mae": 5.7665,
+              "rmse": 15.7963,
+              "poisson_deviance": 23.0494
             },
             "zero": {
-              "mae": 3.263,
-              "rmse": 8.7928,
-              "poisson_deviance": 40.7829
+              "mae": 3.1873,
+              "rmse": 8.7214,
+              "poisson_deviance": 39.7785
             },
             "skill_vs_persistence": {
-              "mae": -0.1318,
-              "rmse": -0.6161,
-              "poisson_deviance": 0.3516
+              "mae": -0.2277,
+              "rmse": -0.137,
+              "poisson_deviance": 0.1699
             },
             "skill_vs_climatology": {
-              "mae": 0.4487,
-              "rmse": 0.2647,
-              "poisson_deviance": 0.7663
+              "mae": 0.4131,
+              "rmse": 0.4867,
+              "poisson_deviance": 0.7025
             },
             "skill_vs_zero": {
-              "mae": 0.0328,
-              "rmse": -0.3086,
-              "poisson_deviance": 0.8703
+              "mae": -0.0618,
+              "rmse": 0.0704,
+              "poisson_deviance": 0.8276
+            },
+            "lowest": {
+              "mae": "persistence",
+              "rmse": "persistence",
+              "poisson_deviance": "model"
             }
           },
           "7": {
-            "rows": 812,
+            "rows": 801,
             "model": {
-              "mae": 1.625,
-              "rmse": 4.2087,
-              "poisson_deviance": 2.3284
+              "mae": 3.1496,
+              "rmse": 8.3167,
+              "poisson_deviance": 4.7171
             },
             "persistence": {
-              "mae": 1.6247,
-              "rmse": 4.7856,
-              "poisson_deviance": 3.3918
+              "mae": 1.6021,
+              "rmse": 4.6795,
+              "poisson_deviance": 3.3508
             },
             "climatology": {
-              "mae": 6.987,
-              "rmse": 20.7539,
-              "poisson_deviance": 11.6868
+              "mae": 7.0628,
+              "rmse": 20.8927,
+              "poisson_deviance": 11.813
             },
             "zero": {
-              "mae": 1.2727,
-              "rmse": 3.7494,
-              "poisson_deviance": 14.0555
+              "mae": 1.2796,
+              "rmse": 3.7716,
+              "poisson_deviance": 14.1551
             },
             "skill_vs_persistence": {
-              "mae": -0.0002,
-              "rmse": 0.1205,
-              "poisson_deviance": 0.3135
+              "mae": -0.9658,
+              "rmse": -0.7773,
+              "poisson_deviance": -0.4077
             },
             "skill_vs_climatology": {
-              "mae": 0.7674,
-              "rmse": 0.7972,
-              "poisson_deviance": 0.8008
+              "mae": 0.5541,
+              "rmse": 0.6019,
+              "poisson_deviance": 0.6007
             },
             "skill_vs_zero": {
-              "mae": -0.2768,
-              "rmse": -0.1225,
-              "poisson_deviance": 0.8343
+              "mae": -1.4615,
+              "rmse": -1.2051,
+              "poisson_deviance": 0.6668
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "persistence"
             }
           },
           "8": {
-            "rows": 688,
+            "rows": 672,
             "model": {
-              "mae": 0.4984,
-              "rmse": 0.8914,
-              "poisson_deviance": 0.8298
+              "mae": 0.6079,
+              "rmse": 1.2416,
+              "poisson_deviance": 1.0497
             },
             "persistence": {
-              "mae": 0.4729,
-              "rmse": 1.0854,
-              "poisson_deviance": 1.3835
+              "mae": 0.4782,
+              "rmse": 1.0944,
+              "poisson_deviance": 1.4051
             },
             "climatology": {
-              "mae": 1.0732,
-              "rmse": 2.3611,
-              "poisson_deviance": 1.8263
+              "mae": 1.0938,
+              "rmse": 2.3878,
+              "poisson_deviance": 1.855
             },
             "zero": {
-              "mae": 0.3598,
-              "rmse": 0.9931,
-              "poisson_deviance": 3.0918
+              "mae": 0.3636,
+              "rmse": 1.0012,
+              "poisson_deviance": 3.1281
             },
             "skill_vs_persistence": {
-              "mae": -0.0537,
-              "rmse": 0.1787,
-              "poisson_deviance": 0.4002
+              "mae": -0.2712,
+              "rmse": -0.1345,
+              "poisson_deviance": 0.2529
             },
             "skill_vs_climatology": {
-              "mae": 0.5356,
-              "rmse": 0.6224,
-              "poisson_deviance": 0.5456
+              "mae": 0.4442,
+              "rmse": 0.48,
+              "poisson_deviance": 0.4341
             },
             "skill_vs_zero": {
-              "mae": -0.3851,
-              "rmse": 0.1023,
-              "poisson_deviance": 0.7316
+              "mae": -0.6719,
+              "rmse": -0.2401,
+              "poisson_deviance": 0.6644
+            },
+            "lowest": {
+              "mae": "zero",
+              "rmse": "zero",
+              "poisson_deviance": "model"
             }
           }
         }
       }
     }
+  },
+  "runs_left_out": {},
+  "round": {
+    "candidate": "shrunk_persistence",
+    "against": null,
+    "years_read": [
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "table_rows": 101824,
+    "table_digest": "a495e38924e99886",
+    "harness_digest": "231d1546162781e1",
+    "baselines": [
+      "persistence",
+      "climatology",
+      "zero"
+    ],
+    "folds": [
+      {
+        "scored_year": 2023,
+        "fitting_years": [
+          2020,
+          2021,
+          2022
+        ],
+        "rows_fitted": 27973,
+        "rows_scored": 5311,
+        "scores": {
+          "candidate": {
+            "mae": 1.6083769975823141,
+            "rmse": 8.466913305337268,
+            "poisson_deviance": 6.228967635180305
+          },
+          "persistence": {
+            "mae": 1.8830248827568965,
+            "rmse": 10.50924803170261,
+            "poisson_deviance": 10.613164273329506
+          },
+          "climatology": {
+            "mae": 1.6571640746871035,
+            "rmse": 8.462638602287798,
+            "poisson_deviance": 8.776559728306138
+          },
+          "zero": {
+            "mae": 1.5562573529310075,
+            "rmse": 8.922348567057638,
+            "poisson_deviance": 21.288913247375536
+          }
+        },
+        "skill": {
+          "persistence": {
+            "mae": 0.14585462342509048,
+            "rmse": 0.19433690404911508,
+            "poisson_deviance": 0.41309043422295155
+          },
+          "climatology": {
+            "mae": 0.029440100621298537,
+            "rmse": -0.0005051265037259167,
+            "poisson_deviance": 0.29027229028127566
+          },
+          "zero": {
+            "mae": -0.03349037648120734,
+            "rmse": 0.051044325190554685,
+            "poisson_deviance": 0.7074079093281944
+          }
+        },
+        "chosen": {
+          "candidate": {
+            "weight": 0.4104064226226698
+          }
+        },
+        "error": null
+      },
+      {
+        "scored_year": 2024,
+        "fitting_years": [
+          2020,
+          2021,
+          2022,
+          2023
+        ],
+        "rows_fitted": 35683,
+        "rows_scored": 6253,
+        "scores": {
+          "candidate": {
+            "mae": 0.9706977741771703,
+            "rmse": 3.6222435733679097,
+            "poisson_deviance": 2.842080893150678
+          },
+          "persistence": {
+            "mae": 0.949586774262274,
+            "rmse": 3.9775564670042325,
+            "poisson_deviance": 4.2525896925037525
+          },
+          "climatology": {
+            "mae": 1.1064552753414065,
+            "rmse": 4.155342951496179,
+            "poisson_deviance": 3.9582091539585655
+          },
+          "zero": {
+            "mae": 0.7386629133673931,
+            "rmse": 3.6206388653795143,
+            "poisson_deviance": 8.764635239033932
+          }
+        },
+        "skill": {
+          "persistence": {
+            "mae": -0.022231775428103617,
+            "rmse": 0.0893294404702526,
+            "poisson_deviance": 0.3316823162694128
+          },
+          "climatology": {
+            "mae": 0.1226958777184618,
+            "rmse": 0.12829251023343824,
+            "poisson_deviance": 0.28197809094844284
+          },
+          "zero": {
+            "mae": -0.3141282127621434,
+            "rmse": -0.00044321128067736915,
+            "poisson_deviance": 0.6757331234398362
+          }
+        },
+        "chosen": {
+          "candidate": {
+            "weight": 0.3409171449385658
+          }
+        },
+        "error": null
+      },
+      {
+        "scored_year": 2025,
+        "fitting_years": [
+          2020,
+          2021,
+          2022,
+          2023,
+          2024
+        ],
+        "rows_fitted": 44307,
+        "rows_scored": 8494,
+        "scores": {
+          "candidate": {
+            "mae": 1.1837470338505076,
+            "rmse": 7.19126408001498,
+            "poisson_deviance": 2.4568390391046573
+          },
+          "persistence": {
+            "mae": 1.1508871601517323,
+            "rmse": 7.460127442486186,
+            "poisson_deviance": 3.8525643635368003
+          },
+          "climatology": {
+            "mae": 1.5238299113491973,
+            "rmse": 8.792688607977668,
+            "poisson_deviance": 4.001151779660645
+          },
+          "zero": {
+            "mae": 1.3819240844264191,
+            "rmse": 9.652117613152718,
+            "poisson_deviance": 18.450354084839738
+          }
+        },
+        "skill": {
+          "persistence": {
+            "mae": -0.028551777130299216,
+            "rmse": 0.03604004952247897,
+            "poisson_deviance": 0.36228475185053477
+          },
+          "climatology": {
+            "mae": 0.2231764024093612,
+            "rmse": 0.18213138203367107,
+            "poisson_deviance": 0.38596704789013714
+          },
+          "zero": {
+            "mae": 0.14340661170122582,
+            "rmse": 0.2549547810922227,
+            "poisson_deviance": 0.8668405480020901
+          }
+        },
+        "chosen": {
+          "candidate": {
+            "weight": 0.3029587626239947
+          }
+        },
+        "error": null
+      }
+    ],
+    "mean_over_folds": {
+      "rows_scored": 20058,
+      "scores": {
+        "candidate": {
+          "mae": 1.2542739352033305,
+          "rmse": 6.426806986240052,
+          "poisson_deviance": 3.842629189145214
+        },
+        "persistence": {
+          "mae": 1.3278329390569676,
+          "rmse": 7.3156439803976765,
+          "poisson_deviance": 6.239439443123353
+        },
+        "climatology": {
+          "mae": 1.4291497537925693,
+          "rmse": 7.136890053920548,
+          "poisson_deviance": 5.578640220641783
+        },
+        "zero": {
+          "mae": 1.22561478357494,
+          "rmse": 7.3983683485299565,
+          "poisson_deviance": 16.167967523749734
+        }
+      },
+      "skill": {
+        "persistence": {
+          "mae": 0.03169035695556255,
+          "rmse": 0.10656879801394888,
+          "poisson_deviance": 0.369019167447633
+        },
+        "climatology": {
+          "mae": 0.12510412691637385,
+          "rmse": 0.10330625525446113,
+          "poisson_deviance": 0.3194058097066185
+        },
+        "zero": {
+          "mae": -0.06807065918070832,
+          "rmse": 0.1018519650007,
+          "poisson_deviance": 0.749993860256707
+        }
+      }
+    },
+    "metric": {
+      "name": "mean over the folds of the candidate's RMSE skill against persistence",
+      "value": 0.10656879801394888,
+      "by_fold": {
+        "2023": 0.19433690404911508,
+        "2024": 0.0893294404702526,
+        "2025": 0.03604004952247897
+      }
+    },
+    "gate": {
+      "name": "the candidate's Poisson deviance below persistence's in every fold",
+      "passed": true,
+      "by_fold": {
+        "2023": true,
+        "2024": true,
+        "2025": true
+      }
+    },
+    "paired": null,
+    "work": {
+      "folds": 3,
+      "folds_scored": 3,
+      "rows_fitted": {
+        "2023": 27973,
+        "2024": 35683,
+        "2025": 44307
+      },
+      "rows_scored": {
+        "2023": 5311,
+        "2024": 6253,
+        "2025": 8494
+      }
+    },
+    "errors": 0
   },
   "per_year": {
     "all_detections": {
@@ -2204,10 +2451,10 @@
         "weeks_with_any_look": 21,
         "first_week": "2020-W10",
         "last_week": "2020-W35",
-        "total_looks": 18133.946,
+        "total_looks": 15893.216,
         "total_dots": 11984,
-        "mean_rate": 0.7881,
-        "cell_weeks_imaged": 10774,
+        "mean_rate": 0.9044,
+        "cell_weeks_imaged": 9389,
         "median_length_m": 202.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
@@ -2230,10 +2477,10 @@
         "weeks_with_any_look": 30,
         "first_week": "2021-W05",
         "last_week": "2021-W34",
-        "total_looks": 20649.093,
+        "total_looks": 20583.655,
         "total_dots": 1183,
-        "mean_rate": 0.0617,
-        "cell_weeks_imaged": 12449,
+        "mean_rate": 0.062,
+        "cell_weeks_imaged": 12386,
         "median_length_m": 217.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
@@ -2256,10 +2503,10 @@
         "weeks_with_any_look": 29,
         "first_week": "2022-W06",
         "last_week": "2022-W34",
-        "total_looks": 7751.268,
+        "total_looks": 7749.747,
         "total_dots": 6256,
-        "mean_rate": 0.8218,
-        "cell_weeks_imaged": 7054,
+        "mean_rate": 0.8219,
+        "cell_weeks_imaged": 7053,
         "median_length_m": 245.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
@@ -2282,10 +2529,10 @@
         "weeks_with_any_look": 29,
         "first_week": "2023-W06",
         "last_week": "2023-W34",
-        "total_looks": 8789.131,
+        "total_looks": 8775.278,
         "total_dots": 12597,
-        "mean_rate": 1.4499,
-        "cell_weeks_imaged": 7987,
+        "mean_rate": 1.4517,
+        "cell_weeks_imaged": 7977,
         "median_length_m": 242.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
@@ -2308,23 +2555,23 @@
         "weeks_with_any_look": 29,
         "first_week": "2024-W06",
         "last_week": "2024-W34",
-        "total_looks": 10627.636,
-        "total_dots": 6214,
-        "mean_rate": 0.6255,
-        "cell_weeks_imaged": 9555,
-        "median_length_m": 90.3178,
-        "null_ais_km_share": 0.1747,
+        "total_looks": 9834.961,
+        "total_dots": 5964,
+        "mean_rate": 0.6523,
+        "cell_weeks_imaged": 8855,
+        "median_length_m": 90.4531,
+        "null_ais_km_share": 0.1739,
         "null_icedist_km_share": 0.0,
         "counted_dots_share_by_sat": {
           "Sentinel-1A": 1.0
         },
-        "detections_in_used_weeks": 8061,
+        "detections_in_used_weeks": 7773,
         "dropped": {
           "no_frame": 0,
           "F1_ship": 0,
           "F4_fixed_target": 264,
-          "F2_same_berg": 795,
-          "F3_fixed_spot": 788
+          "F2_same_berg": 771,
+          "F3_fixed_spot": 774
         },
         "dropped_near_ice_edge": 0
       },
@@ -2334,24 +2581,24 @@
         "weeks_with_any_look": 29,
         "first_week": "2025-W06",
         "last_week": "2025-W34",
-        "total_looks": 15756.312,
-        "total_dots": 19904,
-        "mean_rate": 1.3483,
-        "cell_weeks_imaged": 11510,
-        "median_length_m": 93.0156,
-        "null_ais_km_share": 0.0248,
+        "total_looks": 14093.978,
+        "total_dots": 17863,
+        "mean_rate": 1.3748,
+        "cell_weeks_imaged": 10289,
+        "median_length_m": 112.2167,
+        "null_ais_km_share": 0.0237,
         "null_icedist_km_share": 0.0,
         "counted_dots_share_by_sat": {
-          "Sentinel-1A": 0.2578,
-          "Sentinel-1C": 0.7422
+          "Sentinel-1A": 0.2481,
+          "Sentinel-1C": 0.7519
         },
-        "detections_in_used_weeks": 23424,
+        "detections_in_used_weeks": 21136,
         "dropped": {
           "no_frame": 0,
           "F1_ship": 0,
           "F4_fixed_target": 372,
-          "F2_same_berg": 1806,
-          "F3_fixed_spot": 1342
+          "F2_same_berg": 1592,
+          "F3_fixed_spot": 1309
         },
         "dropped_near_ice_edge": 0
       },
@@ -2361,25 +2608,25 @@
         "weeks_with_any_look": 30,
         "first_week": "2026-W06",
         "last_week": "2026-W35",
-        "total_looks": 23114.898,
-        "total_dots": 14220,
-        "mean_rate": 0.6117,
-        "cell_weeks_imaged": 13968,
-        "median_length_m": 90.3975,
-        "null_ais_km_share": 0.0772,
+        "total_looks": 19995.125,
+        "total_dots": 12200,
+        "mean_rate": 0.6028,
+        "cell_weeks_imaged": 12013,
+        "median_length_m": 107.0375,
+        "null_ais_km_share": 0.076,
         "null_icedist_km_share": 0.0,
         "counted_dots_share_by_sat": {
-          "Sentinel-1A": 0.0932,
-          "Sentinel-1C": 0.2785,
-          "Sentinel-1D": 0.6283
+          "Sentinel-1A": 0.0951,
+          "Sentinel-1C": 0.2903,
+          "Sentinel-1D": 0.6146
         },
-        "detections_in_used_weeks": 17437,
+        "detections_in_used_weeks": 15238,
         "dropped": {
           "no_frame": 0,
           "F1_ship": 0,
           "F4_fixed_target": 437,
-          "F2_same_berg": 1511,
-          "F3_fixed_spot": 1269
+          "F2_same_berg": 1363,
+          "F3_fixed_spot": 1238
         },
         "dropped_near_ice_edge": 0
       }
@@ -2391,10 +2638,10 @@
         "weeks_with_any_look": 21,
         "first_week": "2020-W10",
         "last_week": "2020-W35",
-        "total_looks": 18133.946,
+        "total_looks": 15893.216,
         "total_dots": 7270,
-        "mean_rate": 0.4579,
-        "cell_weeks_imaged": 10774,
+        "mean_rate": 0.5254,
+        "cell_weeks_imaged": 9389,
         "median_length_m": 206.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
@@ -2417,10 +2664,10 @@
         "weeks_with_any_look": 30,
         "first_week": "2021-W05",
         "last_week": "2021-W34",
-        "total_looks": 20649.093,
+        "total_looks": 20583.655,
         "total_dots": 1075,
-        "mean_rate": 0.0569,
-        "cell_weeks_imaged": 12449,
+        "mean_rate": 0.0572,
+        "cell_weeks_imaged": 12386,
         "median_length_m": 216.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
@@ -2443,10 +2690,10 @@
         "weeks_with_any_look": 29,
         "first_week": "2022-W06",
         "last_week": "2022-W34",
-        "total_looks": 7751.268,
+        "total_looks": 7749.747,
         "total_dots": 3241,
-        "mean_rate": 0.4248,
-        "cell_weeks_imaged": 7054,
+        "mean_rate": 0.4249,
+        "cell_weeks_imaged": 7053,
         "median_length_m": 252.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
@@ -2469,10 +2716,10 @@
         "weeks_with_any_look": 29,
         "first_week": "2023-W06",
         "last_week": "2023-W34",
-        "total_looks": 8789.131,
+        "total_looks": 8775.278,
         "total_dots": 8381,
-        "mean_rate": 0.9255,
-        "cell_weeks_imaged": 7987,
+        "mean_rate": 0.9267,
+        "cell_weeks_imaged": 7977,
         "median_length_m": 247.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
@@ -2495,25 +2742,25 @@
         "weeks_with_any_look": 29,
         "first_week": "2024-W06",
         "last_week": "2024-W34",
-        "total_looks": 10627.636,
-        "total_dots": 3751,
-        "mean_rate": 0.3745,
-        "cell_weeks_imaged": 9555,
-        "median_length_m": 91.8193,
-        "null_ais_km_share": 0.1747,
+        "total_looks": 9834.961,
+        "total_dots": 3520,
+        "mean_rate": 0.3825,
+        "cell_weeks_imaged": 8855,
+        "median_length_m": 95.6651,
+        "null_ais_km_share": 0.1739,
         "null_icedist_km_share": 0.0,
         "counted_dots_share_by_sat": {
           "Sentinel-1A": 1.0
         },
-        "detections_in_used_weeks": 8061,
+        "detections_in_used_weeks": 7773,
         "dropped": {
           "no_frame": 0,
           "F1_ship": 0,
           "F4_fixed_target": 264,
-          "F2_same_berg": 795,
-          "F3_fixed_spot": 788
+          "F2_same_berg": 771,
+          "F3_fixed_spot": 774
         },
-        "dropped_near_ice_edge": 2463
+        "dropped_near_ice_edge": 2444
       },
       "2025": {
         "era": "after_detector_change",
@@ -2521,26 +2768,26 @@
         "weeks_with_any_look": 29,
         "first_week": "2025-W06",
         "last_week": "2025-W34",
-        "total_looks": 15756.312,
-        "total_dots": 12921,
-        "mean_rate": 0.9028,
-        "cell_weeks_imaged": 11510,
-        "median_length_m": 113.9286,
-        "null_ais_km_share": 0.0248,
+        "total_looks": 14093.978,
+        "total_dots": 11986,
+        "mean_rate": 0.9477,
+        "cell_weeks_imaged": 10289,
+        "median_length_m": 115.38,
+        "null_ais_km_share": 0.0237,
         "null_icedist_km_share": 0.0,
         "counted_dots_share_by_sat": {
-          "Sentinel-1A": 0.2471,
-          "Sentinel-1C": 0.7529
+          "Sentinel-1A": 0.2374,
+          "Sentinel-1C": 0.7626
         },
-        "detections_in_used_weeks": 23424,
+        "detections_in_used_weeks": 21136,
         "dropped": {
           "no_frame": 0,
           "F1_ship": 0,
           "F4_fixed_target": 372,
-          "F2_same_berg": 1806,
-          "F3_fixed_spot": 1342
+          "F2_same_berg": 1592,
+          "F3_fixed_spot": 1309
         },
-        "dropped_near_ice_edge": 6983
+        "dropped_near_ice_edge": 5877
       },
       "2026": {
         "era": "after_detector_change",
@@ -2548,27 +2795,27 @@
         "weeks_with_any_look": 30,
         "first_week": "2026-W06",
         "last_week": "2026-W35",
-        "total_looks": 23114.898,
-        "total_dots": 8797,
-        "mean_rate": 0.3856,
-        "cell_weeks_imaged": 13968,
-        "median_length_m": 91.8234,
-        "null_ais_km_share": 0.0772,
+        "total_looks": 19995.125,
+        "total_dots": 7547,
+        "mean_rate": 0.3839,
+        "cell_weeks_imaged": 12013,
+        "median_length_m": 112.0419,
+        "null_ais_km_share": 0.076,
         "null_icedist_km_share": 0.0,
         "counted_dots_share_by_sat": {
-          "Sentinel-1A": 0.0916,
-          "Sentinel-1C": 0.2848,
-          "Sentinel-1D": 0.6236
+          "Sentinel-1A": 0.0875,
+          "Sentinel-1C": 0.2943,
+          "Sentinel-1D": 0.6183
         },
-        "detections_in_used_weeks": 17437,
+        "detections_in_used_weeks": 15238,
         "dropped": {
           "no_frame": 0,
           "F1_ship": 0,
           "F4_fixed_target": 437,
-          "F2_same_berg": 1511,
-          "F3_fixed_spot": 1269
+          "F2_same_berg": 1363,
+          "F3_fixed_spot": 1238
         },
-        "dropped_near_ice_edge": 5423
+        "dropped_near_ice_edge": 4653
       }
     }
   },
@@ -2610,17 +2857,25 @@
         "west": -66.0,
         "east": -45.0
       },
-      "left_out": {
-        "south": 57.0,
-        "north": 61.0,
-        "west": -55.0,
-        "east": -45.0
-      },
-      "cells": 676,
-      "cells_left_out": 80
+      "left_out": [
+        {
+          "south": 57.0,
+          "north": 61.0,
+          "west": -55.0,
+          "east": -45.0
+        },
+        {
+          "south": 43.0,
+          "north": 50.0,
+          "west": -66.0,
+          "east": -60.0
+        }
+      ],
+      "cells": 592,
+      "cells_left_out": 164
     },
     "detector_change": "2023-11-30T00:00:00+00:00",
-    "fixed_spots": 3313,
+    "fixed_spots": 3265,
     "spot_years": [
       2020,
       2021,

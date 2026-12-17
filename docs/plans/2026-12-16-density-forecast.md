@@ -1,6 +1,6 @@
 # Iceberg density forecast for Newfoundland and Labrador
 
-Status: built and verified; improvement round under way.
+Status: built and verified; the improvement round is over and its result did not hold on 2026.
 Branch: `f/density-forecast`.
 This is option C of `2026-12-10-drift-forecast.md`, scoped to Newfoundland and Labrador by the owner on 2026-12-16.
 
@@ -306,6 +306,38 @@ Every model with learned features won 2023 and 2024 and lost 2025, the year most
 On the mean of the folds it has RMSE 6.43 against 7.32 for persistence, 7.14 for climatology and 7.40 for zero, and Poisson deviance 3.84 against 6.24, 5.58 and 16.17.
 On absolute error it is 1.254 against 1.328 for persistence and 1.226 for zero: it beats persistence in 2023 only and loses to it by 2% to 3% in 2024 and 2025.
 This section was committed before 2026 was scored.
+
+### 2026, scored once
+
+The lead ran `train` and `predict` once at commit 31bf0e8, after the section above was committed.
+Both exited 0.
+2026, main run, all 10,645 scored rows of the region without the Gulf, lower is better:
+
+| Forecast | MAE | RMSE | Poisson deviance |
+| --- | --- | --- | --- |
+| Shrunk persistence | 0.875 | 3.186 | 1.682 |
+| Persistence | 0.641 | 2.735 | 2.190 |
+| Climatology | 1.237 | 4.799 | 2.493 |
+| Zero | 0.648 | 3.138 | 7.341 |
+
+The round's result did not hold.
+Shrunk persistence loses to persistence on squared error in 2026, with RMSE skill -0.165, where the folds gave +0.107 on the mean and at least +0.036 in each.
+It also loses on absolute error, skill -0.367, and it is level with the zero forecast on RMSE (-0.015).
+It beats climatology on all three scores and beats every baseline on Poisson deviance, by 0.23 against persistence.
+The other two runs read the same way: RMSE skill against persistence is -0.114 without ice-edge detections and -0.250 for the fit on 2024 and 2025 alone.
+On active cells the main run's RMSE skill is -0.197.
+
+By month, RMSE of shrunk persistence against persistence: February 1.06 against 0.44, March 1.13 against 0.58, April 1.72 against 1.20, May 2.77 against 2.89, June 5.07 against 5.00, July 5.19 against 3.70, August 1.03 against 1.23.
+The loss is where the climatology was furthest from the year: climatology's own RMSE is 1.93 in February against 0.38 for zero, and 8.45 in July against 3.45 for zero.
+2026 had bergs later and fewer than the cells' usual weeks (mean `rate` 0.60 against 1.37 in 2025 and 1.45 in 2023), and a forecast that is half climatology was pulled toward bergs that were not there.
+In the folds climatology was as good as persistence on squared error (7.14 against 7.32); in 2026 it was far worse (4.80 against 2.73), which no fold showed.
+
+What this stage can and cannot claim:
+
+- The pipeline runs without errors and every number in it has been rebuilt independently.
+- No forecaster tried here beats persistence on squared error in every year from 2023 to 2026. Shrunk persistence does in three of the four.
+- Shrunk persistence beats persistence on Poisson deviance in all four years.
+- No further change is made on the strength of 2026. A next method needs a year that has not been scored, which means the 2027 season.
 
 ### What ships
 
