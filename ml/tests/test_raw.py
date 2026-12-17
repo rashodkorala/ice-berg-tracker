@@ -1,0 +1,215 @@
+from datetime import UTC, datetime
+
+import pandas as pd
+import pytest
+import shapely
+from mosaics import REAL_2020, REAL_2026, Detection, Frame, box_ring, write_mosaic
+
+from iceberg_forecast.raw import MosaicFormatError, extract_month, read_mosaic
+
+DETECTION_COLUMNS = [
+    "observed_at",
+    "lat",
+    "lon",
+    "length_m",
+    "area_m2",
+    "sig_hh",
+    "sig_hv",
+    "ib_score",
+    "icedist_km",
+    "ais_km",
+    "sat",
+]
+
+
+def utc(text: str) -> datetime:
+    return datetime.fromisoformat(text).replace(tzinfo=UTC)
+
+
+def test_reads_a_real_2026_mosaic():
+    mosaic = read_mosaic(REAL_2026)
+
+    detections = mosaic.detections
+    assert list(detections.columns) == DETECTION_COLUMNS
+    # The fixture's 29 records include 7 off West Greenland, north of 61N.
+    assert len(detections) == 22
+    assert detections["lat"].max() < 61
+    first = detections[detections["lat"] == 47.947049429937145].iloc[0].to_dict()
+    assert first == {
+        "observed_at": pd.Timestamp("2026-04-25 09:17:17", tz="UTC"),
+        "lat": 47.947049429937145,
+        "lon": -47.440977130978645,
+        "length_m": 56.71322938869296,
+        "area_m2": 1978.46958190137,
+        "sig_hh": 140.17438336001877,
+        "sig_hv": 121.70249289914379,
+        "ib_score": 206.7291963655661,
+        "icedist_km": 222.5979368964038,
+        "ais_km": 122.7373502165603,
+        "sat": "Sentinel-1A",
+    }
+    # ais_chk is "NA" on 10 of them, which is no AIS data, not a distance.
+    assert detections["ais_km"].isna().sum() == 10
+    assert sorted(detections["ais_km"].dropna())[0] == 1.5
+
+    assert list(mosaic.frames) == [utc("2026-04-25 09:17:17")]
+    assert mosaic.frames[utc("2026-04-25 09:17:17")].area == pytest.approx(0.5)
+
+
+def test_reads_the_2020_format():
+    mosaic = read_mosaic(REAL_2020)
+
+    first = mosaic.detections.iloc[0].to_dict()
+    assert first["observed_at"] == pd.Timestamp("2020-05-15 09:08:42", tz="UTC")
+    assert (first["lat"], first["lon"]) == (46.6056132, -45.90433)
+    assert (first["length_m"], first["area_m2"], first["icedist_km"]) == (340.0, 43193.0, 934.0)
+    assert pd.isna(first["ais_km"])
+    assert first["sat"] == "Sentinel-1"
+    assert len(mosaic.detections) == 5
+    assert sorted(mosaic.frames) == [
+        utc("2020-05-14 10:04:01"),
+        utc("2020-05-14 10:04:51"),
+        utc("2020-05-15 09:08:42"),
+    ]
+
+
+def test_reads_ais_chk_stored_as_a_number(tmp_path):
+    path = write_mosaic(
+        tmp_path,
+        "202603291030-202604051023",
+        [
+            Detection("2026-04-05 10:23:01", 47.1, -61.7, ais_chk=29.3),
+            Detection("2026-04-05 10:23:01", 47.2, -61.8, ais_chk=None),
+        ],
+        [],
+        ais_chk_as_number=True,
+    )
+
+    ais_km = read_mosaic(path).detections["ais_km"]
+
+    assert ais_km.iloc[0] == 29.3
+    assert pd.isna(ais_km.iloc[1])
+
+
+def test_keeps_only_detections_in_the_region_and_frames_touching_it(tmp_path):
+    inside = [(43.0, -66.0), (60.999, -45.001)]
+    outside = [(61.0, -50.0), (50.0, -45.0), (42.999, -50.0), (50.0, -66.001), (66.6, -53.5)]
+    straddling = box_ring(-47.0, 50.0, -43.0, 52.0)
+    path = write_mosaic(
+        tmp_path,
+        "202605080952-202605150946",
+        [Detection("2026-05-15 09:46:18", lat, lon) for lat, lon in inside + outside],
+        [
+            Frame("20260515_094618", [box_ring(-56.0, 47.0, -55.0, 48.0)]),
+            Frame("20260515_094643", [straddling]),
+            Frame("20260515_094708", [box_ring(-40.0, 62.0, -38.0, 63.0)]),
+        ],
+    )
+
+    mosaic = read_mosaic(path)
+
+    assert list(zip(mosaic.detections["lat"], mosaic.detections["lon"], strict=True)) == inside
+    assert sorted(mosaic.frames) == [utc("2026-05-15 09:46:18"), utc("2026-05-15 09:46:43")]
+    # A frame that touches the region is kept whole.
+    assert mosaic.frames[utc("2026-05-15 09:46:43")].equals(shapely.Polygon(straddling))
+
+
+def test_F5_detection_in_several_files_is_kept_once(tmp_path):
+    repeated = Detection("2026-05-08 09:52:00", 50.1, -52.1)
+    earlier = write_mosaic(
+        tmp_path,
+        "202605010900-202605080952",
+        [repeated, Detection("2026-05-08 09:52:00", 50.2, -52.2)],
+        [],
+    )
+    later = write_mosaic(
+        tmp_path,
+        "202605020900-202605090900",
+        [repeated, Detection("2026-05-09 09:00:00", 50.3, -52.3)],
+        [],
+    )
+
+    detections = extract_month([later, earlier]).detections.to_pandas()
+
+    keys = list(zip(detections["observed_at"], detections["lat"], detections["lon"], strict=True))
+    assert sorted(keys) == [
+        (pd.Timestamp("2026-05-08 09:52:00", tz="UTC"), 50.1, -52.1),
+        (pd.Timestamp("2026-05-08 09:52:00", tz="UTC"), 50.2, -52.2),
+        (pd.Timestamp("2026-05-09 09:00:00", tz="UTC"), 50.3, -52.3),
+    ]
+
+
+def test_F5_frame_in_several_files_is_the_union_of_its_polygons(tmp_path):
+    # A later file carries the same frame clipped by newer looks.
+    earlier = write_mosaic(
+        tmp_path,
+        "202605010900-202605080952",
+        [],
+        [Frame("20260508_095200", [box_ring(-56.0, 47.0, -55.0, 48.0)])],
+    )
+    later = write_mosaic(
+        tmp_path,
+        "202605020900-202605090900",
+        [],
+        [
+            Frame("20260508_095200", [box_ring(-55.0, 47.0, -54.0, 48.0)]),
+            Frame("20260509_090000", [box_ring(-60.0, 50.0, -59.0, 51.0)]),
+        ],
+    )
+
+    frames = extract_month([earlier, later]).frames.to_pylist()
+
+    assert [frame["frame_time"] for frame in frames] == [
+        utc("2026-05-08 09:52:00"),
+        utc("2026-05-09 09:00:00"),
+    ]
+    union = shapely.from_wkb(frames[0]["geometry"])
+    assert union.equals(shapely.box(-56.0, 47.0, -54.0, 48.0))
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "RECDAT",
+        "lat",
+        "lon",
+        "IA_BLN",
+        "BRGARE",
+        "sig_hh",
+        "sig_hv",
+        "ib_score",
+        "ais_chk",
+        "sat",
+        "date_time",
+    ],
+)
+def test_F9_missing_required_field_stops_with_the_file_and_field(tmp_path, field):
+    path = write_mosaic(
+        tmp_path,
+        "202605080952-202605150946",
+        [Detection("2026-05-15 09:46:18", 50.0, -50.0)],
+        [Frame("20260515_094618", [box_ring(-51.0, 49.0, -49.0, 51.0)])],
+        without_field=field,
+    )
+
+    with pytest.raises(MosaicFormatError) as error:
+        extract_month([path])
+
+    assert path.name in str(error.value)
+    assert field in str(error.value)
+
+
+def test_F9_missing_icedist_km_is_written_as_null(tmp_path):
+    path = write_mosaic(
+        tmp_path,
+        "202605080952-202605150946",
+        [Detection("2026-05-15 09:46:18", 50.0, -50.0, ais_chk="12.5")],
+        [],
+        without_field="icedist_km",
+    )
+
+    detections = extract_month([path]).detections.to_pandas()
+
+    assert list(detections.columns) == DETECTION_COLUMNS
+    assert detections["icedist_km"].isna().all()
+    assert detections["ais_km"].tolist() == [12.5]
