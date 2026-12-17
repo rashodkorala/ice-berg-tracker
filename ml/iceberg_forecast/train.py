@@ -267,6 +267,11 @@ def round_results(path: Path, table: pd.DataFrame) -> dict[str, Any]:
     return {key: value for key, value in run.items() if key != "table"}
 
 
+def through(by_year: dict[str, Any], score_year: int) -> dict[str, Any]:
+    """The entries of a summary keyed by year, up to the year scored."""
+    return {year: value for year, value in by_year.items() if int(year) <= score_year}
+
+
 def model_path(out_dir: Path, run_name: str) -> Path:
     return out_dir / "models" / f"{run_name}.joblib"
 
@@ -352,14 +357,11 @@ def train(data_dir: Path, destination: Destination, score_year: int) -> dict[str
         # which says how to fetch it.
         "round": round_results(paths[Variant.ALL_DETECTIONS], tables[Variant.ALL_DETECTIONS]),
         "per_year": {
-            variant: {
-                year: values
-                for year, values in summary["variants"][variant]["per_year"].items()
-                if int(year) <= score_year
-            }
+            variant: through(summary["variants"][variant]["per_year"], score_year)
             for variant in summary["variants"]
         },
-        "table": {key: value for key, value in summary.items() if key != "variants"},
+        "table": {key: value for key, value in summary.items() if key != "variants"}
+        | {"windows": through(summary.get("windows", {}), score_year)},
     }
     for name, reason in left_out.items():
         logger.warning("%s left out: %s", name, reason)

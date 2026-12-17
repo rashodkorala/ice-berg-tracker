@@ -308,7 +308,10 @@ def write_tables(data_dir, table: pd.DataFrame, with_summary: bool = True) -> No
         pq.write_table(pa.Table.from_pandas(table, schema=TABLE_SCHEMA, preserve_index=False), path)
     if with_summary:
         per_year = {str(year): {"weeks_used": 6} for year in RANDOM_YEARS}
-        summary = {"variants": {variant.value: {"per_year": per_year} for variant in Variant}}
+        summary = {
+            "variants": {variant.value: {"per_year": per_year} for variant in Variant},
+            "windows": {str(year): {"start": f"{year}-03-01"} for year in RANDOM_YEARS},
+        }
         (data_dir / "table" / "summary.json").write_text(json.dumps(summary))
 
 
@@ -379,7 +382,9 @@ def test_train_reads_nothing_of_the_years_after_the_one_it_scores(tmp_path):
     saved = json.loads(metrics)
     assert saved["score_year"] == 2025
     assert saved["runs"]["main"]["fitting_years"] == [2020, 2021, 2022, 2023, 2024]
-    assert set(saved["per_year"]["all_detections"]) == {str(year) for year in range(2020, 2026)}
+    through_2025 = {str(year) for year in range(2020, 2026)}
+    assert set(saved["per_year"]["all_detections"]) == through_2025
+    assert set(saved["table"]["windows"]) == through_2025
 
 
 def test_a_run_with_too_few_fitting_years_is_left_out_saying_why(tmp_path):
