@@ -91,6 +91,8 @@ class Mosaic:
     detections: pd.DataFrame
     # Each frame that touches the box, by its time, as the polygonal area it imaged.
     frames: dict[datetime, shapely.Geometry]
+    # The frames whose rings touch the box but enclose no area, so they have no outline.
+    frames_without_area: frozenset[datetime]
 
 
 @dataclass(frozen=True)
@@ -99,6 +101,8 @@ class MonthExtract:
 
     detections: pa.Table
     frames: pa.Table
+    # Frames left out because their rings enclose no area in any of the month's files.
+    frames_without_area: int
 
 
 def read_mosaic(zip_path: Path) -> Mosaic:
@@ -110,9 +114,11 @@ def read_mosaic(zip_path: Path) -> Mosaic:
     points_layer = zip_path.stem
     coverage_layer = points_layer.replace("iceberg_point", "satcov_poly", 1)
     try:
+        frames, frames_without_area = _read_frames(zip_path, coverage_layer)
         return Mosaic(
             detections=_read_detections(zip_path, points_layer),
-            frames=_read_frames(zip_path, coverage_layer),
+            frames=frames,
+            frames_without_area=frames_without_area,
         )
     except (
         shapefile.ShapefileException,
@@ -127,7 +133,8 @@ def extract_month(zip_paths: Iterable[Path]) -> MonthExtract:
     """The fetch box's detections and frames over a month's mosaics, each once (rule F5).
 
     A detection carried by several files is kept from the earliest one, and a frame is the
-    union of its polygons over all the files, since later files clip it.
+    union of its polygons over all the files, since later files clip it. A frame whose rings
+    enclose no area in every file that carries it is left out and counted.
     """
     mosaics = [read_mosaic(path) for path in sorted(zip_paths, key=lambda path: path.name)]
 
@@ -150,9 +157,11 @@ def extract_month(zip_paths: Iterable[Path]) -> MonthExtract:
         schema=FRAMES_SCHEMA,
     )
 
+    without_area = set().union(*(mosaic.frames_without_area for mosaic in mosaics))
     return MonthExtract(
         detections=pa.Table.from_pandas(detections, schema=DETECTIONS_SCHEMA, preserve_index=False),
         frames=frames,
+        frames_without_area=len(without_area - parts.keys()),
     )
 
 
@@ -204,24 +213,35 @@ def _ais_km(value: str | float | None) -> float | None:
     return float(value)
 
 
-def _read_frames(zip_path: Path, layer: str) -> dict[datetime, shapely.Geometry]:
+def _read_frames(
+    zip_path: Path, layer: str
+) -> tuple[dict[datetime, shapely.Geometry], frozenset[datetime]]:
+    """The outline of each frame touching the box, and the frames touching it whose rings
+    enclose no area. A frame's records are its parts, so a frame has no area only when none
+    of its records has any."""
     box = FETCH_BOX.polygon
     parts: dict[datetime, list[shapely.Geometry]] = defaultdict(list)
+    without_area: set[datetime] = set()
     with shapefile.Reader(f"{zip_path}/{layer}.shp") as reader:
         present = {field.name for field in reader.fields[1:]}
         _require_fields(zip_path, layer, present, REQUIRED_FRAME_FIELDS)
         for shape_record in reader.iterShapeRecords(fields=list(REQUIRED_FRAME_FIELDS)):
             frame_time = _frame_time(zip_path, shape_record.record["date_time"])
+            shape = shape_record.shape
             try:
-                outline = frame_outline(shape_record.shape.points, shape_record.shape.parts)
+                outline = frame_outline(shape.points, shape.parts)
             except ValueError as exc:
                 raise MosaicFormatError(
                     f"{zip_path.name}: frame {shape_record.record['date_time']} has no "
                     f"valid outline: {exc}"
                 ) from exc
-            if outline.intersects(box):
+            if outline.is_empty:
+                if _rings_touch(shape.points, shape.parts, box):
+                    without_area.add(frame_time)
+            elif outline.intersects(box):
                 parts[frame_time].append(outline)
-    return {frame_time: _union(polygons) for frame_time, polygons in parts.items()}
+    frames = {frame_time: _union(polygons) for frame_time, polygons in parts.items()}
+    return frames, frozenset(without_area - frames.keys())
 
 
 def frame_outline(
@@ -239,14 +259,12 @@ def frame_outline(
 
     Raises `ValueError` when a ring has a coordinate that is not a finite number.
     """
-    vertices = np.asarray(points, dtype=np.float64).reshape(-1, 2)
-    if not np.isfinite(vertices).all():
+    rings = _rings(points, ring_starts)
+    if not all(np.isfinite(ring).all() for ring in rings):
         raise ValueError("a ring has a coordinate that is not a finite number")
-    ends = [*ring_starts[1:], len(vertices)]
     outer: list[shapely.Geometry] = []
     holes: list[shapely.Geometry] = []
-    for start, end in zip(ring_starts, ends, strict=True):
-        ring = vertices[start:end]
+    for ring in rings:
         area = _ring_area(ring)
         if area.is_empty:
             continue
@@ -268,6 +286,23 @@ def frame_outline(
         for index, ring in enumerate(outer)
     ]
     return shapely.union_all(pieces) if pieces else shapely.Polygon()
+
+
+def _rings(
+    points: Sequence[Sequence[float]], ring_starts: Sequence[int]
+) -> list[npt.NDArray[np.float64]]:
+    """A shape's rings, from its points and the index where each ring starts."""
+    vertices = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    ends = [*ring_starts[1:], len(vertices)]
+    return [vertices[start:end] for start, end in zip(ring_starts, ends, strict=True)]
+
+
+def _rings_touch(
+    points: Sequence[Sequence[float]], ring_starts: Sequence[int], box: shapely.Geometry
+) -> bool:
+    """Whether any of a shape's rings, taken as a line, touches the box."""
+    lines = [ring for ring in _rings(points, ring_starts) if len(ring) >= 2]
+    return bool(lines) and shapely.MultiLineString(lines).intersects(box)
 
 
 def _ring_area(ring: npt.NDArray[np.float64]) -> shapely.Geometry:

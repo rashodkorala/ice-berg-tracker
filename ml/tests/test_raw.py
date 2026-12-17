@@ -216,8 +216,9 @@ def test_F9_missing_icedist_km_is_written_as_null(tmp_path):
 
 
 # Frame 20210706_093116 of iceberg_point_iw_mosaic_202107060834-202107130923.zip, whose newer
-# looks clipped it to slivers. Rings 0, 2 and 4 enclose no area, as they run out and back along
-# one line, and pyshp's ring organiser stopped the 2021 fetch on ring 2.
+# looks clipped it to slivers. Rings 2 and 4 enclose no area, as they run out and back along one
+# line, and pyshp's ring organiser stopped the 2021 fetch on ring 2. Ring 0 nearly does so too:
+# it encloses 2e-14 square degrees, about a ten-thousandth of a square metre.
 SLIVER_FRAME_RINGS = [
     [
         (-45.975476719361, 56.832567078909),
@@ -276,10 +277,55 @@ def test_reads_a_frame_with_rings_that_enclose_no_area(tmp_path):
     frames = read_mosaic(path).frames
 
     assert sorted(frames) == [utc("2021-07-06 09:31:16"), utc("2021-07-06 09:31:41")]
-    # What is left is the two thin triangles, rings 1 and 3.
+    # What is left is, to a millionth, the two thin triangles, rings 1 and 3.
     triangles = shoelace_area(SLIVER_FRAME_RINGS[1]) + shoelace_area(SLIVER_FRAME_RINGS[3])
     assert frames[utc("2021-07-06 09:31:16")].area == pytest.approx(triangles, rel=1e-6)
     assert frames[utc("2021-07-06 09:31:41")].area == pytest.approx(1.0)
+
+
+# The rings of the sliver frame that run out and back along one line.
+COLLAPSED_RINGS = [SLIVER_FRAME_RINGS[2], SLIVER_FRAME_RINGS[4]]
+
+
+def test_a_frame_whose_rings_enclose_no_area_is_left_out_and_counted(tmp_path):
+    path = write_mosaic(
+        tmp_path,
+        "202107060834-202107130923",
+        [],
+        [
+            Frame("20210706_093116", COLLAPSED_RINGS),
+            Frame("20210706_093141", [box_ring(-50.0, 56.0, -49.0, 57.0)]),
+            # Also without area, but off East Greenland, outside the box: not counted.
+            Frame(
+                "20210706_093206", [[(-30.0, 70.0), (-30.5, 70.5), (-30.2, 70.2), (-30.0, 70.0)]]
+            ),
+        ],
+    )
+
+    mosaic = read_mosaic(path)
+    month = extract_month([path])
+
+    assert sorted(mosaic.frames) == [utc("2021-07-06 09:31:41")]
+    assert mosaic.frames_without_area == {utc("2021-07-06 09:31:16")}
+    assert month.frames.num_rows == 1
+    assert month.frames_without_area == 1
+
+
+def test_a_frame_without_area_in_one_file_and_with_area_in_another_is_not_left_out(tmp_path):
+    earlier = write_mosaic(
+        tmp_path, "202107060834-202107130923", [], [Frame("20210706_093116", COLLAPSED_RINGS)]
+    )
+    later = write_mosaic(
+        tmp_path,
+        "202107070834-202107140923",
+        [],
+        [Frame("20210706_093116", [box_ring(-48.0, 56.5, -47.5, 57.0)])],
+    )
+
+    month = extract_month([earlier, later])
+
+    assert month.frames.column("frame_time").to_pylist() == [utc("2021-07-06 09:31:16")]
+    assert month.frames_without_area == 0
 
 
 def counter_clockwise(ring: list[tuple[float, float]]) -> list[tuple[float, float]]:

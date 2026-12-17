@@ -168,13 +168,15 @@ def fetch_month(month: Month, out_dir: Path, download: Download) -> None:
     pq.write_table(extract.frames, files.frames)
     files.done.write_text("".join(f"{name}\n" for name in names))
     logger.info(
-        "%s: %d files, %.0f MB downloaded in %.0f s, %d detections, %d frames, %.0f s in all",
+        "%s: %d files, %.0f MB downloaded in %.0f s, %d detections, %d frames, "
+        "%d frames left out as their rings enclose no area, %.0f s in all",
         month,
         len(names),
         download_mb,
         download_seconds,
         extract.detections.num_rows,
         extract.frames.num_rows,
+        extract.frames_without_area,
         time.monotonic() - started,
     )
 

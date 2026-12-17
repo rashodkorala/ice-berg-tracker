@@ -1,10 +1,11 @@
+import logging
 import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pyarrow.parquet as pq
 import pytest
-from mosaics import REAL_2026, Detection, write_mosaic
+from mosaics import REAL_2026, Detection, Frame, box_ring, write_mosaic
 
 from iceberg_forecast.fetch import (
     PASSWORD_VAR,
@@ -64,6 +65,33 @@ def test_writes_the_month_then_done_and_deletes_the_zips(tmp_path):
     assert frames.column("frame_time").to_pylist() == [datetime(2026, 4, 25, 9, 17, 17, tzinfo=UTC)]
     assert files.done.read_text() == f"{REAL_2026.name}\n"
     assert not server.folders[0].exists()
+
+
+def test_the_months_log_line_counts_frames_left_out_as_their_rings_enclose_no_area(
+    tmp_path, caplog
+):
+    # Two frames whose rings run out and back along one line, and one with area.
+    collapsed = [(-50.0, 50.0), (-49.0, 50.5), (-49.5, 50.25), (-50.0, 50.0)]
+    mosaic = write_mosaic(
+        tmp_path,
+        "202604180922-202604250917",
+        [],
+        [
+            Frame("20260425_091717", [collapsed]),
+            Frame("20260425_091742", [collapsed]),
+            Frame("20260425_091807", [box_ring(-50.0, 51.0, -49.0, 52.0)]),
+        ],
+    )
+    caplog.set_level(logging.INFO, logger="iceberg_forecast.fetch")
+
+    fetch_month(APRIL, tmp_path / "out", FakeServer(mosaic))
+
+    frames = pq.read_table(month_files(tmp_path / "out", APRIL).frames)
+    assert frames.num_rows == 1
+    (line,) = [
+        record.getMessage() for record in caplog.records if "2026-04:" in record.getMessage()
+    ]
+    assert "1 frames, 2 frames left out as their rings enclose no area" in line
 
 
 def test_month_with_a_done_file_is_skipped(tmp_path):
