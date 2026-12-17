@@ -1,5 +1,6 @@
-"""Turn the extracted months into the cell-week table: how often each cell of the forecast region
-was imaged each week and how many bergs it held.
+"""Turn the extracted months into the cell-week table of the forecast region.
+
+Each row says how often one cell was imaged in one week and how many bergs it held.
 
     uv run python -m iceberg_forecast.table
 
