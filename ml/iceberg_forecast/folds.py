@@ -36,25 +36,18 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
-from iceberg_forecast.candidates import (
-    CANDIDATES,
-    Candidate,
-    Forecaster,
-    History,
-    chosen,
-)
+from iceberg_forecast.baselines import BASELINES, Candidate, Forecaster, History, chosen
+from iceberg_forecast.candidates import CANDIDATES
 from iceberg_forecast.features import cubes_by_year, feature_rows
 from iceberg_forecast.fetch import DEFAULT_OUT
 from iceberg_forecast.scoring import SCORES, scorable, skill
 from iceberg_forecast.table import Variant, read_table, table_path
+from iceberg_forecast.years import KNOWN_YEARS
 
 logger = logging.getLogger(__name__)
 
 # The last year the harness reads, fits or scores.
-LAST_YEAR = 2025
-# Shrunk persistence was the round's first attempt; whatever happened to it as a candidate, the
-# spec makes it a baseline every later candidate is scored against.
-BASELINES = ("persistence", "climatology", "zero", "shrunk_persistence")
+LAST_YEAR = KNOWN_YEARS[-1]
 # The keys among the forecasts of a fold of the candidate and of the method it is compared
 # with, which no baseline's name can take.
 CANDIDATE = "candidate"
@@ -64,10 +57,19 @@ LABEL_COLUMNS = ("label", "label_looks")
 # The paired noise draws each fold's scored weeks with replacement this many times.
 RESAMPLES = 2000
 RESAMPLE_SEED = 0
-# The code every run records a hash of: what reads the table, builds its rows, scores them and
-# runs the folds. The candidates are not part of it; they change from attempt to attempt.
+# The code every run records a hash of: what reads the table, builds its rows, forecasts the
+# baselines, scores them and runs the folds. The candidates are not part of it; they change from
+# attempt to attempt.
 HARNESS_FILES = tuple(
-    Path(__file__).with_name(name) for name in ("folds.py", "scoring.py", "features.py", "table.py")
+    Path(__file__).with_name(name)
+    for name in (
+        "folds.py",
+        "scoring.py",
+        "features.py",
+        "table.py",
+        "baselines.py",
+        "years.py",
+    )
 )
 
 
@@ -235,7 +237,7 @@ def score_fold(
     `against`, its scores too and the paired difference in RMSE skill."""
     refuse_years_after_the_last(fold)
     compared = {CANDIDATE: candidate} | ({} if against is None else {AGAINST: against})
-    forecasters = compared | {name: CANDIDATES[name] for name in BASELINES}
+    forecasters = compared | dict(BASELINES)
     forecasts = fit_and_forecast(table, fold, forecasters)
     scored = forecasts.scored
     scores = {

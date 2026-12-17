@@ -14,10 +14,10 @@ import pytest
 from forecast_data import RANDOM_WEEKS, RANDOM_YEARS, changed_years, dense_table, random_table
 
 from iceberg_forecast import candidates, folds
-from iceberg_forecast.candidates import Climatology, History, Persistence, SecondRun, Zero
+from iceberg_forecast.baselines import BASELINES, Climatology, History, Persistence, Zero
+from iceberg_forecast.candidates import SecondRun
 from iceberg_forecast.features import cubes_by_year, feature_rows
 from iceberg_forecast.folds import (
-    BASELINES,
     FOLDS,
     HARNESS_FILES,
     Fold,
@@ -543,10 +543,12 @@ def test_the_harness_digest_covers_every_byte_of_the_harness_code_and_every_run_
     table, tmp_path
 ):
     assert sorted(path.name for path in HARNESS_FILES) == [
+        "baselines.py",
         "features.py",
         "folds.py",
         "scoring.py",
         "table.py",
+        "years.py",
     ]
     copies = []
     for path in HARNESS_FILES:

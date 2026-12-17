@@ -27,17 +27,16 @@ from typing import Any
 import joblib
 import pandas as pd
 
-from iceberg_forecast.candidates import (
-    CANDIDATES,
+from iceberg_forecast.baselines import (
+    BASELINES,
     MIN_FITTING_YEARS,
     CandidateError,
-    ShrunkPersistence,
     ShrunkPersistenceForecast,
     chosen,
 )
+from iceberg_forecast.candidates import CANDIDATES
 from iceberg_forecast.fetch import DEFAULT_OUT
 from iceberg_forecast.folds import (
-    BASELINES,
     LAST_YEAR,
     Fold,
     FoldError,
@@ -59,7 +58,7 @@ ACTIVE_CELL_YEARS = (2020, 2021, 2022, 2023, 2024)
 ACTIVE_CELL_MIN_DOTS = 20
 # The round's result, and the forecaster its fit returns, which predict loads.
 PROCEDURE_NAME = "shrunk_persistence"
-PROCEDURE = ShrunkPersistence()
+PROCEDURE = CANDIDATES[PROCEDURE_NAME]
 FORECASTER = ShrunkPersistenceForecast
 # The forecast is the "model" column beside the baselines' columns.
 MODEL = "model"
@@ -123,7 +122,7 @@ def fit_run(
             f"{_years(absent)} with python -m iceberg_forecast.fetch --years "
             f"{_years_argument(absent)} --months 2-8, then run python -m iceberg_forecast.table"
         )
-    forecasters = {MODEL: PROCEDURE} | {name: CANDIDATES[name] for name in BASELINES}
+    forecasters = {MODEL: PROCEDURE} | dict(BASELINES)
     try:
         forecasts = fit_and_forecast(table, fold, forecasters)
     except ForecastError as exc:

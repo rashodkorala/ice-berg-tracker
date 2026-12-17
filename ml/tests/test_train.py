@@ -10,7 +10,7 @@ import pytest
 from forecast_data import RANDOM_WEEKS, RANDOM_YEARS, changed_years, dense_table, random_table
 
 from iceberg_forecast import train as train_module
-from iceberg_forecast.candidates import ShrunkPersistence
+from iceberg_forecast.baselines import ShrunkPersistence
 from iceberg_forecast.features import cubes_by_year, feature_rows
 from iceberg_forecast.folds import FOLDS, harness_digest, score_fold
 from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name
@@ -54,7 +54,7 @@ def test_F7_changing_2026_changes_nothing_the_run_fits_or_chooses_and_no_climato
     original, after = fitted(table), fitted(changed)
 
     assert after.forecaster.weight == original.forecaster.weight
-    probe = feature_rows(cubes_by_year(table), KNOWN_YEARS, KNOWN_YEARS)
+    probe = feature_rows(cubes_by_year(table), [2026], KNOWN_YEARS)
     np.testing.assert_array_equal(
         after.forecaster.predict(probe), original.forecaster.predict(probe)
     )

@@ -1,5 +1,6 @@
-"""The candidates of the improvement round beyond the plain baselines: what each one chooses
-inside a fold, and that it chooses from the fold's fitting years only (rule F7)."""
+"""The baselines that choose or keep anything, and the candidates of the improvement round: what
+each one chooses inside a fold, and that it chooses from the fold's fitting years only (rule
+F7)."""
 
 from dataclasses import dataclass, field
 
@@ -8,18 +9,17 @@ import pandas as pd
 import pytest
 from forecast_data import RANDOM_WEEKS, RANDOM_YEARS, changed_years, dense_table, random_table
 
-from iceberg_forecast.candidates import (
+from iceberg_forecast.baselines import (
     CandidateError,
     Climatology,
     History,
     Persistence,
-    SecondRun,
     ShrunkPersistence,
-    Sqrt,
     leave_one_year_out_climatology,
     shrink_weight,
 )
-from iceberg_forecast.features import cubes_by_year, feature_names, feature_rows
+from iceberg_forecast.candidates import SecondRun, Sqrt
+from iceberg_forecast.features import YearRates, cubes_by_year, feature_names, feature_rows
 from iceberg_forecast.folds import FOLDS, Fold, fit_and_forecast
 from iceberg_forecast.model import Settings, fit, fit_sqrt
 from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name
@@ -148,7 +148,8 @@ def test_shrunk_persistence_forecasts_the_weighted_mix_of_persistence_and_climat
 
 def test_F7_shrunk_persistence_chooses_from_the_fitting_years_only(table):
     later = changed_years(table, [2023, 2024, 2025, 2026], 6)
-    probe = feature_rows(cubes_by_year(table), list(FITTING_YEARS), list(FITTING_YEARS))
+    # Rows of the scored year: a climatology forecasts no row of a year it was fitted on.
+    probe = feature_rows(cubes_by_year(table), [2023], list(FITTING_YEARS))
 
     fitted = [
         fit_and_forecast(version, FOLD_2023, {"shrunk": ShrunkPersistence()}).fitted["shrunk"]
@@ -254,3 +255,30 @@ def test_F7_sqrt_chooses_and_fits_on_the_fitting_years_only(table):
     assert after.settings == original.settings
     assert after.cap == original.cap
     np.testing.assert_array_equal(after.predict(probe), original.predict(probe))
+
+
+def test_the_climatology_comes_from_the_years_it_was_fitted_on_not_from_the_rows_given(table):
+    fitted = fit_and_forecast(table, FOLD_2023, {"climatology": Climatology()}).fitted
+    climatology = fitted["climatology"]
+    rows = feature_rows(cubes_by_year(table), [2023], list(FITTING_YEARS))
+    # Rows built with a climatology from other years, as a careless caller might build them.
+    elsewhere = feature_rows(cubes_by_year(table), [2023], [2024, 2025, 2026])
+
+    forecast = climatology.predict(rows)
+
+    assert not np.allclose(rows["climatology_rate"], elsewhere["climatology_rate"], equal_nan=True)
+    np.testing.assert_array_equal(climatology.predict(elsewhere), forecast)
+    by_cell, region = climatology_from(table, list(FITTING_YEARS), 12)
+    week_12 = (rows["iso_week"] == 12).to_numpy()
+    expected = rows.loc[week_12, "cell"].map(by_cell).fillna(region)
+    np.testing.assert_allclose(forecast[week_12], expected, rtol=1e-12)
+    # It keeps the fitting years' rates and nothing else of them.
+    assert [type(rates) for rates in climatology.rates] == [YearRates] * len(FITTING_YEARS)
+
+
+def test_a_climatology_refuses_rows_of_a_year_it_was_fitted_on(table):
+    climatology = fit_and_forecast(table, FOLD_2023, {"climatology": Climatology()}).fitted
+    rows = feature_rows(cubes_by_year(table), [2021], list(FITTING_YEARS))
+
+    with pytest.raises(ValueError, match="cannot forecast rows of \\[2021\\]"):
+        climatology["climatology"].predict(rows)

@@ -13,7 +13,7 @@ of the forecast region.
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -63,19 +63,29 @@ SOUTH = ((-1, -1), (-1, 0), (-1, 1))
 
 
 @dataclass(frozen=True)
-class YearCubes:
-    """One year of the table as arrays indexed (week, row, col), week 0 being `first_week`."""
+class YearRates:
+    """One year's rates as an array indexed (week, row, col), week 0 being `first_week`: all a
+    climatology needs of a year."""
 
     year: int
     first_week: int
     rate: Cube
-    looks: Cube
-    icedist_median_km: Cube
-    ice_edge_share: Cube
 
     @property
     def weeks(self) -> npt.NDArray[np.int64]:
         return self.first_week + np.arange(self.rate.shape[0])
+
+
+@dataclass(frozen=True)
+class YearCubes(YearRates):
+    """One year of the table as arrays indexed (week, row, col), week 0 being `first_week`."""
+
+    looks: Cube
+    icedist_median_km: Cube
+    ice_edge_share: Cube
+
+    def rates(self) -> YearRates:
+        return YearRates(year=self.year, first_week=self.first_week, rate=self.rate)
 
 
 def cubes_by_year(table: pd.DataFrame) -> dict[int, YearCubes]:
@@ -173,21 +183,28 @@ def feature_rows(
     return frame
 
 
-def climatology(cube: YearCubes, others: list[YearCubes]) -> Cube:
-    """The mean rate of each cell in weeks t, t + 1 and t + 2 of the `others` years, pooled
-    over every imaged cell-week; NaN where none of them imaged the cell."""
-    total = np.zeros_like(cube.rate)
-    count = np.zeros_like(cube.rate)
+def climatology(cube: YearRates, others: Sequence[YearRates]) -> Cube:
+    """The mean rate of each cell in weeks t, t + 1 and t + 2 of the `others` years, for each
+    week t of the cube."""
+    return cell_climatology(cube.weeks, others)
+
+
+def cell_climatology(weeks: npt.NDArray[np.int64], others: Sequence[YearRates]) -> Cube:
+    """Per week t of `weeks`, the mean rate of each cell in weeks t, t + 1 and t + 2 of the
+    `others` years, pooled over every imaged cell-week; NaN where none of them imaged the
+    cell."""
+    total = np.zeros((len(weeks), GRID_ROWS, GRID_COLS))
+    count = np.zeros((len(weeks), GRID_ROWS, GRID_COLS))
     for other in others:
         for offset in CLIMATOLOGY_WEEKS:
-            values = _weeks_of(other, cube.weeks + offset)
+            values = _weeks_of(other, weeks + offset)
             total += np.nan_to_num(values)
             count += ~np.isnan(values)
     return _divide(total, count)
 
 
 def region_climatology(
-    weeks: npt.NDArray[np.int64], others: list[YearCubes]
+    weeks: npt.NDArray[np.int64], others: Sequence[YearRates]
 ) -> npt.NDArray[np.float64]:
     """Per week `t` of `weeks`, the mean rate over every cell in weeks t, t + 1 and t + 2 of the
     `others`."""
@@ -201,15 +218,21 @@ def region_climatology(
     return _divide(total, count)
 
 
-def climatology_forecast(rows: pd.DataFrame, others: list[YearCubes]) -> pd.Series:
-    """The climatology baseline of each row: its `climatology_rate`, taken from the `others`,
-    and where none of them imaged the cell in those weeks, the region's mean rate in them."""
+def climatology_forecast(
+    rows: pd.DataFrame, others: Sequence[YearRates]
+) -> npt.NDArray[np.float64]:
+    """The climatology baseline of each row, from the `others` years alone: the cell's mean rate
+    in weeks t, t + 1 and t + 2 of them, and where none of them imaged the cell in those weeks,
+    the region's mean rate in them."""
     weeks = np.unique(rows["iso_week"].to_numpy())
-    region = pd.Series(region_climatology(weeks, others), index=weeks)
-    return rows["climatology_rate"].fillna(rows["iso_week"].map(region))
+    at = np.searchsorted(weeks, rows["iso_week"].to_numpy())
+    rows_at = cell_row(rows["cell_lat"].to_numpy())
+    cols_at = cell_col(rows["cell_lon"].to_numpy())
+    by_cell = cell_climatology(weeks, others)[at, rows_at, cols_at]
+    return np.where(np.isnan(by_cell), region_climatology(weeks, others)[at], by_cell)
 
 
-def _weeks_of(cube: YearCubes, weeks: npt.NDArray[np.int64]) -> Cube:
+def _weeks_of(cube: YearRates, weeks: npt.NDArray[np.int64]) -> Cube:
     """The cube's rates at the given ISO weeks, NaN for weeks it does not have."""
     index = weeks - cube.first_week
     present = (index >= 0) & (index < cube.rate.shape[0])
