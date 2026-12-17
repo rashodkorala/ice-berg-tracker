@@ -1,0 +1,149 @@
+# Iceberg density forecast for Newfoundland and Labrador
+
+Status: building.
+Branch: `f/density-forecast`.
+This is option C of `2026-12-10-drift-forecast.md`, scoped to Newfoundland and Labrador by the owner on 2026-12-16.
+
+## Goal
+
+Forecast how many icebergs each box of ocean off Newfoundland and Labrador will hold next week.
+This stage is the offline model: data, training, honest scoring, and a command that prints next week's forecast.
+Serving it from the API and drawing it on the site is a later stage and is out of scope here.
+
+## Why counts and not tracks
+
+Measured on 2026-12-16 on raw Sentinel-1 IW detections, April to June 2026, in this region:
+
+- A known fixed rock was reported on 33% of the passes that imaged it (464 of 1,386 looks, 53 rocks).
+- The same rock's reported length changed by a median factor of 1.32 between looks, and two random bergs differ by 1.82.
+- The same water was imaged again after a median of 5.0 days, the nearest neighbour was a median of 4.0 km away, and drift is about 8 km a day.
+- 75% of detections had two or more candidates within 15 km a day of drift at the next look, and 6% had exactly one.
+
+So detections cannot be linked into per-berg tracks, and a count per box per look is the quantity the data supports.
+Because the radar misses most targets on any one look, every count is divided by how much of the box was imaged.
+
+## Data
+
+Source: Copernicus Marine product `SEAICE_ARC_SEAICE_L4_NRT_OBSERVATIONS_011_007`, dataset `cmems_sat-si_arc_berg-point_nrt_iw_d` (Sentinel-1 IW points).
+One zip a day, stored under `YYYY/MM/` of its window end, named `iceberg_point_iw_mosaic_<start>-<end>.zip`.
+Each zip holds a point shapefile of detections and a `satcov_poly_...` shapefile with one polygon per radar frame.
+A detection's `RECDAT` equals its frame's `date_time`.
+A file is a mosaic of the latest look at each area, so frames from different passes never overlap inside one file, and a frame is most complete in the first file that carries it.
+Checked on 2026-12-16: daily files exist for May of every year from 2020 to 2026 (28 to 31 files each).
+Checked on 2026-12-16 on all 31 files of May 2020 and May 2026: both years carry the same 17 point fields and the same 3 coverage fields.
+The values are not on one scale across years: the median reported length was 204 m in May 2020 and 89 m in May 2026, so Copernicus changed its detector between them.
+`ais_chk` is `NA` on every May 2020 detection and on 2.5% of May 2026 detections.
+
+Fetch window: 1 February to 31 August, 2020 to 2026, 49 months.
+Region: 43°N to 61°N, 66°W to 45°W, which leaves out Cape Farewell.
+A month is about 500 MB of zips in 2026, so the fetch extracts the region and deletes the zips.
+
+The login is `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD`, taken from the environment and otherwise from the repo-root `.env`, which the fetch reads itself.
+`uv run --env-file` cannot be used: uv fails to parse that file and prints one of its values in the warning.
+Never print or log them.
+
+## Data shapes
+
+All data lives under `ml/data/forecast/`, which git ignores.
+
+Extracted month, written by the fetch, one pair of files per fetched month:
+
+- `extracted/iw_YYYYMM_detections.parquet`: one row per detection in the region, de-duplicated on (`observed_at`, `lat`, `lon`).
+  Columns: `observed_at` (UTC), `lat`, `lon`, `length_m` (`IA_BLN`), `area_m2` (`BRGARE`), `sig_hh`, `sig_hv`, `ib_score`, `icedist_km`, `ais_km` (float, null for `NA`), `sat`.
+- `extracted/iw_YYYYMM_frames.parquet`: one row per frame that touches the region, `frame_time` (UTC) and `geometry` (WKB), the union of that frame's polygons over the month's files.
+- `extracted/iw_YYYYMM.done`: written last, so a month without it is fetched again.
+  It lists the month's source zip names, one per line.
+
+A month's files reach back 7 days, so a month's extract also holds frames and detections imaged late in the month before.
+
+Cell-week table, one row per (`cell`, `iso_year`, `iso_week`):
+
+- `cell`: a box 0.5° of latitude by 1.0° of longitude, identified by its south-west corner.
+- `looks`: the sum over passes of the fraction of the cell's area the pass imaged.
+- `dots`: detections in the cell from those passes, after the filters below.
+- `rate`: `dots / looks`, the bergs seen per full look.
+  `rate` is null when `looks < 0.5`, which means "not imaged" and never "no bergs".
+
+A pass is a run of frames with less than 20 minutes between neighbours.
+
+## Rules
+
+Each rule has a test that names its ID.
+
+- F1. Detections with `ais_km` under 2.0 are dropped as ships.
+  Years whose files carry no ship distances keep their ships, and the report gives the share of null `ais_km` per year.
+- F2. Two detections of one pass within 200 m are one detection.
+- F3. A spot is fixed, and all its detections are dropped, when detections lie within 100 m of each other on 4 or more distinct dates in 2 or more different calendar years.
+  A berg does not come back to the same 100 m a year later.
+- F4. A detection within 150 m of a target listed in `apps/api/app/data/fixed_targets.json` is dropped.
+- F5. A frame and its detections are counted once, however many files or months carry them.
+  Across month extracts, frames with one `frame_time` are merged and detections with one (`observed_at`, `lat`, `lon`) are one detection.
+- F6. A feature of the row for week `t` uses only weeks up to and including `t`.
+  The label is the cell's `rate` in week `t + 1`.
+  A row exists only when the label is not null.
+- F7. Train on 2020 to 2024, pick settings on 2025, score once on 2026.
+  Nothing computed from 2026 may reach training or the choice of settings.
+  A climatology value used in a row comes only from years other than that row's year and never from 2026 for training rows.
+- F8. The model, persistence and climatology are scored on the same rows: 2026 rows whose `rate` in week `t` is not null.
+- F10. A week is used only when all seven of its days lie inside its year's fetched window: from 1 February 00:00 UTC to the window end of the last zip named in that year's `.done` files.
+  Passes imaged after that end are only in files that were not fetched.
+- F9. If a column the code needs is missing from a file, the fetch stops with an error naming the file and the column.
+  If an optional feature column (`icedist_km`) is missing in any year, that feature is left out of every year and the report says so.
+
+## Features
+
+For the row of cell `c` and week `t`:
+
+- `rate` at `t`, `t - 1`, `t - 2`, and `looks` at `t`.
+- Mean `rate` of the 8 neighbouring cells at `t`.
+- Mean `rate` of the 3 cells directly north (north-west, north, north-east) at `t` and at `t - 1`, and of the 3 cells directly south at `t`.
+  Bergs arrive from the north on the Labrador Current.
+- Region mean `rate` at `t`, and the season-to-date region mean up to `t`.
+- ISO week number, cell latitude, cell longitude.
+- Climatology: the mean `rate` of that cell in weeks `t`, `t + 1` and `t + 2` of other years (rule F7).
+- Median `icedist_km` of the cell's detections at `t`, and the share within 10 km of the ice edge (rule F9).
+
+## Model and scoring
+
+Model: scikit-learn `HistGradientBoostingRegressor` with `loss="poisson"`, sample weight `looks` of the label week.
+Settings are picked on 2025 from a small grid of learning rate, depth and iterations, then the model is refit on 2020 to 2025.
+
+Baselines:
+
+- Persistence: next week equals this week.
+- Climatology: the mean `rate` of that cell in the label week and the weeks either side, over 2020 to 2025.
+
+Scores on 2026: mean absolute error and root mean squared error of `rate`, for all scored rows and for active cells only (cells with 20 or more `dots` in 2020 to 2024), overall and by month.
+Skill is `1 - MAE(model) / MAE(baseline)`, reported against each baseline.
+The whole pipeline is also run with detections within 10 km of the ice edge dropped, because 46% of 2026 spring detections sit there and may be ice floes.
+
+`metrics.json` also holds, per year: weeks used, total `looks`, total `dots`, mean `rate`, median `length_m`, and the share of null `ais_km`.
+The detector changed between years, so these numbers show how far a count in one year can be compared with a count in another.
+
+The report states the scores as they are.
+A model that does not beat both baselines is reported as not beating them.
+
+## Layout
+
+Code in `ml/iceberg_forecast/`, tests in `ml/tests/`, in the existing `ml` uv project.
+`ml/iceberg_ml/` and the notebooks are the owner's classifier work and are not touched.
+
+```bash
+uv run python -m iceberg_forecast.fetch --years 2020-2026 --months 2-8
+uv run python -m iceberg_forecast.table
+uv run python -m iceberg_forecast.train
+uv run python -m iceberg_forecast.predict
+```
+
+- `fetch` is resumable: a month with a `.done` file is skipped.
+- `table` writes the cell-week table.
+- `train` writes `ml/results/forecast/metrics.json` (aggregate numbers only) and the fitted model under `ml/data/forecast/`.
+- `predict` writes the forecast for the week after the last week in the table.
+
+Done means: `ruff check` is clean, `pytest` passes, the four commands run on the real data without errors, and `metrics.json` holds the 2026 scores for the model and both baselines.
+
+## Not in this stage
+
+- The API endpoint and the heat map on the site.
+- Sentinel-1 EW and RADARSAT, which see only bigger bergs and would need their own rates.
+- Currents, wind and sea temperature as features.
