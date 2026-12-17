@@ -1,0 +1,1531 @@
+{
+  "spec": "docs/plans/2026-12-16-density-forecast.md",
+  "icedist_features": "used",
+  "settings_grid": [
+    {
+      "learning_rate": 0.05,
+      "max_depth": 3,
+      "max_iter": 100
+    },
+    {
+      "learning_rate": 0.05,
+      "max_depth": 3,
+      "max_iter": 300
+    },
+    {
+      "learning_rate": 0.05,
+      "max_depth": 6,
+      "max_iter": 100
+    },
+    {
+      "learning_rate": 0.05,
+      "max_depth": 6,
+      "max_iter": 300
+    },
+    {
+      "learning_rate": 0.1,
+      "max_depth": 3,
+      "max_iter": 100
+    },
+    {
+      "learning_rate": 0.1,
+      "max_depth": 3,
+      "max_iter": 300
+    },
+    {
+      "learning_rate": 0.1,
+      "max_depth": 6,
+      "max_iter": 100
+    },
+    {
+      "learning_rate": 0.1,
+      "max_depth": 6,
+      "max_iter": 300
+    }
+  ],
+  "active_cells": {
+    "years": [
+      2020,
+      2021,
+      2022,
+      2023,
+      2024
+    ],
+    "min_dots": 20,
+    "cells": 249
+  },
+  "runs": {
+    "main": {
+      "variant": "all_detections",
+      "train_years": [
+        2020,
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "select_year": 2025,
+      "score_year": 2026,
+      "features": [
+        "rate",
+        "rate_lag1",
+        "rate_lag2",
+        "looks",
+        "neighbours_rate",
+        "north_rate",
+        "north_rate_lag1",
+        "south_rate",
+        "region_rate",
+        "season_region_rate",
+        "iso_week",
+        "cell_lat",
+        "cell_lon",
+        "climatology_rate",
+        "icedist_median_km",
+        "ice_edge_share"
+      ],
+      "settings_picked": {
+        "learning_rate": 0.1,
+        "max_depth": 3,
+        "max_iter": 100
+      },
+      "selection_mae": [
+        {
+          "learning_rate": 0.05,
+          "max_depth": 3,
+          "max_iter": 100,
+          "mae": 1.9203
+        },
+        {
+          "learning_rate": 0.05,
+          "max_depth": 3,
+          "max_iter": 300,
+          "mae": 2.104
+        },
+        {
+          "learning_rate": 0.05,
+          "max_depth": 6,
+          "max_iter": 100,
+          "mae": 2.1756
+        },
+        {
+          "learning_rate": 0.05,
+          "max_depth": 6,
+          "max_iter": 300,
+          "mae": 2.1104
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 3,
+          "max_iter": 100,
+          "mae": 1.8987
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 3,
+          "max_iter": 300,
+          "mae": 1.9698
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 6,
+          "max_iter": 100,
+          "mae": 3.5476
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 6,
+          "max_iter": 300,
+          "mae": 3.156
+        }
+      ],
+      "rows": {
+        "train": 56445,
+        "select": 11587,
+        "refit": 69852,
+        "scored": 14628,
+        "scored_active": 6511,
+        "climatology_from_region": 274
+      },
+      "scores": {
+        "all_rows": {
+          "rows": 14628,
+          "model": {
+            "mae": 0.9864,
+            "rmse": 4.3336
+          },
+          "persistence": {
+            "mae": 0.9423,
+            "rmse": 4.636
+          },
+          "climatology": {
+            "mae": 1.5194,
+            "rmse": 5.8426
+          },
+          "skill_vs_persistence": -0.0468,
+          "skill_vs_climatology": 0.3508
+        },
+        "active_cells": {
+          "rows": 6511,
+          "model": {
+            "mae": 1.8147,
+            "rmse": 6.2361
+          },
+          "persistence": {
+            "mae": 1.7351,
+            "rmse": 6.6159
+          },
+          "climatology": {
+            "mae": 3.0119,
+            "rmse": 8.4777
+          },
+          "skill_vs_persistence": -0.0459,
+          "skill_vs_climatology": 0.3975
+        }
+      },
+      "scores_by_month": {
+        "all_rows": {
+          "2": {
+            "rows": 1542,
+            "model": {
+              "mae": 0.3045,
+              "rmse": 1.2678
+            },
+            "persistence": {
+              "mae": 0.2733,
+              "rmse": 1.4379
+            },
+            "climatology": {
+              "mae": 0.7306,
+              "rmse": 2.256
+            },
+            "skill_vs_persistence": -0.1142,
+            "skill_vs_climatology": 0.5832
+          },
+          "3": {
+            "rows": 1694,
+            "model": {
+              "mae": 0.7405,
+              "rmse": 3.5841
+            },
+            "persistence": {
+              "mae": 0.675,
+              "rmse": 3.7925
+            },
+            "climatology": {
+              "mae": 1.2053,
+              "rmse": 3.9366
+            },
+            "skill_vs_persistence": -0.097,
+            "skill_vs_climatology": 0.3856
+          },
+          "4": {
+            "rows": 2698,
+            "model": {
+              "mae": 0.7537,
+              "rmse": 3.927
+            },
+            "persistence": {
+              "mae": 0.8043,
+              "rmse": 4.6196
+            },
+            "climatology": {
+              "mae": 1.405,
+              "rmse": 4.9567
+            },
+            "skill_vs_persistence": 0.0629,
+            "skill_vs_climatology": 0.4636
+          },
+          "5": {
+            "rows": 2202,
+            "model": {
+              "mae": 1.2457,
+              "rmse": 3.6998
+            },
+            "persistence": {
+              "mae": 1.0695,
+              "rmse": 3.2806
+            },
+            "climatology": {
+              "mae": 1.7374,
+              "rmse": 5.9685
+            },
+            "skill_vs_persistence": -0.1647,
+            "skill_vs_climatology": 0.283
+          },
+          "6": {
+            "rows": 1945,
+            "model": {
+              "mae": 2.1198,
+              "rmse": 8.0683
+            },
+            "persistence": {
+              "mae": 2.133,
+              "rmse": 8.8321
+            },
+            "climatology": {
+              "mae": 2.4162,
+              "rmse": 8.0673
+            },
+            "skill_vs_persistence": 0.0062,
+            "skill_vs_climatology": 0.1227
+          },
+          "7": {
+            "rows": 2403,
+            "model": {
+              "mae": 1.2374,
+              "rmse": 4.3663
+            },
+            "persistence": {
+              "mae": 1.1265,
+              "rmse": 4.4783
+            },
+            "climatology": {
+              "mae": 2.3986,
+              "rmse": 8.8525
+            },
+            "skill_vs_persistence": -0.0984,
+            "skill_vs_climatology": 0.4841
+          },
+          "8": {
+            "rows": 2144,
+            "model": {
+              "mae": 0.3877,
+              "rmse": 1.7141
+            },
+            "persistence": {
+              "mae": 0.3914,
+              "rmse": 1.6233
+            },
+            "climatology": {
+              "mae": 0.4559,
+              "rmse": 1.6176
+            },
+            "skill_vs_persistence": 0.0095,
+            "skill_vs_climatology": 0.1496
+          }
+        },
+        "active_cells": {
+          "2": {
+            "rows": 690,
+            "model": {
+              "mae": 0.5543,
+              "rmse": 1.873
+            },
+            "persistence": {
+              "mae": 0.5324,
+              "rmse": 2.123
+            },
+            "climatology": {
+              "mae": 1.42,
+              "rmse": 3.3411
+            },
+            "skill_vs_persistence": -0.0411,
+            "skill_vs_climatology": 0.6096
+          },
+          "3": {
+            "rows": 737,
+            "model": {
+              "mae": 1.5092,
+              "rmse": 5.4117
+            },
+            "persistence": {
+              "mae": 1.3889,
+              "rmse": 5.7209
+            },
+            "climatology": {
+              "mae": 2.3851,
+              "rmse": 5.9237
+            },
+            "skill_vs_persistence": -0.0866,
+            "skill_vs_climatology": 0.3672
+          },
+          "4": {
+            "rows": 1158,
+            "model": {
+              "mae": 1.4624,
+              "rmse": 5.9457
+            },
+            "persistence": {
+              "mae": 1.5828,
+              "rmse": 7.0041
+            },
+            "climatology": {
+              "mae": 2.9617,
+              "rmse": 7.5068
+            },
+            "skill_vs_persistence": 0.0761,
+            "skill_vs_climatology": 0.5062
+          },
+          "5": {
+            "rows": 979,
+            "model": {
+              "mae": 2.2699,
+              "rmse": 5.2088
+            },
+            "persistence": {
+              "mae": 1.8858,
+              "rmse": 4.5065
+            },
+            "climatology": {
+              "mae": 3.4737,
+              "rmse": 8.7536
+            },
+            "skill_vs_persistence": -0.2037,
+            "skill_vs_climatology": 0.3465
+          },
+          "6": {
+            "rows": 912,
+            "model": {
+              "mae": 3.7966,
+              "rmse": 11.3866
+            },
+            "persistence": {
+              "mae": 3.853,
+              "rmse": 12.4579
+            },
+            "climatology": {
+              "mae": 4.5043,
+              "rmse": 11.2685
+            },
+            "skill_vs_persistence": 0.0146,
+            "skill_vs_climatology": 0.1571
+          },
+          "7": {
+            "rows": 1107,
+            "model": {
+              "mae": 2.1087,
+              "rmse": 5.8712
+            },
+            "persistence": {
+              "mae": 1.9166,
+              "rmse": 5.6631
+            },
+            "climatology": {
+              "mae": 4.656,
+              "rmse": 12.5269
+            },
+            "skill_vs_persistence": -0.1002,
+            "skill_vs_climatology": 0.5471
+          },
+          "8": {
+            "rows": 928,
+            "model": {
+              "mae": 0.6552,
+              "rmse": 2.3897
+            },
+            "persistence": {
+              "mae": 0.6376,
+              "rmse": 2.0814
+            },
+            "climatology": {
+              "mae": 0.8409,
+              "rmse": 2.2277
+            },
+            "skill_vs_persistence": -0.0276,
+            "skill_vs_climatology": 0.2208
+          }
+        }
+      }
+    },
+    "no_ice_edge": {
+      "variant": "no_ice_edge",
+      "train_years": [
+        2020,
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "select_year": 2025,
+      "score_year": 2026,
+      "features": [
+        "rate",
+        "rate_lag1",
+        "rate_lag2",
+        "looks",
+        "neighbours_rate",
+        "north_rate",
+        "north_rate_lag1",
+        "south_rate",
+        "region_rate",
+        "season_region_rate",
+        "iso_week",
+        "cell_lat",
+        "cell_lon",
+        "climatology_rate",
+        "icedist_median_km",
+        "ice_edge_share"
+      ],
+      "settings_picked": {
+        "learning_rate": 0.05,
+        "max_depth": 6,
+        "max_iter": 300
+      },
+      "selection_mae": [
+        {
+          "learning_rate": 0.05,
+          "max_depth": 3,
+          "max_iter": 100,
+          "mae": 1.359
+        },
+        {
+          "learning_rate": 0.05,
+          "max_depth": 3,
+          "max_iter": 300,
+          "mae": 1.5428
+        },
+        {
+          "learning_rate": 0.05,
+          "max_depth": 6,
+          "max_iter": 100,
+          "mae": 1.2056
+        },
+        {
+          "learning_rate": 0.05,
+          "max_depth": 6,
+          "max_iter": 300,
+          "mae": 1.0979
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 3,
+          "max_iter": 100,
+          "mae": 1.3719
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 3,
+          "max_iter": 300,
+          "mae": 1.5988
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 6,
+          "max_iter": 100,
+          "mae": 1.5173
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 6,
+          "max_iter": 300,
+          "mae": 1.1888
+        }
+      ],
+      "rows": {
+        "train": 56445,
+        "select": 11587,
+        "refit": 69852,
+        "scored": 14628,
+        "scored_active": 6511,
+        "climatology_from_region": 274
+      },
+      "scores": {
+        "all_rows": {
+          "rows": 14628,
+          "model": {
+            "mae": 0.6593,
+            "rmse": 4.6527
+          },
+          "persistence": {
+            "mae": 0.6288,
+            "rmse": 2.8658
+          },
+          "climatology": {
+            "mae": 1.0437,
+            "rmse": 4.1332
+          },
+          "skill_vs_persistence": -0.0485,
+          "skill_vs_climatology": 0.3683
+        },
+        "active_cells": {
+          "rows": 6511,
+          "model": {
+            "mae": 1.2054,
+            "rmse": 6.8045
+          },
+          "persistence": {
+            "mae": 1.1338,
+            "rmse": 4.0115
+          },
+          "climatology": {
+            "mae": 2.0741,
+            "rmse": 6.0492
+          },
+          "skill_vs_persistence": -0.0632,
+          "skill_vs_climatology": 0.4188
+        }
+      },
+      "scores_by_month": {
+        "all_rows": {
+          "2": {
+            "rows": 1542,
+            "model": {
+              "mae": 0.2176,
+              "rmse": 0.8353
+            },
+            "persistence": {
+              "mae": 0.1683,
+              "rmse": 0.8905
+            },
+            "climatology": {
+              "mae": 0.3885,
+              "rmse": 1.3056
+            },
+            "skill_vs_persistence": -0.2929,
+            "skill_vs_climatology": 0.4399
+          },
+          "3": {
+            "rows": 1694,
+            "model": {
+              "mae": 0.4921,
+              "rmse": 3.5774
+            },
+            "persistence": {
+              "mae": 0.534,
+              "rmse": 3.3158
+            },
+            "climatology": {
+              "mae": 0.6825,
+              "rmse": 2.7303
+            },
+            "skill_vs_persistence": 0.0785,
+            "skill_vs_climatology": 0.279
+          },
+          "4": {
+            "rows": 2698,
+            "model": {
+              "mae": 0.5078,
+              "rmse": 1.8815
+            },
+            "persistence": {
+              "mae": 0.5237,
+              "rmse": 2.444
+            },
+            "climatology": {
+              "mae": 0.7397,
+              "rmse": 2.4331
+            },
+            "skill_vs_persistence": 0.0304,
+            "skill_vs_climatology": 0.3135
+          },
+          "5": {
+            "rows": 2202,
+            "model": {
+              "mae": 0.7327,
+              "rmse": 1.9633
+            },
+            "persistence": {
+              "mae": 0.7054,
+              "rmse": 1.8974
+            },
+            "climatology": {
+              "mae": 1.0484,
+              "rmse": 3.5548
+            },
+            "skill_vs_persistence": -0.0387,
+            "skill_vs_climatology": 0.3011
+          },
+          "6": {
+            "rows": 1945,
+            "model": {
+              "mae": 1.5126,
+              "rmse": 11.307
+            },
+            "persistence": {
+              "mae": 1.3255,
+              "rmse": 4.8678
+            },
+            "climatology": {
+              "mae": 1.6634,
+              "rmse": 4.9984
+            },
+            "skill_vs_persistence": -0.1412,
+            "skill_vs_climatology": 0.0907
+          },
+          "7": {
+            "rows": 2403,
+            "model": {
+              "mae": 0.8555,
+              "rmse": 3.2698
+            },
+            "persistence": {
+              "mae": 0.818,
+              "rmse": 3.4178
+            },
+            "climatology": {
+              "mae": 2.0761,
+              "rmse": 7.4645
+            },
+            "skill_vs_persistence": -0.0458,
+            "skill_vs_climatology": 0.5879
+          },
+          "8": {
+            "rows": 2144,
+            "model": {
+              "mae": 0.2307,
+              "rmse": 0.8373
+            },
+            "persistence": {
+              "mae": 0.2443,
+              "rmse": 0.9875
+            },
+            "climatology": {
+              "mae": 0.4587,
+              "rmse": 1.9738
+            },
+            "skill_vs_persistence": 0.0557,
+            "skill_vs_climatology": 0.4971
+          }
+        },
+        "active_cells": {
+          "2": {
+            "rows": 690,
+            "model": {
+              "mae": 0.3971,
+              "rmse": 1.2275
+            },
+            "persistence": {
+              "mae": 0.3138,
+              "rmse": 1.2995
+            },
+            "climatology": {
+              "mae": 0.7447,
+              "rmse": 1.9315
+            },
+            "skill_vs_persistence": -0.2655,
+            "skill_vs_climatology": 0.4668
+          },
+          "3": {
+            "rows": 737,
+            "model": {
+              "mae": 0.9792,
+              "rmse": 5.4091
+            },
+            "persistence": {
+              "mae": 1.0804,
+              "rmse": 5.002
+            },
+            "climatology": {
+              "mae": 1.3154,
+              "rmse": 4.1099
+            },
+            "skill_vs_persistence": 0.0937,
+            "skill_vs_climatology": 0.2556
+          },
+          "4": {
+            "rows": 1158,
+            "model": {
+              "mae": 0.933,
+              "rmse": 2.7925
+            },
+            "persistence": {
+              "mae": 0.9903,
+              "rmse": 3.6655
+            },
+            "climatology": {
+              "mae": 1.4859,
+              "rmse": 3.641
+            },
+            "skill_vs_persistence": 0.0579,
+            "skill_vs_climatology": 0.3721
+          },
+          "5": {
+            "rows": 979,
+            "model": {
+              "mae": 1.2769,
+              "rmse": 2.6033
+            },
+            "persistence": {
+              "mae": 1.1892,
+              "rmse": 2.4141
+            },
+            "climatology": {
+              "mae": 2.0386,
+              "rmse": 5.1321
+            },
+            "skill_vs_persistence": -0.0737,
+            "skill_vs_climatology": 0.3736
+          },
+          "6": {
+            "rows": 912,
+            "model": {
+              "mae": 2.7945,
+              "rmse": 16.419
+            },
+            "persistence": {
+              "mae": 2.4066,
+              "rmse": 6.8491
+            },
+            "climatology": {
+              "mae": 3.1578,
+              "rmse": 7.0873
+            },
+            "skill_vs_persistence": -0.1612,
+            "skill_vs_climatology": 0.115
+          },
+          "7": {
+            "rows": 1107,
+            "model": {
+              "mae": 1.4872,
+              "rmse": 3.8728
+            },
+            "persistence": {
+              "mae": 1.3858,
+              "rmse": 4.2811
+            },
+            "climatology": {
+              "mae": 4.1592,
+              "rmse": 10.7853
+            },
+            "skill_vs_persistence": -0.0732,
+            "skill_vs_climatology": 0.6424
+          },
+          "8": {
+            "rows": 928,
+            "model": {
+              "mae": 0.353,
+              "rmse": 0.8894
+            },
+            "persistence": {
+              "mae": 0.3548,
+              "rmse": 0.948
+            },
+            "climatology": {
+              "mae": 0.8846,
+              "rmse": 2.8453
+            },
+            "skill_vs_persistence": 0.0051,
+            "skill_vs_climatology": 0.6009
+          }
+        }
+      }
+    },
+    "after_detector_change": {
+      "variant": "all_detections",
+      "train_years": [
+        2024
+      ],
+      "select_year": 2025,
+      "score_year": 2026,
+      "features": [
+        "rate",
+        "rate_lag1",
+        "rate_lag2",
+        "looks",
+        "neighbours_rate",
+        "north_rate",
+        "north_rate_lag1",
+        "south_rate",
+        "region_rate",
+        "season_region_rate",
+        "iso_week",
+        "cell_lat",
+        "cell_lon",
+        "climatology_rate",
+        "icedist_median_km",
+        "ice_edge_share"
+      ],
+      "settings_picked": {
+        "learning_rate": 0.05,
+        "max_depth": 6,
+        "max_iter": 300
+      },
+      "selection_mae": [
+        {
+          "learning_rate": 0.05,
+          "max_depth": 3,
+          "max_iter": 100,
+          "mae": 2.3604
+        },
+        {
+          "learning_rate": 0.05,
+          "max_depth": 3,
+          "max_iter": 300,
+          "mae": 2.2097
+        },
+        {
+          "learning_rate": 0.05,
+          "max_depth": 6,
+          "max_iter": 100,
+          "mae": 2.2705
+        },
+        {
+          "learning_rate": 0.05,
+          "max_depth": 6,
+          "max_iter": 300,
+          "mae": 2.1155
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 3,
+          "max_iter": 100,
+          "mae": 3.4981
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 3,
+          "max_iter": 300,
+          "mae": 3.0819
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 6,
+          "max_iter": 100,
+          "mae": 2.6983
+        },
+        {
+          "learning_rate": 0.1,
+          "max_depth": 6,
+          "max_iter": 300,
+          "mae": 2.5046
+        }
+      ],
+      "rows": {
+        "train": 11466,
+        "select": 11587,
+        "refit": 24873,
+        "scored": 14628,
+        "scored_active": 6511,
+        "climatology_from_region": 759
+      },
+      "scores": {
+        "all_rows": {
+          "rows": 14628,
+          "model": {
+            "mae": 1.0166,
+            "rmse": 4.7414
+          },
+          "persistence": {
+            "mae": 0.9423,
+            "rmse": 4.636
+          },
+          "climatology": {
+            "mae": 1.888,
+            "rmse": 8.5963
+          },
+          "skill_vs_persistence": -0.0788,
+          "skill_vs_climatology": 0.4615
+        },
+        "active_cells": {
+          "rows": 6511,
+          "model": {
+            "mae": 1.836,
+            "rmse": 6.6487
+          },
+          "persistence": {
+            "mae": 1.7351,
+            "rmse": 6.6159
+          },
+          "climatology": {
+            "mae": 3.7796,
+            "rmse": 12.6818
+          },
+          "skill_vs_persistence": -0.0582,
+          "skill_vs_climatology": 0.5142
+        }
+      },
+      "scores_by_month": {
+        "all_rows": {
+          "2": {
+            "rows": 1542,
+            "model": {
+              "mae": 0.3237,
+              "rmse": 1.4693
+            },
+            "persistence": {
+              "mae": 0.2733,
+              "rmse": 1.4379
+            },
+            "climatology": {
+              "mae": 0.7161,
+              "rmse": 3.0121
+            },
+            "skill_vs_persistence": -0.1844,
+            "skill_vs_climatology": 0.548
+          },
+          "3": {
+            "rows": 1694,
+            "model": {
+              "mae": 0.587,
+              "rmse": 2.9866
+            },
+            "persistence": {
+              "mae": 0.675,
+              "rmse": 3.7925
+            },
+            "climatology": {
+              "mae": 1.2258,
+              "rmse": 4.187
+            },
+            "skill_vs_persistence": 0.1304,
+            "skill_vs_climatology": 0.5211
+          },
+          "4": {
+            "rows": 2698,
+            "model": {
+              "mae": 0.7781,
+              "rmse": 4.4349
+            },
+            "persistence": {
+              "mae": 0.8043,
+              "rmse": 4.6196
+            },
+            "climatology": {
+              "mae": 1.3902,
+              "rmse": 6.0237
+            },
+            "skill_vs_persistence": 0.0326,
+            "skill_vs_climatology": 0.4403
+          },
+          "5": {
+            "rows": 2202,
+            "model": {
+              "mae": 1.3585,
+              "rmse": 5.0502
+            },
+            "persistence": {
+              "mae": 1.0695,
+              "rmse": 3.2806
+            },
+            "climatology": {
+              "mae": 1.6546,
+              "rmse": 6.0685
+            },
+            "skill_vs_persistence": -0.2702,
+            "skill_vs_climatology": 0.179
+          },
+          "6": {
+            "rows": 1945,
+            "model": {
+              "mae": 2.0579,
+              "rmse": 8.0249
+            },
+            "persistence": {
+              "mae": 2.133,
+              "rmse": 8.8321
+            },
+            "climatology": {
+              "mae": 3.0401,
+              "rmse": 11.2746
+            },
+            "skill_vs_persistence": 0.0352,
+            "skill_vs_climatology": 0.3231
+          },
+          "7": {
+            "rows": 2403,
+            "model": {
+              "mae": 1.3681,
+              "rmse": 5.3142
+            },
+            "persistence": {
+              "mae": 1.1265,
+              "rmse": 4.4783
+            },
+            "climatology": {
+              "mae": 3.8753,
+              "rmse": 15.5667
+            },
+            "skill_vs_persistence": -0.2145,
+            "skill_vs_climatology": 0.647
+          },
+          "8": {
+            "rows": 2144,
+            "model": {
+              "mae": 0.4652,
+              "rmse": 1.9401
+            },
+            "persistence": {
+              "mae": 0.3914,
+              "rmse": 1.6233
+            },
+            "climatology": {
+              "mae": 0.8479,
+              "rmse": 3.6605
+            },
+            "skill_vs_persistence": -0.1886,
+            "skill_vs_climatology": 0.4514
+          }
+        },
+        "active_cells": {
+          "2": {
+            "rows": 690,
+            "model": {
+              "mae": 0.5913,
+              "rmse": 2.1779
+            },
+            "persistence": {
+              "mae": 0.5324,
+              "rmse": 2.123
+            },
+            "climatology": {
+              "mae": 1.3467,
+              "rmse": 4.4699
+            },
+            "skill_vs_persistence": -0.1106,
+            "skill_vs_climatology": 0.5609
+          },
+          "3": {
+            "rows": 737,
+            "model": {
+              "mae": 1.1787,
+              "rmse": 4.509
+            },
+            "persistence": {
+              "mae": 1.3889,
+              "rmse": 5.7209
+            },
+            "climatology": {
+              "mae": 2.3828,
+              "rmse": 6.3019
+            },
+            "skill_vs_persistence": 0.1513,
+            "skill_vs_climatology": 0.5053
+          },
+          "4": {
+            "rows": 1158,
+            "model": {
+              "mae": 1.5001,
+              "rmse": 6.7235
+            },
+            "persistence": {
+              "mae": 1.5828,
+              "rmse": 7.0041
+            },
+            "climatology": {
+              "mae": 2.8062,
+              "rmse": 9.0828
+            },
+            "skill_vs_persistence": 0.0522,
+            "skill_vs_climatology": 0.4654
+          },
+          "5": {
+            "rows": 979,
+            "model": {
+              "mae": 2.3488,
+              "rmse": 6.8593
+            },
+            "persistence": {
+              "mae": 1.8858,
+              "rmse": 4.5065
+            },
+            "climatology": {
+              "mae": 3.1847,
+              "rmse": 8.7497
+            },
+            "skill_vs_persistence": -0.2455,
+            "skill_vs_climatology": 0.2625
+          },
+          "6": {
+            "rows": 912,
+            "model": {
+              "mae": 3.6497,
+              "rmse": 11.0219
+            },
+            "persistence": {
+              "mae": 3.853,
+              "rmse": 12.4579
+            },
+            "climatology": {
+              "mae": 5.8299,
+              "rmse": 16.1671
+            },
+            "skill_vs_persistence": 0.0528,
+            "skill_vs_climatology": 0.374
+          },
+          "7": {
+            "rows": 1107,
+            "model": {
+              "mae": 2.3114,
+              "rmse": 6.9344
+            },
+            "persistence": {
+              "mae": 1.9166,
+              "rmse": 5.6631
+            },
+            "climatology": {
+              "mae": 7.8053,
+              "rmse": 22.6385
+            },
+            "skill_vs_persistence": -0.206,
+            "skill_vs_climatology": 0.7039
+          },
+          "8": {
+            "rows": 928,
+            "model": {
+              "mae": 0.8123,
+              "rmse": 2.772
+            },
+            "persistence": {
+              "mae": 0.6376,
+              "rmse": 2.0814
+            },
+            "climatology": {
+              "mae": 1.7229,
+              "rmse": 5.4836
+            },
+            "skill_vs_persistence": -0.274,
+            "skill_vs_climatology": 0.5285
+          }
+        }
+      }
+    }
+  },
+  "per_year": {
+    "all_detections": {
+      "2020": {
+        "era": "before_detector_change",
+        "weeks_used": 26,
+        "first_week": "2020-W10",
+        "last_week": "2020-W35",
+        "total_looks": 21763.749,
+        "total_dots": 14745,
+        "mean_rate": 0.7843,
+        "cell_weeks_imaged": 12357,
+        "median_length_m": 204.0,
+        "null_ais_km_share": 1.0,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 16678,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 233,
+          "F2_same_berg": 802,
+          "F3_fixed_spot": 898
+        },
+        "dropped_near_ice_edge": 0
+      },
+      "2021": {
+        "era": "before_detector_change",
+        "weeks_used": 30,
+        "first_week": "2021-W05",
+        "last_week": "2021-W34",
+        "total_looks": 26386.692,
+        "total_dots": 26094,
+        "mean_rate": 0.6767,
+        "cell_weeks_imaged": 14843,
+        "median_length_m": 238.0,
+        "null_ais_km_share": 1.0,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 28426,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 168,
+          "F2_same_berg": 802,
+          "F3_fixed_spot": 1362
+        },
+        "dropped_near_ice_edge": 0
+      },
+      "2022": {
+        "era": "before_detector_change",
+        "weeks_used": 29,
+        "first_week": "2022-W06",
+        "last_week": "2022-W34",
+        "total_looks": 10309.165,
+        "total_dots": 20016,
+        "mean_rate": 1.7528,
+        "cell_weeks_imaged": 9009,
+        "median_length_m": 241.0,
+        "null_ais_km_share": 1.0,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 21194,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 44,
+          "F2_same_berg": 441,
+          "F3_fixed_spot": 693
+        },
+        "dropped_near_ice_edge": 0
+      },
+      "2023": {
+        "era": "before_detector_change",
+        "weeks_used": 29,
+        "first_week": "2023-W06",
+        "last_week": "2023-W34",
+        "total_looks": 11818.566,
+        "total_dots": 31974,
+        "mean_rate": 2.3451,
+        "cell_weeks_imaged": 10164,
+        "median_length_m": 203.0,
+        "null_ais_km_share": 1.0,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 33626,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 90,
+          "F2_same_berg": 825,
+          "F3_fixed_spot": 737
+        },
+        "dropped_near_ice_edge": 0
+      },
+      "2024": {
+        "era": "after_detector_change",
+        "weeks_used": 29,
+        "first_week": "2024-W06",
+        "last_week": "2024-W34",
+        "total_looks": 13461.13,
+        "total_dots": 28136,
+        "mean_rate": 1.9612,
+        "cell_weeks_imaged": 11777,
+        "median_length_m": 86.511,
+        "null_ais_km_share": 0.2745,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 33372,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 576,
+          "F2_same_berg": 2606,
+          "F3_fixed_spot": 2054
+        },
+        "dropped_near_ice_edge": 0
+      },
+      "2025": {
+        "era": "after_detector_change",
+        "weeks_used": 29,
+        "first_week": "2025-W06",
+        "last_week": "2025-W34",
+        "total_looks": 20095.314,
+        "total_dots": 35546,
+        "mean_rate": 1.6425,
+        "cell_weeks_imaged": 13814,
+        "median_length_m": 110.1911,
+        "null_ais_km_share": 0.088,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 42926,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 889,
+          "F2_same_berg": 3328,
+          "F3_fixed_spot": 3163
+        },
+        "dropped_near_ice_edge": 0
+      },
+      "2026": {
+        "era": "after_detector_change",
+        "weeks_used": 30,
+        "first_week": "2026-W06",
+        "last_week": "2026-W35",
+        "total_looks": 28358.543,
+        "total_dots": 26504,
+        "mean_rate": 0.8862,
+        "cell_weeks_imaged": 16363,
+        "median_length_m": 93.2443,
+        "null_ais_km_share": 0.0779,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 33323,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 1235,
+          "F2_same_berg": 2960,
+          "F3_fixed_spot": 2624
+        },
+        "dropped_near_ice_edge": 0
+      }
+    },
+    "no_ice_edge": {
+      "2020": {
+        "era": "before_detector_change",
+        "weeks_used": 26,
+        "first_week": "2020-W10",
+        "last_week": "2020-W35",
+        "total_looks": 21763.749,
+        "total_dots": 9491,
+        "mean_rate": 0.4771,
+        "cell_weeks_imaged": 12357,
+        "median_length_m": 210.0,
+        "null_ais_km_share": 1.0,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 16678,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 233,
+          "F2_same_berg": 802,
+          "F3_fixed_spot": 898
+        },
+        "dropped_near_ice_edge": 5254
+      },
+      "2021": {
+        "era": "before_detector_change",
+        "weeks_used": 30,
+        "first_week": "2021-W05",
+        "last_week": "2021-W34",
+        "total_looks": 26386.692,
+        "total_dots": 20947,
+        "mean_rate": 0.5433,
+        "cell_weeks_imaged": 14843,
+        "median_length_m": 241.0,
+        "null_ais_km_share": 1.0,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 28426,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 168,
+          "F2_same_berg": 802,
+          "F3_fixed_spot": 1362
+        },
+        "dropped_near_ice_edge": 5147
+      },
+      "2022": {
+        "era": "before_detector_change",
+        "weeks_used": 29,
+        "first_week": "2022-W06",
+        "last_week": "2022-W34",
+        "total_looks": 10309.165,
+        "total_dots": 13478,
+        "mean_rate": 1.1605,
+        "cell_weeks_imaged": 9009,
+        "median_length_m": 247.0,
+        "null_ais_km_share": 1.0,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 21194,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 44,
+          "F2_same_berg": 441,
+          "F3_fixed_spot": 693
+        },
+        "dropped_near_ice_edge": 6538
+      },
+      "2023": {
+        "era": "before_detector_change",
+        "weeks_used": 29,
+        "first_week": "2023-W06",
+        "last_week": "2023-W34",
+        "total_looks": 11818.566,
+        "total_dots": 19880,
+        "mean_rate": 1.4354,
+        "cell_weeks_imaged": 10164,
+        "median_length_m": 240.0,
+        "null_ais_km_share": 1.0,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 33626,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 90,
+          "F2_same_berg": 825,
+          "F3_fixed_spot": 737
+        },
+        "dropped_near_ice_edge": 12094
+      },
+      "2024": {
+        "era": "after_detector_change",
+        "weeks_used": 29,
+        "first_week": "2024-W06",
+        "last_week": "2024-W34",
+        "total_looks": 13461.13,
+        "total_dots": 16712,
+        "mean_rate": 1.179,
+        "cell_weeks_imaged": 11777,
+        "median_length_m": 94.1052,
+        "null_ais_km_share": 0.2745,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 33372,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 576,
+          "F2_same_berg": 2606,
+          "F3_fixed_spot": 2054
+        },
+        "dropped_near_ice_edge": 11424
+      },
+      "2025": {
+        "era": "after_detector_change",
+        "weeks_used": 29,
+        "first_week": "2025-W06",
+        "last_week": "2025-W34",
+        "total_looks": 20095.314,
+        "total_dots": 18596,
+        "mean_rate": 0.9425,
+        "cell_weeks_imaged": 13814,
+        "median_length_m": 114.1475,
+        "null_ais_km_share": 0.088,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 42926,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 889,
+          "F2_same_berg": 3328,
+          "F3_fixed_spot": 3163
+        },
+        "dropped_near_ice_edge": 16950
+      },
+      "2026": {
+        "era": "after_detector_change",
+        "weeks_used": 30,
+        "first_week": "2026-W06",
+        "last_week": "2026-W35",
+        "total_looks": 28358.543,
+        "total_dots": 15292,
+        "mean_rate": 0.5163,
+        "cell_weeks_imaged": 16363,
+        "median_length_m": 94.97,
+        "null_ais_km_share": 0.0779,
+        "null_icedist_km_share": 0.0,
+        "detections_in_used_weeks": 33323,
+        "dropped": {
+          "no_frame": 0,
+          "F1_ship": 0,
+          "F4_fixed_target": 1235,
+          "F2_same_berg": 2960,
+          "F3_fixed_spot": 2624
+        },
+        "dropped_near_ice_edge": 11212
+      }
+    }
+  },
+  "table": {
+    "windows": {
+      "2020": {
+        "start": "2020-02-25T09:21:00+00:00",
+        "end": "2020-08-31T09:03:00+00:00"
+      },
+      "2021": {
+        "start": "2021-01-25T08:35:00+00:00",
+        "end": "2021-08-31T09:12:00+00:00"
+      },
+      "2022": {
+        "start": "2022-01-25T07:07:00+00:00",
+        "end": "2022-08-31T10:13:00+00:00"
+      },
+      "2023": {
+        "start": "2023-01-25T08:55:00+00:00",
+        "end": "2023-08-31T08:38:00+00:00"
+      },
+      "2024": {
+        "start": "2024-01-25T09:04:00+00:00",
+        "end": "2024-08-31T09:31:00+00:00"
+      },
+      "2025": {
+        "start": "2025-01-25T09:52:00+00:00",
+        "end": "2025-08-31T09:42:00+00:00"
+      },
+      "2026": {
+        "start": "2026-01-25T20:27:00+00:00",
+        "end": "2026-08-31T08:11:00+00:00"
+      }
+    },
+    "detector_change": "2023-11-30T00:00:00+00:00",
+    "fixed_spots": 7676,
+    "spot_years": [
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025
+    ],
+    "simplify_tolerance_deg": 0.001
+  }
+}
