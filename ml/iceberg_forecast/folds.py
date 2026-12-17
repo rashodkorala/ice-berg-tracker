@@ -2,7 +2,7 @@
 climatology and zero: the measuring harness of the improvement round in
 docs/plans/2026-12-16-density-forecast.md.
 
-    uv run python -m iceberg_forecast.folds --candidate second_run --json <path>
+    uv run python -m iceberg_forecast.folds --candidate <name> [--against <name>] [--json <path>]
 
 Each fold scores one year with forecasters fitted on all the years before it: 2023 fitted on
 2020 to 2022, 2024 on 2020 to 2023 and 2025 on 2020 to 2024. 2026 is kept for one final
@@ -11,6 +11,12 @@ such a year is refused.
 
 The metric is the mean over the folds of the candidate's RMSE skill against persistence, higher
 is better. The gate is the candidate's Poisson deviance below persistence's in every fold.
+
+With `--against`, a second method is scored on the same rows, and the run adds the difference
+in the metric between the two and its paired noise: the standard deviation of that difference
+over resamples of the scored weeks within each fold, the same resamples for both.
+
+Every run records a digest of the table it read and of the harness code that ran.
 """
 
 from __future__ import annotations
@@ -30,7 +36,7 @@ import numpy as np
 import numpy.typing as npt
 import pandas as pd
 
-from iceberg_forecast.candidates import CANDIDATES, Candidate, Forecaster, History
+from iceberg_forecast.candidates import CANDIDATES, Candidate, Forecaster, History, chosen
 from iceberg_forecast.features import cubes_by_year, feature_rows
 from iceberg_forecast.fetch import DEFAULT_OUT
 from iceberg_forecast.scoring import SCORES, scorable, skill
@@ -41,10 +47,20 @@ logger = logging.getLogger(__name__)
 # The last year the harness reads, fits or scores.
 LAST_YEAR = 2025
 BASELINES = ("persistence", "climatology", "zero")
-# The candidate's key among the forecasts of a fold, which no baseline's name can take.
+# The keys among the forecasts of a fold of the candidate and of the method it is compared
+# with, which no baseline's name can take.
 CANDIDATE = "candidate"
+AGAINST = "against"
 # The columns of the scored year's rows that no forecaster sees.
 LABEL_COLUMNS = ("label", "label_looks")
+# The paired noise draws each fold's scored weeks with replacement this many times.
+RESAMPLES = 2000
+RESAMPLE_SEED = 0
+# The code every run records a hash of: what reads the table, builds its rows, scores them and
+# runs the folds. The candidates are not part of it; they change from attempt to attempt.
+HARNESS_FILES = tuple(
+    Path(__file__).with_name(name) for name in ("folds.py", "scoring.py", "features.py", "table.py")
+)
 
 
 @dataclass(frozen=True)
@@ -161,14 +177,28 @@ def _forecast_week_by_week(
 
 
 @dataclass(frozen=True)
+class PairedFold:
+    """The candidate and the method it is compared with, on the same rows of a fold."""
+
+    against_rmse_skill: float | None
+    # Per resample of the fold's scored weeks, the candidate's RMSE skill against persistence
+    # minus the other method's; NaN in a resample where persistence has no error.
+    resampled_difference: npt.NDArray[np.float64]
+
+
+@dataclass(frozen=True)
 class FoldScore:
     fold: Fold
     rows_fitted: int
     rows_scored: int
-    # Per forecaster, CANDIDATE and each baseline, per score of SCORES.
+    # Per forecaster, CANDIDATE, AGAINST when given and each baseline, per score of SCORES.
     scores: dict[str, dict[str, float]]
     # The candidate's skill per baseline, per score of SCORES.
     skill: dict[str, dict[str, float | None]]
+    # The settings each forecaster that chooses any chose from the fitting years.
+    chosen: dict[str, dict[str, Any]]
+    # Given `against`.
+    paired: PairedFold | None
 
 
 @dataclass(frozen=True)
@@ -186,20 +216,25 @@ def refuse_years_after_the_last(fold: Fold) -> None:
         )
 
 
-def score_fold(table: pd.DataFrame, fold: Fold, candidate: Candidate) -> FoldScore:
-    """The candidate's and each baseline's scores on the fold, and the candidate's skill."""
+def score_fold(
+    table: pd.DataFrame, fold: Fold, candidate: Candidate, against: Candidate | None = None
+) -> FoldScore:
+    """The candidate's and each baseline's scores on the fold, and the candidate's skill; given
+    `against`, its scores too and the paired difference in RMSE skill."""
     refuse_years_after_the_last(fold)
-    forecasters = {CANDIDATE: candidate, **{name: CANDIDATES[name] for name in BASELINES}}
+    compared = {CANDIDATE: candidate} | ({} if against is None else {AGAINST: against})
+    forecasters = compared | {name: CANDIDATES[name] for name in BASELINES}
     forecasts = fit_and_forecast(table, fold, forecasters)
-    label = forecasts.scored["label"]
+    scored = forecasts.scored
     scores = {
-        name: {score: measure(label, forecasts.scored[name]) for score, measure in SCORES.items()}
+        name: {score: measure(scored["label"], scored[name]) for score, measure in SCORES.items()}
         for name in forecasters
     }
+    choices = {name: chosen(forecaster) for name, forecaster in forecasts.fitted.items()}
     return FoldScore(
         fold=fold,
         rows_fitted=forecasts.rows_fitted,
-        rows_scored=len(forecasts.scored),
+        rows_scored=len(scored),
         scores=scores,
         skill={
             baseline: {
@@ -207,11 +242,49 @@ def score_fold(table: pd.DataFrame, fold: Fold, candidate: Candidate) -> FoldSco
             }
             for baseline in BASELINES
         },
+        chosen={name: settings for name, settings in choices.items() if settings},
+        paired=None
+        if against is None
+        else PairedFold(
+            against_rmse_skill=skill(scores[AGAINST]["rmse"], scores["persistence"]["rmse"]),
+            resampled_difference=_resampled_rmse_skill_difference(fold, scored),
+        ),
     )
 
 
+def week_resamples(fold: Fold, weeks: int) -> npt.NDArray[np.int64]:
+    """RESAMPLES draws of a fold's `weeks` scored weeks with replacement, each draw as how many
+    times it took each week. They depend on the fold alone, so every method a fold scores is
+    resampled alike."""
+    random = np.random.default_rng([RESAMPLE_SEED, fold.scored_year])
+    return random.multinomial(weeks, np.full(weeks, 1 / weeks), size=RESAMPLES)
+
+
+def _resampled_rmse_skill_difference(fold: Fold, scored: pd.DataFrame) -> npt.NDArray[np.float64]:
+    counts = week_resamples(fold, scored["iso_week"].nunique())
+    candidate, against, persistence = (
+        _resampled_rmse(scored, name, counts) for name in (CANDIDATE, AGAINST, "persistence")
+    )
+    with np.errstate(divide="ignore", invalid="ignore"):
+        difference = (1 - candidate / persistence) - (1 - against / persistence)
+    return np.where(persistence > 0, difference, np.nan)
+
+
+def _resampled_rmse(
+    scored: pd.DataFrame, name: str, counts: npt.NDArray[np.int64]
+) -> npt.NDArray[np.float64]:
+    """The RMSE of forecaster `name` in each resample, where each scored row counts as often as
+    its week was drawn."""
+    squared_error = (scored[name] - scored["label"]) ** 2
+    by_week = squared_error.groupby(scored["iso_week"], sort=True).agg(["sum", "count"])
+    return np.sqrt((counts @ by_week["sum"].to_numpy()) / (counts @ by_week["count"].to_numpy()))
+
+
 def score_folds(
-    table: pd.DataFrame, candidate: Candidate, folds: Sequence[Fold] = FOLDS
+    table: pd.DataFrame,
+    candidate: Candidate,
+    folds: Sequence[Fold] = FOLDS,
+    against: Candidate | None = None,
 ) -> list[FoldScore | FoldFailure]:
     """Each fold's scores, or why it failed. A fold that names a year after LAST_YEAR stops the
     run before any fold is fitted; a fold that fails otherwise is recorded and the next runs."""
@@ -221,7 +294,7 @@ def score_folds(
     for fold in folds:
         started = time.monotonic()
         try:
-            results.append(score_fold(table, fold, candidate))
+            results.append(score_fold(table, fold, candidate, against))
         # A candidate is code the harness does not own and can fail in any way; the failure is
         # recorded with its message, counted, and makes the command exit non-zero.
         except Exception as exc:
@@ -232,10 +305,15 @@ def score_folds(
 
 
 def report(
-    candidate_name: str, path: Path, table: pd.DataFrame, results: Sequence[FoldScore | FoldFailure]
+    candidate_name: str,
+    path: Path,
+    table: pd.DataFrame,
+    results: Sequence[FoldScore | FoldFailure],
+    against_name: str | None = None,
 ) -> dict[str, Any]:
-    """The run as JSON: every fold, the mean over folds, the metric and the gate. The mean, the
-    metric and the gate are null unless every fold was scored."""
+    """The run as JSON: every fold, the mean over folds, the metric and the gate, and given
+    `against_name`, the comparison with that method. The mean, the metric, the gate and the
+    comparison's totals are null unless every fold was scored."""
     scored = [result for result in results if isinstance(result, FoldScore)]
     failed = [result for result in results if isinstance(result, FoldFailure)]
     complete = bool(scored) and not failed
@@ -247,10 +325,12 @@ def report(
     }
     return {
         "candidate": candidate_name,
+        "against": against_name,
         "table": str(path),
         "years_read": sorted(int(year) for year in table["iso_year"].unique()),
         "table_rows": len(table),
         "table_digest": _digest(table),
+        "harness_digest": harness_digest(),
         "baselines": list(BASELINES),
         "folds": [_fold_json(result) for result in results],
         "mean_over_folds": _mean_over_folds(scored) if complete else None,
@@ -264,6 +344,7 @@ def report(
             "passed": all(below.values()) if complete else None,
             "by_fold": below,
         },
+        "paired": None if against_name is None else _paired(scored, complete),
         "work": {
             "folds": len(results),
             "folds_scored": len(scored),
@@ -272,6 +353,43 @@ def report(
         },
         "errors": len(failed),
     }
+
+
+def _paired(scored: Sequence[FoldScore], complete: bool) -> dict[str, Any]:
+    """The candidate against the other method: the difference in RMSE skill against persistence
+    per fold and in the metric, each with the standard deviation of that difference over the
+    resamples."""
+    by_fold: dict[str, dict[str, float | None]] = {}
+    for result in scored:
+        assert result.paired is not None, "a fold scored without the method compared with"
+        ours, theirs = result.skill["persistence"]["rmse"], result.paired.against_rmse_skill
+        by_fold[str(result.fold.scored_year)] = {
+            "candidate": ours,
+            "against": theirs,
+            "difference": None if ours is None or theirs is None else ours - theirs,
+            "paired_sd": _sd(result.paired.resampled_difference),
+        }
+    differences = [fold["difference"] for fold in by_fold.values()]
+    resampled_metric = np.mean([r.paired.resampled_difference for r in scored], axis=0)
+    return {
+        "name": "the candidate's metric minus the other method's, on the same rows",
+        "resamples": RESAMPLES,
+        "seed": RESAMPLE_SEED,
+        "metric_against": _mean([fold["against"] for fold in by_fold.values()])
+        if complete
+        else None,
+        "difference": _mean(differences) if complete else None,
+        "paired_sd": _sd(resampled_metric) if complete else None,
+        "folds_higher": sum(1 for value in differences if value is not None and value > 0),
+        "by_fold": by_fold,
+    }
+
+
+def _sd(resampled: npt.NDArray[np.float64]) -> float | None:
+    """The standard deviation over the resamples, or None when a resample has no skill."""
+    if np.isnan(resampled).any():
+        return None
+    return float(np.std(resampled, ddof=1))
 
 
 def _fold_json(result: FoldScore | FoldFailure) -> dict[str, Any]:
@@ -286,6 +404,7 @@ def _fold_json(result: FoldScore | FoldFailure) -> dict[str, Any]:
         "rows_scored": result.rows_scored,
         "scores": result.scores,
         "skill": result.skill,
+        "chosen": result.chosen,
         "error": None,
     }
 
@@ -319,6 +438,15 @@ def _digest(table: pd.DataFrame) -> str:
     return hashlib.sha256(hashed.tobytes()).hexdigest()[:16]
 
 
+def harness_digest(files: Sequence[Path] = HARNESS_FILES) -> str:
+    """A fingerprint of the harness code, so logged attempts can show they ran the same
+    harness."""
+    hashed = hashlib.sha256()
+    for path in files:
+        hashed.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
+    return hashed.hexdigest()[:16]
+
+
 def _span(years: Sequence[int]) -> str:
     years = sorted(years)
     if years == list(range(years[0], years[-1] + 1)) and len(years) > 1:
@@ -328,11 +456,13 @@ def _span(years: Sequence[int]) -> str:
 
 def render(run: dict[str, Any]) -> str:
     """The run as text: per fold and over the folds, then the metric, gate, work and errors."""
-    candidate = run["candidate"]
+    names = _names(run)
     lines = [
-        f"Candidate {candidate}, scored against {', '.join(run['baselines'])}",
+        f"Candidate {run['candidate']}, scored against {', '.join(run['baselines'])}"
+        + ("" if run["against"] is None else f", compared with {run['against']}"),
         f"Table {run['table']}: {_span(run['years_read'])}, {run['table_rows']:,} rows, "
         f"digest {run['table_digest']}",
+        f"Harness digest {run['harness_digest']}",
     ]
     for fold in run["folds"]:
         title = f"Fold {fold['scored_year']}, fitted on {_span(fold['fitting_years'])}"
@@ -343,11 +473,16 @@ def render(run: dict[str, Any]) -> str:
         lines.append(
             f"{title}: {fold['rows_fitted']:,} rows fitted on, {fold['rows_scored']:,} rows scored"
         )
-        lines += _score_lines(candidate, fold["scores"], fold["skill"])
+        lines += _score_lines(names, run["baselines"], fold["scores"], fold["skill"])
+        lines += [
+            f"  {names[name]} chose "
+            + ", ".join(f"{setting} {value}" for setting, value in settings.items())
+            for name, settings in fold["chosen"].items()
+        ]
     mean = run["mean_over_folds"]
     if mean:
         lines += ["", f"Mean over the {len(run['folds'])} folds, each fold counted once"]
-        lines += _score_lines(candidate, mean["scores"], mean["skill"])
+        lines += _score_lines(names, run["baselines"], mean["scores"], mean["skill"])
     metric, gate, work = run["metric"], run["gate"], run["work"]
     by_fold = ", ".join(f"{year} {_number(value)}" for year, value in metric["by_fold"].items())
     lines += [
@@ -364,18 +499,52 @@ def render(run: dict[str, Any]) -> str:
         + ", ".join(f"{year} {rows:,}" for year, rows in work["rows_scored"].items()),
         f"Errors: {run['errors']}",
     ]
+    if run["paired"] is not None:
+        lines += _paired_lines(run["against"], run["metric"]["value"], run["paired"])
     return "\n".join(lines)
 
 
+def _names(run: dict[str, Any]) -> dict[str, str]:
+    """The printed name of each forecaster key of the run."""
+    compared = {CANDIDATE: f"{run['candidate']} (candidate)"}
+    if run["against"] is not None:
+        compared[AGAINST] = f"{run['against']} (against)"
+    return compared | {name: name for name in run["baselines"]}
+
+
+def _paired_lines(against: str, metric: float | None, paired: dict[str, Any]) -> list[str]:
+    lines = [
+        "",
+        f"Against {against}, on the same rows: metric {_number(metric)} for the candidate, "
+        f"{_number(paired['metric_against'])} for {against}; difference "
+        f"{_number(paired['difference'])}, paired sd {_number(paired['paired_sd'])} "
+        f"({paired['resamples']:,} resamples of the scored weeks in each fold, seed "
+        f"{paired['seed']})",
+    ]
+    for year, fold in paired["by_fold"].items():
+        lines.append(
+            f"  {year}: RMSE skill against persistence {_number(fold['candidate'])} for the "
+            f"candidate, {_number(fold['against'])} for {against}; difference "
+            f"{_number(fold['difference'])}, paired sd {_number(fold['paired_sd'])}"
+        )
+    lines.append(
+        f"  The candidate's RMSE skill is higher in {paired['folds_higher']} of "
+        f"{len(paired['by_fold'])} folds"
+    )
+    return lines
+
+
 def _score_lines(
-    candidate: str, scores: dict[str, dict[str, float]], skills: dict[str, dict[str, Any]]
+    names: dict[str, str],
+    baselines: Sequence[str],
+    scores: dict[str, dict[str, float]],
+    skills: dict[str, dict[str, Any]],
 ) -> list[str]:
-    names = {CANDIDATE: f"{candidate} (candidate)"} | {name: name for name in BASELINES}
     width = max(len(name) for name in names.values()) + len("skill against ")
     lines = [f"  {'':<{width}}{'MAE':>10}{'RMSE':>10}{'deviance':>10}"]
     for key, name in names.items():
         lines.append(f"  {name:<{width}}" + "".join(_cell(scores[key][s]) for s in SCORES))
-    for baseline in BASELINES:
+    for baseline in baselines:
         label = f"skill against {baseline}"
         lines.append(f"  {label:<{width}}" + "".join(_cell(skills[baseline][s]) for s in SCORES))
     return lines
@@ -392,6 +561,11 @@ def _number(value: float | None) -> str:
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--candidate", required=True, choices=sorted(CANDIDATES))
+    parser.add_argument(
+        "--against",
+        choices=sorted(CANDIDATES),
+        help="also score this method on the same rows, with the paired noise of the difference",
+    )
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="default: ml/data/forecast")
     parser.add_argument("--json", type=Path, help="also write the run as JSON to this path")
     return parser.parse_args(argv)
@@ -402,8 +576,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     path = table_path(args.out, Variant.ALL_DETECTIONS)
     table = read_table(path, last_year=LAST_YEAR)
-    results = score_folds(table, CANDIDATES[args.candidate])
-    run = report(args.candidate, path, table, results)
+    against = None if args.against is None else CANDIDATES[args.against]
+    results = score_folds(table, CANDIDATES[args.candidate], against=against)
+    run = report(args.candidate, path, table, results, against_name=args.against)
     print(render(run))
     if args.json:
         args.json.parent.mkdir(parents=True, exist_ok=True)

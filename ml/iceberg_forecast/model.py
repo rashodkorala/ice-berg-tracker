@@ -8,12 +8,22 @@ would be saved as `__main__.Model`, which `predict` cannot load.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from typing import Any
 
 import numpy as np
 import numpy.typing as npt
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
+
+SEED = 0
+
+
+@dataclass(frozen=True)
+class Settings:
+    learning_rate: float
+    max_depth: int
+    max_iter: int
 
 
 @dataclass(frozen=True)
@@ -24,19 +34,13 @@ class Model:
     regressor: HistGradientBoostingRegressor
     features: tuple[str, ...]
     cap: float
+    settings: Settings
 
     def predict(self, rows: pd.DataFrame) -> npt.NDArray[np.float64]:
         return np.minimum(self.regressor.predict(rows[list(self.features)]), self.cap)
 
-
-SEED = 0
-
-
-@dataclass(frozen=True)
-class Settings:
-    learning_rate: float
-    max_depth: int
-    max_iter: int
+    def chosen(self) -> dict[str, Any]:
+        return asdict(self.settings)
 
 
 SETTINGS_GRID = tuple(
@@ -58,4 +62,9 @@ def fit(rows: pd.DataFrame, features: Sequence[str], settings: Settings) -> Mode
         random_state=SEED,
     )
     regressor.fit(rows[list(features)], rows["label"], sample_weight=rows["label_looks"])
-    return Model(regressor=regressor, features=tuple(features), cap=float(rows["label"].max()))
+    return Model(
+        regressor=regressor,
+        features=tuple(features),
+        cap=float(rows["label"].max()),
+        settings=settings,
+    )

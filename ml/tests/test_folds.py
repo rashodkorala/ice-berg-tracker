@@ -3,7 +3,8 @@ the rows it scores (rule F8), and probes that show it tells forecasts apart."""
 
 import json
 import math
-from dataclasses import dataclass, field
+import shutil
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -12,21 +13,25 @@ import pyarrow.parquet as pq
 import pytest
 from forecast_data import dense_table
 
-from iceberg_forecast import candidates
+from iceberg_forecast import candidates, folds
 from iceberg_forecast.candidates import Climatology, History, Persistence, SecondRun, Zero
 from iceberg_forecast.features import cubes_by_year, feature_rows
 from iceberg_forecast.folds import (
     FOLDS,
+    HARNESS_FILES,
     Fold,
     FoldFailure,
     HarnessError,
     fit_and_forecast,
+    harness_digest,
     main,
     score_fold,
     score_folds,
+    week_resamples,
 )
 from iceberg_forecast.model import Settings
 from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name
+from iceberg_forecast.scoring import SCORES, skill
 from iceberg_forecast.split import Split
 from iceberg_forecast.table import TABLE_SCHEMA, Variant, table_path
 from iceberg_forecast.train import Run, find_active_cells, fit_run
@@ -92,14 +97,18 @@ class Oracle:
         return rate.reindex(next_week).to_numpy(dtype=float)
 
 
+@dataclass(frozen=True)
 class PersistenceTimesTwo:
-    """A probe that must lose to persistence: twice this week's rate."""
+    """A probe that must lose to persistence: twice this week's rate. A factor other than 2
+    makes a related probe, compared with it on the same rows."""
+
+    factor: float = 2.0
 
     def fit(self, history: History) -> PersistenceTimesTwo:
         return self
 
     def predict(self, rows: pd.DataFrame) -> np.ndarray:
-        return 2 * rows["rate"].to_numpy(dtype=float)
+        return self.factor * rows["rate"].to_numpy(dtype=float)
 
 
 @dataclass(frozen=True)
@@ -429,11 +438,174 @@ def test_the_command_run_twice_writes_identical_numbers(table, tmp_path, monkeyp
     texts = []
     for run in ("first", "second"):
         path = tmp_path / f"{run}.json"
-        main(["--candidate", "second_run_small", "--out", str(tmp_path), "--json", str(path)])
+        main(
+            [
+                *("--candidate", "second_run_small", "--against", "climatology"),
+                *("--out", str(tmp_path), "--json", str(path)),
+            ]
+        )
         texts.append(path.read_text())
 
     assert texts[0] == texts[1]
-    assert json.loads(texts[0])["errors"] == 0
+    run = json.loads(texts[0])
+    assert run["errors"] == 0
+    assert run["paired"]["paired_sd"] > 0
+
+
+def test_each_fold_records_the_settings_the_candidate_chose_from_its_fitting_years(
+    table, tmp_path, monkeypatch
+):
+    monkeypatch.setitem(candidates.CANDIDATES, "second_run_small", SecondRun(SMALL_GRID))
+    write_table(tmp_path, table)
+    path = tmp_path / "run.json"
+
+    main(["--candidate", "second_run_small", "--out", str(tmp_path), "--json", str(path)])
+
+    run = json.loads(path.read_text())
+    for fold in run["folds"]:
+        # The baselines choose nothing.
+        assert set(fold["chosen"]) == {"candidate"}
+        assert fold["chosen"]["candidate"] in [asdict(settings) for settings in SMALL_GRID]
+
+
+def compare(table, tmp_path, candidate: str, against: str | None) -> dict:
+    """The command's run of `candidate`, compared with `against` when given."""
+    write_table(tmp_path, table)
+    path = tmp_path / f"{candidate}_against_{against}.json"
+    compared = [] if against is None else ["--against", against]
+    main(["--candidate", candidate, *compared, "--out", str(tmp_path), "--json", str(path)])
+    return json.loads(path.read_text())
+
+
+def test_against_a_method_that_forecasts_the_same_the_difference_and_its_noise_are_0(
+    table, tmp_path, monkeypatch
+):
+    monkeypatch.setitem(candidates.CANDIDATES, "twice", PersistenceTimesTwo())
+    monkeypatch.setitem(candidates.CANDIDATES, "twice_again", PersistenceTimesTwo())
+
+    paired = compare(table, tmp_path, "twice", "twice_again")["paired"]
+
+    # Any resample drawn for one method and not the other would leave a difference.
+    assert paired["difference"] == 0.0
+    assert paired["paired_sd"] == 0.0
+    assert paired["folds_higher"] == 0
+    for fold in paired["by_fold"].values():
+        assert fold["difference"] == 0.0
+        assert fold["paired_sd"] == 0.0
+        assert fold["candidate"] == fold["against"] < 0
+
+
+def test_the_method_compared_with_scores_as_it_does_as_the_candidate_and_changes_nothing_else(
+    table, tmp_path, monkeypatch
+):
+    monkeypatch.setitem(candidates.CANDIDATES, "twice", PersistenceTimesTwo())
+
+    alone = compare(table, tmp_path, "twice", None)
+    other = compare(table, tmp_path, "climatology", None)
+    compared = compare(table, tmp_path, "twice", "climatology")
+
+    assert alone["paired"] is None
+    for key in ("metric", "gate", "table_digest", "harness_digest"):
+        assert compared[key] == alone[key]
+    mean, own_mean = compared["mean_over_folds"], alone["mean_over_folds"]
+    assert mean["scores"]["candidate"] == own_mean["scores"]["candidate"]
+    assert mean["skill"] == own_mean["skill"]
+    paired = compared["paired"]
+    assert paired["metric_against"] == other["metric"]["value"]
+    assert paired["difference"] == pytest.approx(
+        alone["metric"]["value"] - other["metric"]["value"], abs=1e-12
+    )
+    assert paired["folds_higher"] == sum(
+        1
+        for year in paired["by_fold"]
+        if alone["metric"]["by_fold"][year] > other["metric"]["by_fold"][year]
+    )
+    for fold, own_fold, other_fold in zip(
+        compared["folds"], alone["folds"], other["folds"], strict=True
+    ):
+        assert fold["scores"]["against"] == other_fold["scores"]["candidate"]
+        assert fold["scores"]["candidate"] == own_fold["scores"]["candidate"]
+        assert fold["skill"] == own_fold["skill"]
+        year = str(fold["scored_year"])
+        assert paired["by_fold"][year]["against"] == other["metric"]["by_fold"][year]
+        assert paired["by_fold"][year]["candidate"] == alone["metric"]["by_fold"][year]
+
+
+def test_the_paired_noise_is_the_sd_over_resampled_weeks_of_the_difference_in_rmse_skill(
+    table, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(folds, "RESAMPLES", 25)
+    monkeypatch.setitem(candidates.CANDIDATES, "twice", PersistenceTimesTwo())
+    monkeypatch.setitem(candidates.CANDIDATES, "half", PersistenceTimesTwo(0.5))
+
+    paired = compare(table, tmp_path, "twice", "half")["paired"]
+
+    # Draw the weeks again, row by row, and score each draw with the plain scores.
+    rmse = SCORES["rmse"]
+    differences = []
+    for fold in FOLDS:
+        methods = {"twice": PersistenceTimesTwo(), "half": PersistenceTimesTwo(0.5)}
+        scored = fit_and_forecast(table, fold, methods | {"persistence": Persistence()}).scored
+        weeks = sorted(scored["iso_week"].unique())
+        counts = week_resamples(fold, len(weeks))
+        assert counts.shape == (25, len(weeks))
+        by_draw = []
+        for draw in counts:
+            rows = pd.concat(
+                [
+                    scored[scored["iso_week"] == week]
+                    for week, n in zip(weeks, draw, strict=True)
+                    for _ in range(n)
+                ]
+            )
+            persistence = rmse(rows["label"], rows["persistence"])
+            by_draw.append(
+                skill(rmse(rows["label"], rows["twice"]), persistence)
+                - skill(rmse(rows["label"], rows["half"]), persistence)
+            )
+        assert paired["by_fold"][str(fold.scored_year)]["paired_sd"] == pytest.approx(
+            np.std(by_draw, ddof=1), rel=1e-9
+        )
+        differences.append(by_draw)
+    assert paired["paired_sd"] == pytest.approx(np.std(np.mean(differences, axis=0), ddof=1))
+    assert paired["resamples"] == 25
+    assert paired["paired_sd"] > 0
+
+
+def test_week_resamples_draw_every_scored_week_count_of_a_fold_and_depend_on_the_fold_alone():
+    first, again = week_resamples(FOLDS[0], 30), week_resamples(FOLDS[0], 30)
+    other = week_resamples(FOLDS[1], 30)
+
+    np.testing.assert_array_equal(first, again)
+    assert not np.array_equal(first, other)
+    assert first.shape == (folds.RESAMPLES, 30)
+    assert (first.sum(axis=1) == 30).all()
+    # Drawn with replacement: a week appears 0, 1 or more times in a draw.
+    assert (first == 0).any() and (first > 1).any()
+
+
+def test_the_harness_digest_covers_every_byte_of_the_harness_code_and_every_run_records_it(
+    table, tmp_path
+):
+    assert sorted(path.name for path in HARNESS_FILES) == [
+        "features.py",
+        "folds.py",
+        "scoring.py",
+        "table.py",
+    ]
+    copies = []
+    for path in HARNESS_FILES:
+        copies.append(tmp_path / path.name)
+        shutil.copyfile(path, copies[-1])
+    assert harness_digest(copies) == harness_digest()
+
+    for copy in copies:
+        original = copy.read_bytes()
+        copy.write_bytes(original + b" ")
+        assert harness_digest(copies) != harness_digest()
+        copy.write_bytes(original)
+
+    assert compare(table, tmp_path, "zero", None)["harness_digest"] == harness_digest()
 
 
 @pytest.mark.parametrize(

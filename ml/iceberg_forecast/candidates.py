@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 import numpy.typing as npt
@@ -48,6 +48,20 @@ class Forecaster(Protocol):
 
 class Candidate(Protocol):
     def fit(self, history: History) -> Forecaster: ...
+
+
+@runtime_checkable
+class Choosing(Protocol):
+    """A forecaster whose fit chose settings from its history."""
+
+    def chosen(self) -> dict[str, Any]:
+        """The settings its fit chose, by name."""
+        ...
+
+
+def chosen(forecaster: Forecaster) -> dict[str, Any]:
+    """The settings a fitted forecaster chose, or none for one that chooses nothing."""
+    return forecaster.chosen() if isinstance(forecaster, Choosing) else {}
 
 
 class CandidateError(ValueError):
