@@ -1,6 +1,6 @@
 """Mosaic zips in the real Copernicus layout, written for tests.
 
-Field definitions and every value a test does not set come from the real 2026 fixture, so a
+Field definitions and every value a test does not set come from the 2026 fixture, so a
 written zip differs from a real one only where a test says.
 """
 
@@ -16,7 +16,7 @@ import shapefile
 FIXTURES = Path(__file__).parent / "fixtures"
 # A real 2026 file cut down, with a planted ship distance and a planted frame; see
 # fixtures/cut_iw_fixture.py.
-REAL_2026 = FIXTURES / "iceberg_point_iw_mosaic_202604180922-202604250917.zip"
+PLANTED_2026 = FIXTURES / "iceberg_point_iw_mosaic_202604180922-202604250917.zip"
 REAL_2020 = FIXTURES / "iceberg_point_iw_mosaic_202005080911-202005150908.zip"
 
 type Ring = list[tuple[float, float]]
@@ -57,14 +57,16 @@ def write_mosaic(
     """
     points_layer = f"iceberg_point_iw_mosaic_{window}"
     coverage_layer = f"satcov_poly_iw_mosaic_{window}"
-    real_points = f"{REAL_2026}/{REAL_2026.stem}.shp"
-    real_coverage = f"{REAL_2026}/{REAL_2026.stem.replace('iceberg_point', 'satcov_poly')}.shp"
+    fixture_points = f"{PLANTED_2026}/{PLANTED_2026.stem}.shp"
+    fixture_coverage = (
+        f"{PLANTED_2026}/{PLANTED_2026.stem.replace('iceberg_point', 'satcov_poly')}.shp"
+    )
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_dir = Path(tmp)
-        with shapefile.Reader(real_points) as real:
-            point_fields = [field for field in real.fields[1:] if field.name != without_field]
-            base_record = real.record(0).as_dict()
+        with shapefile.Reader(fixture_points) as fixture:
+            point_fields = [field for field in fixture.fields[1:] if field.name != without_field]
+            base_record = fixture.record(0).as_dict()
         if ais_chk_as_number:
             point_fields = [
                 shapefile.Field("ais_chk", "N", 24, 15) if field.name == "ais_chk" else field
@@ -83,9 +85,9 @@ def write_mosaic(
                 out.point(detection.lon, detection.lat)
                 out.record(**{field.name: record[field.name] for field in point_fields})
 
-        with shapefile.Reader(real_coverage) as real:
-            coverage_fields = [field for field in real.fields[1:] if field.name != without_field]
-            base_record = real.record(0).as_dict()
+        with shapefile.Reader(fixture_coverage) as fixture:
+            coverage_fields = [field for field in fixture.fields[1:] if field.name != without_field]
+            base_record = fixture.record(0).as_dict()
         with shapefile.Writer(tmp_dir / coverage_layer, shapeType=shapefile.POLYGON) as out:
             out.fields = coverage_fields
             for frame in frames:
@@ -93,8 +95,8 @@ def write_mosaic(
                 out.poly(frame.rings)
                 out.record(**{field.name: record[field.name] for field in coverage_fields})
 
-        with zipfile.ZipFile(REAL_2026) as real:
-            prj = real.read(f"{REAL_2026.stem}.prj")
+        with zipfile.ZipFile(PLANTED_2026) as fixture:
+            prj = fixture.read(f"{PLANTED_2026.stem}.prj")
         for layer in (points_layer, coverage_layer):
             (tmp_dir / f"{layer}.prj").write_bytes(prj)
 

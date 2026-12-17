@@ -8,7 +8,7 @@ from urllib.parse import quote, quote_plus
 import copernicusmarine
 import pyarrow.parquet as pq
 import pytest
-from mosaics import REAL_2026, Detection, Frame, box_ring, write_mosaic
+from mosaics import PLANTED_2026, Detection, Frame, box_ring, write_mosaic
 
 from iceberg_forecast.fetch import (
     PASSWORD_VAR,
@@ -43,7 +43,7 @@ class FakeServer:
 
 
 def test_writes_the_month_then_done_and_deletes_the_zips(tmp_path):
-    server = FakeServer(REAL_2026)
+    server = FakeServer(PLANTED_2026)
 
     fetch_month(APRIL, tmp_path, server)
 
@@ -67,7 +67,7 @@ def test_writes_the_month_then_done_and_deletes_the_zips(tmp_path):
     frames = pq.read_table(files.frames)
     assert frames.column_names == ["frame_time", "geometry"]
     assert frames.column("frame_time").to_pylist() == [datetime(2026, 4, 25, 9, 17, 17, tzinfo=UTC)]
-    assert files.done.read_text() == f"{REAL_2026.name}\n"
+    assert files.done.read_text() == f"{PLANTED_2026.name}\n"
     assert not server.folders[0].exists()
 
 
@@ -99,8 +99,8 @@ def test_the_months_log_line_counts_frames_left_out_as_their_rings_enclose_no_ar
 
 
 def test_month_with_a_done_file_is_skipped(tmp_path):
-    fetch_month(APRIL, tmp_path, FakeServer(REAL_2026))
-    second_run = FakeServer(REAL_2026)
+    fetch_month(APRIL, tmp_path, FakeServer(PLANTED_2026))
+    second_run = FakeServer(PLANTED_2026)
 
     fetch_month(APRIL, tmp_path, second_run)
 
@@ -123,7 +123,7 @@ def test_failed_month_leaves_no_done_and_is_fetched_again(tmp_path):
     assert not month_files(tmp_path / "out", APRIL).done.exists()
     assert not server.folders[0].exists()
 
-    fetch_month(APRIL, tmp_path / "out", FakeServer(REAL_2026))
+    fetch_month(APRIL, tmp_path / "out", FakeServer(PLANTED_2026))
 
     assert month_files(tmp_path / "out", APRIL).done.exists()
 
@@ -139,7 +139,7 @@ def test_a_run_goes_past_a_month_without_files_and_names_it(tmp_path):
     february, march = Month(2020, 2), Month(2020, 3)
 
     def server(month: Month, into: Path) -> list[Path]:
-        return [] if month == february else FakeServer(REAL_2026)(month, into)
+        return [] if month == february else FakeServer(PLANTED_2026)(month, into)
 
     without_files = fetch_months([february, march], tmp_path, server)
 

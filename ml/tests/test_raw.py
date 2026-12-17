@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pandas as pd
 import pytest
 import shapely
-from mosaics import REAL_2020, REAL_2026, Detection, Frame, box_ring, write_mosaic
+from mosaics import PLANTED_2026, REAL_2020, Detection, Frame, box_ring, write_mosaic
 
 from iceberg_forecast.raw import MosaicFormatError, extract_month, read_mosaic
 
@@ -26,8 +26,8 @@ def utc(text: str) -> datetime:
     return datetime.fromisoformat(text).replace(tzinfo=UTC)
 
 
-def test_reads_a_real_2026_mosaic():
-    mosaic = read_mosaic(REAL_2026)
+def test_reads_a_2026_mosaic():
+    mosaic = read_mosaic(PLANTED_2026)
 
     detections = mosaic.detections
     assert list(detections.columns) == DETECTION_COLUMNS
