@@ -187,6 +187,71 @@ def test_F9_extracted_file_without_a_column_stops_the_table_naming_file_and_colu
     assert "ais_km" in str(error.value)
 
 
+def write_month(out_dir, month: Month, zip_windows) -> None:
+    """A fetched month with one berg, imaged on the 10th, in a frame over CELL."""
+    imaged = at(f"{month.year}-{month.month:02d}-10 09:30")
+    write_extracted(
+        out_dir,
+        month,
+        [Dot(imaged, *moved(*CELL, north_m=10_000, east_m=10_000))],
+        {imaged: shapely.box(-50.0, 50.0, -49.0, 50.5)},
+        zip_windows,
+    )
+
+
+def test_F11_a_month_missing_between_fetched_months_stops_the_table_naming_it(tmp_path):
+    write_month(tmp_path, Month(2026, 2), [("202602030900", "202602280900")])
+    write_month(tmp_path, Month(2026, 4), [("202603250900", "202604300900")])
+
+    with pytest.raises(SourceError) as error:
+        build(tmp_path, no_targets(tmp_path))
+
+    assert "2026-03" in str(error.value)
+    assert "iceberg_forecast.fetch --years 2026 --months 2-4" in str(error.value)
+    assert not (tmp_path / "table").exists()
+
+
+def test_F11_a_done_file_that_names_no_zip_stops_the_table_naming_the_month(tmp_path):
+    write_month(tmp_path, Month(2026, 2), [("202602030900", "202602280900")])
+    write_month(tmp_path, Month(2026, 3), [])
+
+    with pytest.raises(SourceError) as error:
+        build(tmp_path, no_targets(tmp_path))
+
+    assert "2026-03" in str(error.value)
+    assert "iw_202603.done" in str(error.value)
+    assert not (tmp_path / "table").exists()
+
+
+def test_F11_days_without_a_file_inside_a_fetched_month_leave_their_weeks_unimaged(tmp_path):
+    # March 2026 has files for its first and its last week only.
+    first, last = at("2026-03-04 09:30"), at("2026-03-25 09:30")
+    write_extracted(
+        tmp_path,
+        Month(2026, 3),
+        [
+            Dot(first, *moved(*CELL, north_m=10_000, east_m=10_000)),
+            Dot(last, *moved(*CELL, north_m=10_000, east_m=10_000)),
+        ],
+        {
+            first: shapely.box(-50.0, 50.0, -49.0, 50.5),
+            last: shapely.box(-50.0, 50.0, -49.0, 50.5),
+        },
+        [("202603010900", "202603080930"), ("202603240900", "202603310930")],
+    )
+
+    build(tmp_path, no_targets(tmp_path))
+
+    table = read_table(tmp_path)
+    for week in (Week(2026, 10), Week(2026, 13)):
+        row = cell_week(table, "50.0N 50.0W", week)
+        assert (row["looks"], row["dots"], row["rate"]) == (1.0, 1, 1.0)
+    for week in (Week(2026, 11), Week(2026, 12)):
+        row = cell_week(table, "50.0N 50.0W", week)
+        assert (row["looks"], row["dots"]) == (0.0, 0)
+        assert pd.isna(row["rate"])
+
+
 def test_summary_marks_each_years_era_and_gives_the_null_ship_distance_share(tmp_path):
     for year, ais_km in ((2023, None), (2024, 30.0)):
         imaged = at(f"{year}-03-08 09:30")

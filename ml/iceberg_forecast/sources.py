@@ -61,6 +61,9 @@ class FixedTarget:
 def read_extracts(extracted_dir: Path, simplify_tolerance_deg: float) -> Extracts:
     """The months under `extracted_dir` that have a `.done` file.
 
+    Stops when a year's months have a gap or a `.done` file names no zip (rule F11): either
+    would make a month of unfetched files read as a month the radar did not image.
+
     Frame outlines are simplified by `simplify_tolerance_deg` as they are read, which keeps a
     year of 2026 frames to a few hundred MB.
     """
@@ -69,15 +72,15 @@ def read_extracts(extracted_dir: Path, simplify_tolerance_deg: float) -> Extract
     )
     if not done_files:
         raise SourceError(f"{extracted_dir} holds no extracted month (no iw_YYYYMM.done file)")
+    _check_no_month_missing(done_files)
 
     detection_parts: list[pd.DataFrame] = []
     frame_parts: list[pd.DataFrame] = []
     windows: dict[int, Window] = {}
     for done in done_files:
-        year = int(_DONE_NAME.fullmatch(done.name).group(1))
+        year, _ = _done_month(done)
         window = _zips_window(done)
-        if window is not None:
-            windows[year] = window.merge(windows[year]) if year in windows else window
+        windows[year] = window.merge(windows[year]) if year in windows else window
         stem = done.name.removesuffix(".done")
         detection_parts.append(
             _read_parquet(extracted_dir / f"{stem}_detections.parquet", DETECTIONS_SCHEMA)
@@ -116,8 +119,33 @@ def read_fixed_targets(path: Path) -> list[FixedTarget]:
         raise SourceError(f"{path}: unreadable target: {exc!r}") from exc
 
 
-def _zips_window(done: Path) -> Window | None:
-    """The window the zips a `.done` file names span; None when it names none."""
+def _done_month(done: Path) -> tuple[int, int]:
+    """The year and month a `.done` file's name gives."""
+    year, month = _DONE_NAME.fullmatch(done.name).groups()
+    return int(year), int(month)
+
+
+def _check_no_month_missing(done_files: list[Path]) -> None:
+    """F11: each year's fetched months run from its first to its last without a gap."""
+    months_by_year: dict[int, set[int]] = {}
+    for done in done_files:
+        year, month = _done_month(done)
+        months_by_year.setdefault(year, set()).add(month)
+    for year, months in sorted(months_by_year.items()):
+        first, last = min(months), max(months)
+        missing = sorted(set(range(first, last + 1)) - months)
+        if missing:
+            raise SourceError(
+                f"{', '.join(f'{year}-{month:02d}' for month in missing)} not fetched: the "
+                f"extracted months of {year} run from {year}-{first:02d} to {year}-{last:02d} "
+                f"without {', '.join(f'iw_{year}{month:02d}.done' for month in missing)} "
+                f"(rule F11). Run python -m iceberg_forecast.fetch --years {year} --months "
+                f"{first}-{last}, which fetches only the months without a .done file"
+            )
+
+
+def _zips_window(done: Path) -> Window:
+    """The window the zips a `.done` file names span."""
     windows: list[Window] = []
     for name in done.read_text().split():
         match = _ZIP_WINDOW.fullmatch(name)
@@ -128,7 +156,12 @@ def _zips_window(done: Path) -> Window | None:
         )
         windows.append(Window(start=start, end=end))
     if not windows:
-        return None
+        year, month = _done_month(done)
+        raise SourceError(
+            f"{year}-{month:02d}: {done.name} names no zip, so the month has no window (rule "
+            f"F11). Delete it and run python -m iceberg_forecast.fetch --years {year} "
+            f"--months {month}"
+        )
     return Window(start=min(w.start for w in windows), end=max(w.end for w in windows))
 
 
