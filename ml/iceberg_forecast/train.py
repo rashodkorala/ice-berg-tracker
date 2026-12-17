@@ -221,8 +221,8 @@ def _require_rows(
     if rows.empty:
         raise TableError(
             f"run {run.name} has no row to {stage}: no cell-week of {_years(years)} has "
-            f"{need}. Run python -m iceberg_forecast.table again, and fetch {_years(years)} "
-            "again if its extracted months hold no frame over the region"
+            f"{need}. Run python -m iceberg_forecast.table again; if that does not help, the "
+            f"extracted months of {_years(years)} image too little of the region to use"
         )
 
 
