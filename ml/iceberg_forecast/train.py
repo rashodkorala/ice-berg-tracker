@@ -20,7 +20,6 @@ from typing import Any
 
 import joblib
 import numpy as np
-import numpy.typing as npt
 import pandas as pd
 import pyarrow.parquet as pq
 import sklearn
@@ -35,6 +34,7 @@ from iceberg_forecast.features import (
     region_climatology,
 )
 from iceberg_forecast.fetch import DEFAULT_OUT
+from iceberg_forecast.model import Model
 from iceberg_forecast.region import Week, in_region
 from iceberg_forecast.split import SPLIT, SPLIT_AFTER_CHANGE, Split
 from iceberg_forecast.table import TABLE_SCHEMA, Variant
@@ -86,19 +86,6 @@ SCORES: dict[str, Callable[[pd.Series, pd.Series], float]] = {
     "rmse": root_mean_squared_error,
     "poisson_deviance": poisson_deviance,
 }
-
-
-@dataclass(frozen=True)
-class Model:
-    """The fitted gradient boosting model, whose forecast is capped at the largest label among
-    the rows it was fitted on: the Poisson loss's log link can run far past anything seen."""
-
-    regressor: HistGradientBoostingRegressor
-    features: tuple[str, ...]
-    cap: float
-
-    def predict(self, rows: pd.DataFrame) -> npt.NDArray[np.float64]:
-        return np.minimum(self.regressor.predict(rows[list(self.features)]), self.cap)
 
 
 @dataclass(frozen=True)

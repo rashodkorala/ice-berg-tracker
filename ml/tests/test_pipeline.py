@@ -6,7 +6,10 @@ pass images the whole fetch box, and bergs lie in the south-west Greenland corne
 """
 
 import json
+import subprocess
+import sys
 from datetime import timedelta
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -14,7 +17,6 @@ import pyarrow.parquet as pq
 import pytest
 from forecast_data import write_extracted
 
-from iceberg_forecast import predict, table, train
 from iceberg_forecast.fetch import Month
 from iceberg_forecast.raw import DETECTIONS_SCHEMA
 from iceberg_forecast.region import (
@@ -33,6 +35,14 @@ from iceberg_forecast.region import (
 
 YEARS = range(2020, 2027)
 MAX_BERGS = 3
+ML_DIR = Path(__file__).resolve().parents[1]
+
+
+def run_step(step: str, *args: str) -> None:
+    """Run a step as its command does, `python -m iceberg_forecast.<step>`, from ml/."""
+    subprocess.run(
+        [sys.executable, "-m", f"iceberg_forecast.{step}", *args], cwd=ML_DIR, check=True
+    )
 
 
 def weeks_of(year: int) -> list[Week]:
@@ -118,9 +128,9 @@ def world(tmp_path_factory):
         json.dumps({"format_version": 1, "targets": [{"latitude": 10.0, "longitude": 10.0}]})
     )
 
-    table.main(["--out", str(out), "--fixed-targets", str(targets)])
-    train.main(["--out", str(out), "--metrics", str(out / "metrics.json")])
-    predict.main(["--out", str(out)])
+    run_step("table", "--out", str(out), "--fixed-targets", str(targets))
+    run_step("train", "--out", str(out), "--metrics", str(out / "metrics.json"))
+    run_step("predict", "--out", str(out))
     return out, counts_by_year
 
 
