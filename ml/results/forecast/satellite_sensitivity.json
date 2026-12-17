@@ -1,0 +1,906 @@
+{
+  "note": "This run uses 2026 information. It was made after 2026 was scored, it is not a score of the forecast, and nothing in it changes what train or predict do. It shows whether the satellite mix changes which forecaster scores best on 2026.",
+  "spec": "docs/plans/2026-12-16-density-forecast.md, section Satellites",
+  "pairing": {
+    "reference": "Sentinel-1C",
+    "full_look": 0.99,
+    "min_reference_pairs": 30,
+    "resamples": 2000,
+    "seed": 0,
+    "rule": "A satellite pass is the frames of one pass that one satellite imaged. A frame's satellite is the one its detections name; a frame without detections takes the satellite of the nearest frame of its pass that has detections, and a pass without any detection has no satellite. A counted detection belongs to its frame's satellite pass. A pair is a cell-week in which the satellite and Sentinel-1C each imaged the cell in full, at least 0.99 of it in one satellite pass; both passes lie in the same ISO week, so less than 7 days apart. Each side of a pair is that satellite's dots divided by its looks over all its full passes of the cell that week, so a satellite with several full passes counts their mean. The ratio is the sum of the satellite's side over the pairs divided by the sum of Sentinel-1C's. A ratio needs 30 pairs in which Sentinel-1C counted a dot; a satellite with fewer is left unscaled. The 95% interval is from 2,000 resamples of the pairs with replacement."
+  },
+  "years": {
+    "2020": {
+      "table_dots": 11984,
+      "table_looks": 15893.2163,
+      "satellites": {
+        "Sentinel-1": {
+          "dots": 11984,
+          "looks": 15266.2926,
+          "passes": 223,
+          "shared_passes": 0
+        },
+        "none": {
+          "dots": 0,
+          "looks": 626.9238,
+          "passes": 42,
+          "shared_passes": 0
+        }
+      },
+      "ratios": {
+        "Sentinel-1": {
+          "pairs": 0,
+          "pairs_with_reference_dots": 0,
+          "dots": 0,
+          "dots_reference": 0,
+          "rate_sum": 0.0,
+          "rate_sum_reference": 0.0,
+          "ratio": null,
+          "unscaled_because": "Sentinel-1C counted a dot in 0 pairs, fewer than 30"
+        }
+      }
+    },
+    "2021": {
+      "table_dots": 1183,
+      "table_looks": 20583.6545,
+      "satellites": {
+        "Sentinel-1": {
+          "dots": 1183,
+          "looks": 18097.4047,
+          "passes": 273,
+          "shared_passes": 0
+        },
+        "none": {
+          "dots": 0,
+          "looks": 2486.2498,
+          "passes": 96,
+          "shared_passes": 0
+        }
+      },
+      "ratios": {
+        "Sentinel-1": {
+          "pairs": 0,
+          "pairs_with_reference_dots": 0,
+          "dots": 0,
+          "dots_reference": 0,
+          "rate_sum": 0.0,
+          "rate_sum_reference": 0.0,
+          "ratio": null,
+          "unscaled_because": "Sentinel-1C counted a dot in 0 pairs, fewer than 30"
+        }
+      }
+    },
+    "2022": {
+      "table_dots": 6256,
+      "table_looks": 7749.747,
+      "satellites": {
+        "Sentinel-1": {
+          "dots": 6256,
+          "looks": 7630.425,
+          "passes": 135,
+          "shared_passes": 0
+        },
+        "none": {
+          "dots": 0,
+          "looks": 119.3221,
+          "passes": 17,
+          "shared_passes": 0
+        }
+      },
+      "ratios": {
+        "Sentinel-1": {
+          "pairs": 0,
+          "pairs_with_reference_dots": 0,
+          "dots": 0,
+          "dots_reference": 0,
+          "rate_sum": 0.0,
+          "rate_sum_reference": 0.0,
+          "ratio": null,
+          "unscaled_because": "Sentinel-1C counted a dot in 0 pairs, fewer than 30"
+        }
+      }
+    },
+    "2023": {
+      "table_dots": 12597,
+      "table_looks": 8775.2776,
+      "satellites": {
+        "Sentinel-1": {
+          "dots": 12597,
+          "looks": 8490.1406,
+          "passes": 138,
+          "shared_passes": 0
+        },
+        "none": {
+          "dots": 0,
+          "looks": 285.137,
+          "passes": 25,
+          "shared_passes": 0
+        }
+      },
+      "ratios": {
+        "Sentinel-1": {
+          "pairs": 0,
+          "pairs_with_reference_dots": 0,
+          "dots": 0,
+          "dots_reference": 0,
+          "rate_sum": 0.0,
+          "rate_sum_reference": 0.0,
+          "ratio": null,
+          "unscaled_because": "Sentinel-1C counted a dot in 0 pairs, fewer than 30"
+        }
+      }
+    },
+    "2024": {
+      "table_dots": 5964,
+      "table_looks": 9834.9608,
+      "satellites": {
+        "Sentinel-1A": {
+          "dots": 5964,
+          "looks": 9578.622,
+          "passes": 158,
+          "shared_passes": 0
+        },
+        "none": {
+          "dots": 0,
+          "looks": 256.3388,
+          "passes": 22,
+          "shared_passes": 0
+        }
+      },
+      "ratios": {
+        "Sentinel-1A": {
+          "pairs": 0,
+          "pairs_with_reference_dots": 0,
+          "dots": 0,
+          "dots_reference": 0,
+          "rate_sum": 0.0,
+          "rate_sum_reference": 0.0,
+          "ratio": null,
+          "unscaled_because": "Sentinel-1C counted a dot in 0 pairs, fewer than 30"
+        }
+      }
+    },
+    "2025": {
+      "table_dots": 17863,
+      "table_looks": 14093.9783,
+      "satellites": {
+        "Sentinel-1A": {
+          "dots": 4431,
+          "looks": 7899.5801,
+          "passes": 165,
+          "shared_passes": 0
+        },
+        "Sentinel-1C": {
+          "dots": 13432,
+          "looks": 5838.1439,
+          "passes": 84,
+          "shared_passes": 0
+        },
+        "none": {
+          "dots": 0,
+          "looks": 356.2543,
+          "passes": 17,
+          "shared_passes": 0
+        }
+      },
+      "ratios": {
+        "Sentinel-1A": {
+          "pairs": 1150,
+          "pairs_with_reference_dots": 280,
+          "dots": 1192,
+          "dots_reference": 1325,
+          "rate_sum": 1168.1226,
+          "rate_sum_reference": 1281.9251,
+          "ratio": 0.9112,
+          "interval_95": [
+            0.7648,
+            1.077
+          ],
+          "median_days_apart": 0.9952,
+          "by_month": {
+            "5": {
+              "pairs": 317,
+              "pairs_with_reference_dots": 74,
+              "dots": 274,
+              "dots_reference": 312,
+              "rate_sum": 269.6615,
+              "rate_sum_reference": 303.1394,
+              "ratio": 0.8896,
+              "interval_95": [
+                0.6066,
+                1.2857
+              ]
+            },
+            "6": {
+              "pairs": 321,
+              "pairs_with_reference_dots": 64,
+              "dots": 411,
+              "dots_reference": 381,
+              "rate_sum": 405.7249,
+              "rate_sum_reference": 373.8318,
+              "ratio": 1.0853,
+              "interval_95": [
+                0.7743,
+                1.4783
+              ]
+            },
+            "7": {
+              "pairs": 269,
+              "pairs_with_reference_dots": 88,
+              "dots": 440,
+              "dots_reference": 512,
+              "rate_sum": 431.6849,
+              "rate_sum_reference": 487.8881,
+              "ratio": 0.8848,
+              "interval_95": [
+                0.7304,
+                1.068
+              ]
+            },
+            "8": {
+              "pairs": 243,
+              "pairs_with_reference_dots": 54,
+              "dots": 67,
+              "dots_reference": 120,
+              "rate_sum": 61.0512,
+              "rate_sum_reference": 117.0659,
+              "ratio": 0.5215,
+              "interval_95": [
+                0.3525,
+                0.7607
+              ]
+            }
+          },
+          "by_length": {
+            "under 75 m": {
+              "pairs": 1150,
+              "pairs_with_reference_dots": 199,
+              "dots": 401,
+              "dots_reference": 490,
+              "rate_sum": 389.7232,
+              "rate_sum_reference": 471.845,
+              "ratio": 0.826,
+              "interval_95": [
+                0.6706,
+                1.0035
+              ]
+            },
+            "75 to 150 m": {
+              "pairs": 1150,
+              "pairs_with_reference_dots": 159,
+              "dots": 393,
+              "dots_reference": 428,
+              "rate_sum": 387.1972,
+              "rate_sum_reference": 413.7484,
+              "ratio": 0.9358,
+              "interval_95": [
+                0.6944,
+                1.1885
+              ]
+            },
+            "150 m and over": {
+              "pairs": 1150,
+              "pairs_with_reference_dots": 129,
+              "dots": 398,
+              "dots_reference": 407,
+              "rate_sum": 391.2022,
+              "rate_sum_reference": 396.3318,
+              "ratio": 0.9871,
+              "interval_95": [
+                0.7746,
+                1.2885
+              ]
+            }
+          },
+          "by_ice_edge": {
+            "10 km or less": {
+              "pairs": 1150,
+              "pairs_with_reference_dots": 127,
+              "dots": 424,
+              "dots_reference": 465,
+              "rate_sum": 418.2099,
+              "rate_sum_reference": 458.7588,
+              "ratio": 0.9116,
+              "interval_95": [
+                0.7183,
+                1.1341
+              ]
+            },
+            "over 10 km": {
+              "pairs": 1150,
+              "pairs_with_reference_dots": 220,
+              "dots": 768,
+              "dots_reference": 860,
+              "rate_sum": 749.9126,
+              "rate_sum_reference": 823.1663,
+              "ratio": 0.911,
+              "interval_95": [
+                0.7453,
+                1.0953
+              ]
+            }
+          },
+          "by_pass": {
+            "shared with another satellite": {
+              "pairs": 0,
+              "pairs_with_reference_dots": 0,
+              "dots": 0,
+              "dots_reference": 0,
+              "rate_sum": 0.0,
+              "rate_sum_reference": 0.0,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 0 pairs, fewer than 30"
+            },
+            "alone": {
+              "pairs": 1150,
+              "pairs_with_reference_dots": 280,
+              "dots": 1192,
+              "dots_reference": 1325,
+              "rate_sum": 1168.1226,
+              "rate_sum_reference": 1281.9251,
+              "ratio": 0.9112,
+              "interval_95": [
+                0.7648,
+                1.077
+              ]
+            }
+          }
+        }
+      }
+    },
+    "2026": {
+      "table_dots": 12200,
+      "table_looks": 19995.1251,
+      "satellites": {
+        "Sentinel-1A": {
+          "dots": 1160,
+          "looks": 3943.7097,
+          "passes": 110,
+          "shared_passes": 33
+        },
+        "Sentinel-1C": {
+          "dots": 3542,
+          "looks": 8830.6413,
+          "passes": 134,
+          "shared_passes": 0
+        },
+        "Sentinel-1D": {
+          "dots": 7498,
+          "looks": 6321.857,
+          "passes": 96,
+          "shared_passes": 39
+        },
+        "none": {
+          "dots": 0,
+          "looks": 1111.7701,
+          "passes": 29,
+          "shared_passes": 0
+        }
+      },
+      "ratios": {
+        "Sentinel-1A": {
+          "pairs": 800,
+          "pairs_with_reference_dots": 49,
+          "dots": 266,
+          "dots_reference": 130,
+          "rate_sum": 259.2085,
+          "rate_sum_reference": 111.04,
+          "ratio": 2.3344,
+          "interval_95": [
+            1.5475,
+            3.5162
+          ],
+          "median_days_apart": 0.9951,
+          "by_month": {
+            "2": {
+              "pairs": 249,
+              "pairs_with_reference_dots": 16,
+              "dots": 12,
+              "dots_reference": 23,
+              "rate_sum": 12.0002,
+              "rate_sum_reference": 21.0032,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 16 pairs, fewer than 30"
+            },
+            "3": {
+              "pairs": 167,
+              "pairs_with_reference_dots": 6,
+              "dots": 25,
+              "dots_reference": 10,
+              "rate_sum": 18.0301,
+              "rate_sum_reference": 10.0004,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 6 pairs, fewer than 30"
+            },
+            "4": {
+              "pairs": 252,
+              "pairs_with_reference_dots": 11,
+              "dots": 138,
+              "dots_reference": 36,
+              "rate_sum": 138.1574,
+              "rate_sum_reference": 25.0277,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 11 pairs, fewer than 30"
+            },
+            "5": {
+              "pairs": 82,
+              "pairs_with_reference_dots": 12,
+              "dots": 76,
+              "dots_reference": 50,
+              "rate_sum": 76.0207,
+              "rate_sum_reference": 45.0083,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 12 pairs, fewer than 30"
+            },
+            "6": {
+              "pairs": 4,
+              "pairs_with_reference_dots": 0,
+              "dots": 0,
+              "dots_reference": 0,
+              "rate_sum": 0.0,
+              "rate_sum_reference": 0.0,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 0 pairs, fewer than 30"
+            },
+            "7": {
+              "pairs": 46,
+              "pairs_with_reference_dots": 4,
+              "dots": 15,
+              "dots_reference": 11,
+              "rate_sum": 15.0,
+              "rate_sum_reference": 10.0003,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 4 pairs, fewer than 30"
+            }
+          },
+          "by_length": {
+            "under 75 m": {
+              "pairs": 800,
+              "pairs_with_reference_dots": 33,
+              "dots": 103,
+              "dots_reference": 62,
+              "rate_sum": 97.1008,
+              "rate_sum_reference": 54.5142,
+              "ratio": 1.7812,
+              "interval_95": [
+                1.0278,
+                3.0175
+              ]
+            },
+            "75 to 150 m": {
+              "pairs": 800,
+              "pairs_with_reference_dots": 25,
+              "dots": 87,
+              "dots_reference": 46,
+              "rate_sum": 86.5401,
+              "rate_sum_reference": 36.5205,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 25 pairs, fewer than 30"
+            },
+            "150 m and over": {
+              "pairs": 800,
+              "pairs_with_reference_dots": 14,
+              "dots": 76,
+              "dots_reference": 22,
+              "rate_sum": 75.5676,
+              "rate_sum_reference": 20.0052,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 14 pairs, fewer than 30"
+            }
+          },
+          "by_ice_edge": {
+            "10 km or less": {
+              "pairs": 800,
+              "pairs_with_reference_dots": 17,
+              "dots": 112,
+              "dots_reference": 48,
+              "rate_sum": 112.0953,
+              "rate_sum_reference": 34.5267,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 17 pairs, fewer than 30"
+            },
+            "over 10 km": {
+              "pairs": 800,
+              "pairs_with_reference_dots": 40,
+              "dots": 154,
+              "dots_reference": 82,
+              "rate_sum": 147.1132,
+              "rate_sum_reference": 76.5133,
+              "ratio": 1.9227,
+              "interval_95": [
+                1.1839,
+                3.1274
+              ]
+            }
+          },
+          "by_pass": {
+            "shared with another satellite": {
+              "pairs": 205,
+              "pairs_with_reference_dots": 23,
+              "dots": 215,
+              "dots_reference": 91,
+              "rate_sum": 215.1764,
+              "rate_sum_reference": 74.0269,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 23 pairs, fewer than 30"
+            },
+            "alone": {
+              "pairs": 599,
+              "pairs_with_reference_dots": 26,
+              "dots": 51,
+              "dots_reference": 39,
+              "rate_sum": 44.0321,
+              "rate_sum_reference": 37.0131,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 26 pairs, fewer than 30"
+            }
+          }
+        },
+        "Sentinel-1D": {
+          "pairs": 2289,
+          "pairs_with_reference_dots": 344,
+          "dots": 2852,
+          "dots_reference": 1387,
+          "rate_sum": 2740.5471,
+          "rate_sum_reference": 1284.8676,
+          "ratio": 2.1329,
+          "interval_95": [
+            1.8486,
+            2.4748
+          ],
+          "median_days_apart": 1.0001,
+          "by_month": {
+            "4": {
+              "pairs": 509,
+              "pairs_with_reference_dots": 78,
+              "dots": 446,
+              "dots_reference": 262,
+              "rate_sum": 427.0499,
+              "rate_sum_reference": 232.5306,
+              "ratio": 1.8365,
+              "interval_95": [
+                1.317,
+                2.6192
+              ]
+            },
+            "5": {
+              "pairs": 764,
+              "pairs_with_reference_dots": 131,
+              "dots": 1423,
+              "dots_reference": 592,
+              "rate_sum": 1370.2998,
+              "rate_sum_reference": 566.2096,
+              "ratio": 2.4201,
+              "interval_95": [
+                1.9518,
+                3.0393
+              ]
+            },
+            "6": {
+              "pairs": 275,
+              "pairs_with_reference_dots": 44,
+              "dots": 385,
+              "dots_reference": 179,
+              "rate_sum": 379.0435,
+              "rate_sum_reference": 178.5407,
+              "ratio": 2.123,
+              "interval_95": [
+                1.4978,
+                3.161
+              ]
+            },
+            "7": {
+              "pairs": 431,
+              "pairs_with_reference_dots": 63,
+              "dots": 449,
+              "dots_reference": 287,
+              "rate_sum": 437.117,
+              "rate_sum_reference": 244.0728,
+              "ratio": 1.7909,
+              "interval_95": [
+                1.3157,
+                2.6503
+              ]
+            },
+            "8": {
+              "pairs": 310,
+              "pairs_with_reference_dots": 28,
+              "dots": 149,
+              "dots_reference": 67,
+              "rate_sum": 127.0369,
+              "rate_sum_reference": 63.5139,
+              "ratio": null,
+              "unscaled_because": "Sentinel-1C counted a dot in 28 pairs, fewer than 30"
+            }
+          },
+          "by_length": {
+            "under 75 m": {
+              "pairs": 2289,
+              "pairs_with_reference_dots": 228,
+              "dots": 1043,
+              "dots_reference": 530,
+              "rate_sum": 1005.6958,
+              "rate_sum_reference": 497.1055,
+              "ratio": 2.0231,
+              "interval_95": [
+                1.7157,
+                2.4437
+              ]
+            },
+            "75 to 150 m": {
+              "pairs": 2289,
+              "pairs_with_reference_dots": 204,
+              "dots": 924,
+              "dots_reference": 460,
+              "rate_sum": 885.6745,
+              "rate_sum_reference": 424.13,
+              "ratio": 2.0882,
+              "interval_95": [
+                1.7666,
+                2.489
+              ]
+            },
+            "150 m and over": {
+              "pairs": 2289,
+              "pairs_with_reference_dots": 174,
+              "dots": 885,
+              "dots_reference": 397,
+              "rate_sum": 849.1768,
+              "rate_sum_reference": 363.6322,
+              "ratio": 2.3353,
+              "interval_95": [
+                1.8959,
+                2.8699
+              ]
+            }
+          },
+          "by_ice_edge": {
+            "10 km or less": {
+              "pairs": 2289,
+              "pairs_with_reference_dots": 168,
+              "dots": 1274,
+              "dots_reference": 605,
+              "rate_sum": 1224.6916,
+              "rate_sum_reference": 576.177,
+              "ratio": 2.1255,
+              "interval_95": [
+                1.7484,
+                2.6111
+              ]
+            },
+            "over 10 km": {
+              "pairs": 2289,
+              "pairs_with_reference_dots": 266,
+              "dots": 1578,
+              "dots_reference": 782,
+              "rate_sum": 1515.8556,
+              "rate_sum_reference": 708.6906,
+              "ratio": 2.139,
+              "interval_95": [
+                1.826,
+                2.5475
+              ]
+            }
+          },
+          "by_pass": {
+            "shared with another satellite": {
+              "pairs": 1139,
+              "pairs_with_reference_dots": 161,
+              "dots": 1760,
+              "dots_reference": 694,
+              "rate_sum": 1705.2106,
+              "rate_sum_reference": 653.6853,
+              "ratio": 2.6086,
+              "interval_95": [
+                2.1361,
+                3.2556
+              ]
+            },
+            "alone": {
+              "pairs": 1199,
+              "pairs_with_reference_dots": 188,
+              "dots": 1092,
+              "dots_reference": 708,
+              "rate_sum": 1058.3374,
+              "rate_sum_reference": 644.1872,
+              "ratio": 1.6429,
+              "interval_95": [
+                1.378,
+                1.9966
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "rescored": {
+    "score_year": 2026,
+    "procedure": "shrunk_persistence",
+    "divisors": {
+      "Sentinel-1A": 2.3344,
+      "Sentinel-1C": 1.0,
+      "Sentinel-1D": 2.1329,
+      "none": 1.0
+    },
+    "settings_chosen": {
+      "weight": 0.4709389727074108
+    },
+    "unscaled": {
+      "all_rows": {
+        "rows": 10645,
+        "model": {
+          "mae": 0.8754,
+          "rmse": 3.1861,
+          "poisson_deviance": 1.6822
+        },
+        "persistence": {
+          "mae": 0.6406,
+          "rmse": 2.7347,
+          "poisson_deviance": 2.1898
+        },
+        "climatology": {
+          "mae": 1.2367,
+          "rmse": 4.7993,
+          "poisson_deviance": 2.4931
+        },
+        "zero": {
+          "mae": 0.6478,
+          "rmse": 3.1379,
+          "poisson_deviance": 7.3407
+        },
+        "skill_vs_persistence": {
+          "mae": -0.3665,
+          "rmse": -0.1651,
+          "poisson_deviance": 0.2318
+        },
+        "skill_vs_climatology": {
+          "mae": 0.2922,
+          "rmse": 0.3361,
+          "poisson_deviance": 0.3253
+        },
+        "skill_vs_zero": {
+          "mae": -0.3512,
+          "rmse": -0.0153,
+          "poisson_deviance": 0.7708
+        },
+        "lowest": {
+          "mae": "persistence",
+          "rmse": "persistence",
+          "poisson_deviance": "model"
+        }
+      },
+      "active_cells": {
+        "rows": 4675,
+        "model": {
+          "mae": 1.7237,
+          "rmse": 4.5611,
+          "poisson_deviance": 3.111
+        },
+        "persistence": {
+          "mae": 1.1851,
+          "rmse": 3.8112,
+          "poisson_deviance": 3.8797
+        },
+        "climatology": {
+          "mae": 2.5133,
+          "rmse": 6.9572,
+          "poisson_deviance": 4.8695
+        },
+        "zero": {
+          "mae": 1.2257,
+          "rmse": 4.3504,
+          "poisson_deviance": 13.9968
+        },
+        "skill_vs_persistence": {
+          "mae": -0.4545,
+          "rmse": -0.1968,
+          "poisson_deviance": 0.1981
+        },
+        "skill_vs_climatology": {
+          "mae": 0.3142,
+          "rmse": 0.3444,
+          "poisson_deviance": 0.3611
+        },
+        "skill_vs_zero": {
+          "mae": -0.4063,
+          "rmse": -0.0484,
+          "poisson_deviance": 0.7777
+        },
+        "lowest": {
+          "mae": "persistence",
+          "rmse": "persistence",
+          "poisson_deviance": "model"
+        }
+      }
+    },
+    "rescaled": {
+      "all_rows": {
+        "rows": 10645,
+        "model": {
+          "mae": 0.7357,
+          "rmse": 2.6912,
+          "poisson_deviance": 1.3344
+        },
+        "persistence": {
+          "mae": 0.4185,
+          "rmse": 1.692,
+          "poisson_deviance": 1.3162
+        },
+        "climatology": {
+          "mae": 1.1351,
+          "rmse": 4.5886,
+          "poisson_deviance": 2.1108
+        },
+        "zero": {
+          "mae": 0.3971,
+          "rmse": 1.9072,
+          "poisson_deviance": 4.1209
+        },
+        "skill_vs_persistence": {
+          "mae": -0.758,
+          "rmse": -0.5905,
+          "poisson_deviance": -0.0138
+        },
+        "skill_vs_climatology": {
+          "mae": 0.3519,
+          "rmse": 0.4135,
+          "poisson_deviance": 0.3678
+        },
+        "skill_vs_zero": {
+          "mae": -0.8525,
+          "rmse": -0.4111,
+          "poisson_deviance": 0.6762
+        },
+        "lowest": {
+          "mae": "zero",
+          "rmse": "persistence",
+          "poisson_deviance": "persistence"
+        }
+      },
+      "active_cells": {
+        "rows": 4675,
+        "model": {
+          "mae": 1.4643,
+          "rmse": 3.848,
+          "poisson_deviance": 2.5421
+        },
+        "persistence": {
+          "mae": 0.7635,
+          "rmse": 2.2699,
+          "poisson_deviance": 2.3178
+        },
+        "climatology": {
+          "mae": 2.3266,
+          "rmse": 6.6391,
+          "poisson_deviance": 4.2134
+        },
+        "zero": {
+          "mae": 0.7422,
+          "rmse": 2.5637,
+          "poisson_deviance": 7.7244
+        },
+        "skill_vs_persistence": {
+          "mae": -0.918,
+          "rmse": -0.6952,
+          "poisson_deviance": -0.0968
+        },
+        "skill_vs_climatology": {
+          "mae": 0.3706,
+          "rmse": 0.4204,
+          "poisson_deviance": 0.3967
+        },
+        "skill_vs_zero": {
+          "mae": -0.9729,
+          "rmse": -0.5009,
+          "poisson_deviance": 0.6709
+        },
+        "lowest": {
+          "mae": "zero",
+          "rmse": "persistence",
+          "poisson_deviance": "persistence"
+        }
+      }
+    }
+  }
+}

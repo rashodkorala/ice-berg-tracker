@@ -1,0 +1,55 @@
+# Lints and tests the Python under ml/ on every pull request that touches it, and on main
+# after a merge. The tests need no login, no network and no fetched data: they run on the
+# two small mosaics committed in ml/tests/fixtures.
+
+name: ML checks
+
+on:
+  pull_request:
+    paths:
+      - "ml/**"
+      - ".github/workflows/ml-checks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ml/**"
+      - ".github/workflows/ml-checks.yml"
+
+concurrency:
+  group: ml-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    # The tests take about a minute. Most of a cold run is the install: ml/ is one
+    # environment for the forecast and the classifier, so it pulls PyTorch too, which the
+    # forecast does not import.
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ml
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          enable-cache: true
+          cache-dependency-glob: ml/uv.lock
+
+      - name: Sync ML Python environment
+        run: uv sync --frozen
+
+      - name: Lint
+        run: uv run --frozen ruff check .
+
+      # Only the forecast and the tests: iceberg_ml/experiments.py and iceberg_ml/train.py
+      # are not in ruff's format yet, and the classifier is its author's to reformat.
+      # Widen this to `.` once they are.
+      - name: Check formatting
+        run: uv run --frozen ruff format --check iceberg_forecast tests
+
+      - name: Test
+        run: uv run --frozen pytest
