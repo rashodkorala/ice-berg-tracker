@@ -1,5 +1,4 @@
-"""Forecast each cell's rate for the week after the table's last week of the year a run was
-trained to score.
+"""Forecast each cell's rate for the week after the table's last week of the year a run scores.
 
     uv run python -m iceberg_forecast.predict [--run <name>] [--out <folder>]
 

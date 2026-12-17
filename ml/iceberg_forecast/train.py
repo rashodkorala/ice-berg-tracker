@@ -1,5 +1,6 @@
-"""Fit the forecast on the years before the year it scores, and score it once on that year
-against the baselines (rules F7, F8).
+"""Fit the forecast on the years before the year it scores, and score it once on that year.
+
+The forecast is scored against the baselines (rules F7, F8).
 
     uv run python -m iceberg_forecast.train [--score-year 2026] [--out <folder>]
 
