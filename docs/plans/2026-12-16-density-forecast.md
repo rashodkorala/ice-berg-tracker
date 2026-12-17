@@ -47,8 +47,10 @@ The server has no files for February 2020, so 2020 runs from March and the windo
 Region: 43°N to 61°N, 66°W to 45°W, without the cells whose south edge is at or north of 57°N and whose west edge is at or east of 55°W.
 That corner is south-west Greenland's coastal ice, which the owner put out of scope.
 The fetch still extracts the whole box; the table leaves the corner's cells out.
-From the improvement round on, the region also leaves out the cells whose west edge is at or west of 61°W and whose south edge is at or south of 49.5°N: the Gulf of St. Lawrence west of Newfoundland and the Scotian Shelf.
+From the improvement round on, the region also leaves out the cells whose west edge is at or west of 61°W and whose south edge is at or south of 49.5°N, which is all water south of 50°N and west of 60°W: the western Gulf of St. Lawrence and the Scotian Shelf west of 60°W.
 Icebergs do not reach that water, it is not Newfoundland and Labrador's coast, and its 2025 and 2026 detections are probably fishing boats.
+That is 84 cells; the region has 592.
+The Gulf east of 60°W, the Strait of Belle Isle, all of Newfoundland's coast and the eastern Scotian Shelf stay in.
 A month is about 500 MB of zips in 2026, so the fetch extracts the region and deletes the zips.
 
 The login is `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD`, taken from the environment and otherwise from the repo-root `.env`, which the fetch reads itself.
@@ -220,13 +222,28 @@ Every choice in this round is made on earlier years, and 2026 is scored once at 
 - One command prints, per fold and as the mean over folds, the row count and MAE, RMSE and Poisson deviance of the candidate, persistence, climatology and zero, and the candidate's skill against each.
 - The metric is the mean over the three folds of RMSE skill against persistence. Higher is better.
 - The gate: the candidate's deviance is below persistence's in every fold, and `ruff` and `pytest` pass.
-- An attempt is kept only when the metric rises by 0.01 or more and RMSE skill rises in at least two of the three folds, with the gate green. Otherwise it is reverted in full.
-- Settings of a kept method are chosen by the same metric on the same folds.
+- An attempt is kept only when the metric rises by 0.01 or more and by at least twice its paired noise, and RMSE skill rises in at least two of the three folds, with the gate green. Otherwise it is reverted in full.
+  The paired noise is the standard deviation of the difference in the metric between the attempt and the method it is compared with, over 2,000 resamples of the scored weeks within each fold, the same resamples for both.
+- A candidate is a whole procedure. Any setting it has (a weight, a threshold, a model setting) is chosen inside each fold from that fold's fitting years only, never from the scored year, so a fold's score is an out-of-sample score of the procedure.
+  Only the choice between procedures is made on the folds, which makes the final fold metric somewhat optimistic; 2026 is the only unbiased check.
+- Every run records the table's digest and a hash of the harness code.
 - The target is a metric of +0.05 or more, positive in at least two folds. The round does not stop before 8 attempts are logged, and it stops when the listed hypotheses and their sensible combinations are used up, whether or not the target is met.
 - Every attempt is one row in `ml/data/forecast/hillclimb/decision.tsv`: id, hypothesis, change, before, after, delta, per-fold values, tests, verdict, note.
 
 Before any attempt, the harness must reproduce the complaint: the second run's method must lose to persistence on RMSE on these folds.
 If it does not, the loss is special to 2026, the round stops there, and that is reported.
+
+### Phase A result
+
+The harness is `python -m iceberg_forecast.folds --candidate <name>`.
+The second run's method, moved to the folds, has RMSE skill against persistence of +0.178 on 2023, -0.012 on 2024 and -0.187 on 2025: a mean of -0.007.
+So the complaint reproduces in the two years after the detector change and not in 2023, and on the mean the model and persistence are level.
+The resampled standard deviation of that mean is 0.052, and 1% of rows carry 74% to 94% of the squared error, which is why the keep rule above asks for twice the paired noise.
+On the mean of the folds all four forecasters are within 4% of each other on RMSE (model 7.17, persistence 7.32, climatology 7.14, zero 7.40), so the round starts from a tie, not from a model that is clearly behind.
+The round goes ahead because the loss is real in the years that look like 2026.
+
+Two paths from later years into the folds are known and accepted: rule F3 finds fixed spots from 2020 to 2025 and drops them in every year, and rule F4's list was built from 2026 detections.
+Both only remove rocks and neither carries a label or a score.
 
 ### Hypotheses, in order
 
@@ -240,7 +257,9 @@ If it does not, the loss is special to 2026, the round stops there, and that is 
 
 ### What ships
 
-The method the round ends on replaces the second run's method in `train` and `predict`, with settings chosen on the three folds and a final fit on 2020 to 2025.
+The method the round ends on replaces the second run's method in `train` and `predict`: the same procedure the folds ran, fitted on 2020 to 2025.
+The choice between procedures is made on the all-detections table only; the runs without ice-edge detections and on the years after the detector change (now 2024 and 2025) use the same procedure and are reported next to the main run.
+`train` takes the year to score, so that scoring 2025 from 2020 to 2024 is a full rehearsal of the command on real data before 2026 is scored.
 If no model beats shrunk persistence on the metric, shrunk persistence ships, and the report says so.
 Rule F7 changes accordingly: settings are picked on the three folds, and nothing computed from 2026 may reach fitting or any choice.
 Rules F1 to F6 and F8 to F11 stand.
