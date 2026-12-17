@@ -1,3 +1,4 @@
+import json
 import math
 
 import numpy as np
@@ -9,15 +10,18 @@ from forecast_data import dense_table
 
 from iceberg_forecast.features import cubes_by_year, feature_names, feature_rows
 from iceberg_forecast.split import SPLIT
-from iceberg_forecast.table import TABLE_SCHEMA
+from iceberg_forecast.table import TABLE_SCHEMA, Variant
 from iceberg_forecast.train import (
     RUNS,
     Settings,
+    TableError,
     find_active_cells,
     fit,
     fit_run,
     read_table,
     scores,
+    table_path,
+    train,
 )
 
 WEEKS = range(10, 16)
@@ -267,3 +271,61 @@ def test_a_table_with_cells_of_the_cut_corner_is_refused(tmp_path):
         read_table(path)
 
     assert "1 rows of cells outside the forecast region" in str(error.value)
+
+
+def write_tables(out_dir, table: pd.DataFrame, with_summary: bool = True) -> None:
+    """The table step's output: both variants' tables, here the same, and its summary."""
+    for variant in Variant:
+        path = table_path(out_dir, variant)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        pq.write_table(pa.Table.from_pandas(table, schema=TABLE_SCHEMA, preserve_index=False), path)
+    if with_summary:
+        summary = {"variants": {variant.value: {"per_year": {}} for variant in Variant}}
+        (out_dir / "table" / "summary.json").write_text(json.dumps(summary))
+
+
+def test_train_without_the_tables_summary_stops_naming_it_and_the_table_step(tmp_path):
+    write_tables(tmp_path, random_table(10), with_summary=False)
+    metrics = tmp_path / "metrics.json"
+
+    with pytest.raises(SystemExit) as error:
+        train(tmp_path, metrics)
+
+    assert str(tmp_path / "table" / "summary.json") in str(error.value)
+    assert "python -m iceberg_forecast.table" in str(error.value)
+    assert not metrics.exists()
+
+
+def test_a_year_the_split_needs_missing_from_the_table_stops_train_naming_file_and_year(
+    tmp_path,
+):
+    table = random_table(11)
+    write_tables(tmp_path, table[table["iso_year"] != 2021])
+    metrics = tmp_path / "metrics.json"
+
+    with pytest.raises(SystemExit) as error:
+        train(tmp_path, metrics)
+
+    message = str(error.value)
+    assert str(table_path(tmp_path, Variant.ALL_DETECTIONS)) in message
+    assert "no row of 2021" in message
+    assert "python -m iceberg_forecast.fetch --years 2021 --months 2-8" in message
+    assert not metrics.exists()
+    assert not (tmp_path / "models").exists()
+
+
+@pytest.mark.parametrize(
+    ("years", "stage"),
+    [((2026,), "score"), ((2025,), "pick settings on"), (tuple(range(2020, 2025)), "train on")],
+)
+def test_a_stage_whose_years_have_no_rate_stops_the_run_naming_the_years(years, stage):
+    table = random_table(12)
+    blank = table["iso_year"].isin(years)
+    table.loc[blank, "rate"] = np.nan
+    table.loc[blank, ["looks", "dots"]] = 0
+
+    with pytest.raises(TableError) as error:
+        fitted(table)
+
+    assert f"no row to {stage}" in str(error.value)
+    assert f"no cell-week of {', '.join(map(str, years))} has" in str(error.value)

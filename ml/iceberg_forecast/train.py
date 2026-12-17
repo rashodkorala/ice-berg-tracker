@@ -88,6 +88,10 @@ SCORES: dict[str, Callable[[pd.Series, pd.Series], float]] = {
 }
 
 
+class TableError(ValueError):
+    """The table lacks a year a run needs, or has no rows for one of a run's stages."""
+
+
 @dataclass(frozen=True)
 class Run:
     name: str
@@ -151,11 +155,20 @@ def fit_run(
     """
     split = run.split
     cubes = cubes_by_year(table)
+    absent = [year for year in (*split.known_years, split.score_year) if year not in cubes]
+    if absent:
+        raise TableError(
+            f"the table has no row of {_years(absent)}, which run {run.name} needs. Fetch "
+            f"{_years(absent)} with python -m iceberg_forecast.fetch --years "
+            f"{_years_argument(absent)} --months 2-8, then run python -m iceberg_forecast.table"
+        )
     features = feature_names(with_icedist)
 
     picking = feature_rows(cubes, split.known_years, climatology_years=split.train_years)
     train = picking[picking["iso_year"].isin(split.train_years) & picking["label"].notna()]
     select = _scorable(picking[picking["iso_year"] == split.select_year])
+    _require_rows(train, run, "train on", split.train_years, "a rate the week after")
+    _require_rows(select, run, "pick settings on", (split.select_year,), _RATE_BOTH_WEEKS)
     selection_deviance: dict[Settings, float] = {}
     for settings in grid:
         forecast = fit(train, features, settings).predict(select)
@@ -170,6 +183,7 @@ def fit_run(
     model = fit(refit, features, chosen)
 
     scored = _scorable(scoring[scoring["iso_year"] == split.score_year]).copy()
+    _require_rows(scored, run, "score", (split.score_year,), _RATE_BOTH_WEEKS)
     others = [cubes[year] for year in split.known_years if year in cubes]
     region = region_climatology(cubes[split.score_year], others)
     week_index = scored["iso_week"].to_numpy() - cubes[split.score_year].first_week
@@ -196,6 +210,30 @@ def fit_run(
         select_rows=len(select),
         refit_rows=len(refit),
     )
+
+
+_RATE_BOTH_WEEKS = "a rate both that week and the week after"
+
+
+def _require_rows(
+    rows: pd.DataFrame, run: Run, stage: str, years: Sequence[int], need: str
+) -> None:
+    if rows.empty:
+        raise TableError(
+            f"run {run.name} has no row to {stage}: no cell-week of {_years(years)} has "
+            f"{need}. Run python -m iceberg_forecast.table again, and fetch {_years(years)} "
+            "again if its extracted months hold no frame over the region"
+        )
+
+
+def _years(years: Sequence[int]) -> str:
+    return ", ".join(str(year) for year in years)
+
+
+def _years_argument(years: Sequence[int]) -> str:
+    """The fetch's `--years` value that covers `years`; the fetch skips months it has."""
+    first, last = min(years), max(years)
+    return str(first) if first == last else f"{first}-{last}"
 
 
 def find_active_cells(table: pd.DataFrame) -> set[str]:
@@ -296,12 +334,32 @@ def table_path(out_dir: Path, variant: Variant) -> Path:
     return out_dir / "table" / f"cell_weeks_{variant}.parquet"
 
 
+def read_summary(path: Path) -> dict[str, Any]:
+    """The table's summary, checked where it enters: it must hold a per-year summary of each
+    variant."""
+    try:
+        summary = json.loads(path.read_text())
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SystemExit(
+            f"Cannot read {path}: {exc}. Run python -m iceberg_forecast.table first"
+        ) from exc
+    variants = summary.get("variants") if isinstance(summary, dict) else None
+    if not isinstance(variants, dict) or any(
+        "per_year" not in variants.get(variant, {}) for variant in Variant
+    ):
+        raise SystemExit(
+            f"{path} has no per-year summary of each variant. "
+            "Run python -m iceberg_forecast.table again"
+        )
+    return summary
+
+
 def train(out_dir: Path, metrics_path: Path) -> dict[str, Any]:
     started = time.monotonic()
     tables = {variant: read_table(table_path(out_dir, variant)) for variant in Variant}
+    summary = read_summary(out_dir / "table" / "summary.json")
     active = find_active_cells(tables[Variant.ALL_DETECTIONS])
     with_icedist = all(icedist_available(table) for table in tables.values())
-    summary = json.loads((out_dir / "table" / "summary.json").read_text())
 
     metrics: dict[str, Any] = {
         "spec": "docs/plans/2026-12-16-density-forecast.md",
@@ -321,9 +379,25 @@ def train(out_dir: Path, metrics_path: Path) -> dict[str, Any]:
         },
         "table": {key: value for key, value in summary.items() if key != "variants"},
     }
-    (out_dir / "models").mkdir(parents=True, exist_ok=True)
+    # Every run is fitted before any file is written, so a run that stops leaves the models
+    # and metrics of the last complete training in place.
+    fitted_runs: list[FittedRun] = []
     for run in RUNS:
-        fitted = fit_run(tables[run.variant], run, active, with_icedist)
+        try:
+            fitted_runs.append(fit_run(tables[run.variant], run, active, with_icedist))
+        except TableError as exc:
+            raise SystemExit(f"{table_path(out_dir, run.variant)}: {exc}") from exc
+        logger.info(
+            "%s: picked %s, %d scored rows, %.0f s",
+            run.name,
+            fitted_runs[-1].chosen,
+            len(fitted_runs[-1].scored),
+            time.monotonic() - started,
+        )
+
+    (out_dir / "models").mkdir(parents=True, exist_ok=True)
+    for fitted in fitted_runs:
+        run = fitted.run
         metrics["runs"][run.name] = run_metrics(fitted)
         joblib.dump(
             {
@@ -335,13 +409,6 @@ def train(out_dir: Path, metrics_path: Path) -> dict[str, Any]:
                 "sklearn_version": sklearn.__version__,
             },
             model_path(out_dir, run.name),
-        )
-        logger.info(
-            "%s: picked %s, %d scored rows, %.0f s",
-            run.name,
-            fitted.chosen,
-            len(fitted.scored),
-            time.monotonic() - started,
         )
     metrics_path.parent.mkdir(parents=True, exist_ok=True)
     metrics_path.write_text(json.dumps(metrics, indent=2) + "\n")

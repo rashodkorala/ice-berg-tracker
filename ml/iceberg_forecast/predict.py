@@ -19,6 +19,7 @@ import pandas as pd
 
 from iceberg_forecast.features import cubes_by_year, feature_rows
 from iceberg_forecast.fetch import DEFAULT_OUT
+from iceberg_forecast.model import Model
 from iceberg_forecast.region import CELL_HEIGHT_DEG, CELL_WIDTH_DEG, Week
 from iceberg_forecast.table import Variant
 from iceberg_forecast.train import RUNS, model_path, read_table, table_path
@@ -53,6 +54,32 @@ def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> tuple[Week, pd.Data
     )
 
 
+def load_fitted(path: Path) -> dict[str, Any]:
+    """A run as `train` saved it, checked where it enters."""
+    if not path.exists():
+        raise SystemExit(f"{path} does not exist. Run python -m iceberg_forecast.train first")
+    try:
+        fitted = joblib.load(path)
+    # Unpickling a damaged file can raise nearly any exception, from pickle itself or from the
+    # classes it rebuilds, so any failure of this one call is an unreadable model file.
+    except Exception as exc:
+        raise SystemExit(
+            f"Cannot load {path}: {type(exc).__name__}: {exc}. "
+            "Run python -m iceberg_forecast.train again"
+        ) from exc
+    if not (
+        isinstance(fitted, dict)
+        and isinstance(fitted.get("model"), Model)
+        and fitted.get("variant") in [variant.value for variant in Variant]
+        and isinstance(fitted.get("known_years"), list)
+    ):
+        raise SystemExit(
+            f"{path} is not a model file that train writes. "
+            "Run python -m iceberg_forecast.train again"
+        )
+    return fitted
+
+
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="default: ml/data/forecast")
@@ -68,10 +95,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 def main(argv: Sequence[str] | None = None) -> None:
     args = parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    path = model_path(args.out, args.run)
-    if not path.exists():
-        raise SystemExit(f"{path} does not exist. Run python -m iceberg_forecast.train first")
-    fitted = joblib.load(path)
+    fitted = load_fitted(model_path(args.out, args.run))
     table = read_table(table_path(args.out, Variant(fitted["variant"])))
     week, cells = forecast(table, fitted)
     out_path = args.out / f"forecast_{args.run}_{week}.csv"
