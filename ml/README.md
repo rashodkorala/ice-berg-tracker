@@ -33,3 +33,17 @@ Pass `--variant <name>` to export a variant other than the lowest log loss.
 - `export.py` writes `iceberg_cnn.onnx`, which takes raw decibels with the normalisation inside the graph, and `iceberg_cnn.json`, the model card.
   It fails if ONNX Runtime and PyTorch differ by more than 1e-5 on 20 chips.
 - `synthetic.py` builds a made-up chip; the card records the model's answer for it, and the API test checks the served model gives the same.
+
+## Forecast
+
+`iceberg_forecast/` forecasts iceberg counts per box of ocean off Newfoundland and Labrador, following `docs/plans/2026-12-16-density-forecast.md`.
+
+Fetch the Sentinel-1 IW detections for February to August, 2020 to 2026, with the Copernicus Marine login from the repo-root `.env`:
+
+```bash
+uv run --env-file ../.env python -m iceberg_forecast.fetch --years 2020-2026 --months 2-8
+```
+
+Each month's zips go to a temporary folder and are deleted once `data/forecast/extracted/` holds the month's detections and frames in the region.
+A month whose `.done` file exists is skipped, so a stopped fetch picks up where it left off.
+Fetches for different years can run at the same time.
