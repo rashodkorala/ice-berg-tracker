@@ -257,7 +257,9 @@ SLIVER_FRAME_RINGS = [
 
 
 def shoelace_area(ring: list[tuple[float, float]]) -> float:
-    return abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ring, ring[1:]))) / 2
+    return (
+        abs(sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(ring, ring[1:], strict=False))) / 2
+    )
 
 
 def test_reads_a_frame_with_rings_that_enclose_no_area(tmp_path):
@@ -333,7 +335,9 @@ def test_counter_clockwise_rings_outside_every_outer_ring_are_imaged_area(tmp_pa
 def test_F9_frame_with_a_coordinate_that_is_not_a_number_stops_with_the_file_and_frame(tmp_path):
     ring = box_ring(-52.0, 50.0, -51.0, 51.0)
     ring[1] = (float("nan"), 51.0)
-    path = write_mosaic(tmp_path, "202505080947-202505150938", [], [Frame("20250513_095751", [ring])])
+    path = write_mosaic(
+        tmp_path, "202505080947-202505150938", [], [Frame("20250513_095751", [ring])]
+    )
 
     with pytest.raises(MosaicFormatError) as error:
         read_mosaic(path)
