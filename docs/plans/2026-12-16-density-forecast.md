@@ -1,6 +1,6 @@
 # Iceberg density forecast for Newfoundland and Labrador
 
-Status: building.
+Status: built and verified; improvement round under way.
 Branch: `f/density-forecast`.
 This is option C of `2026-12-10-drift-forecast.md`, scoped to Newfoundland and Labrador by the owner on 2026-12-16.
 
@@ -47,6 +47,8 @@ The server has no files for February 2020, so 2020 runs from March and the windo
 Region: 43°N to 61°N, 66°W to 45°W, without the cells whose south edge is at or north of 57°N and whose west edge is at or east of 55°W.
 That corner is south-west Greenland's coastal ice, which the owner put out of scope.
 The fetch still extracts the whole box; the table leaves the corner's cells out.
+From the improvement round on, the region also leaves out the cells whose west edge is at or west of 61°W and whose south edge is at or south of 49.5°N: the Gulf of St. Lawrence west of Newfoundland and the Scotian Shelf.
+Icebergs do not reach that water, it is not Newfoundland and Labrador's coast, and its 2025 and 2026 detections are probably fishing boats.
 A month is about 500 MB of zips in 2026, so the fetch extracts the region and deletes the zips.
 
 The login is `COPERNICUSMARINE_SERVICE_USERNAME` and `COPERNICUSMARINE_SERVICE_PASSWORD`, taken from the environment and otherwise from the repo-root `.env`, which the fetch reads itself.
@@ -201,6 +203,59 @@ What the check found in the data, none of it acted on in this stage:
 - 2021 is a real near-empty year in the region (1,183 dots): every month is complete and the same files hold 26,866 detections off Greenland.
 
 Open to the owner, as changes of method for a next stage: forecasting the change from this week instead of the level, a blend with persistence, a per-satellite correction, and a filter for the Gulf.
+
+## Improvement round, 2026-12-17
+
+The owner asked for the model to be improved after the second run.
+The complaint: on squared error, the score that fits a forecast of the expected count, the model loses to persistence (skill -0.27 on 2026).
+
+2026 has now been scored twice, so it cannot choose anything.
+Every choice in this round is made on earlier years, and 2026 is scored once at the end, by the lead, for the one method the round ends on.
+
+### The harness
+
+- Three folds, each scoring one year with a model fitted on all earlier years: 2023 from 2020 to 2022, 2024 from 2020 to 2023, 2025 from 2020 to 2024.
+  A climatology value in a fold comes only from that fold's fitting years.
+- The harness refuses any year after 2025, in fitting or in scoring.
+- One command prints, per fold and as the mean over folds, the row count and MAE, RMSE and Poisson deviance of the candidate, persistence, climatology and zero, and the candidate's skill against each.
+- The metric is the mean over the three folds of RMSE skill against persistence. Higher is better.
+- The gate: the candidate's deviance is below persistence's in every fold, and `ruff` and `pytest` pass.
+- An attempt is kept only when the metric rises by 0.01 or more and RMSE skill rises in at least two of the three folds, with the gate green. Otherwise it is reverted in full.
+- Settings of a kept method are chosen by the same metric on the same folds.
+- The target is a metric of +0.05 or more, positive in at least two folds. The round does not stop before 8 attempts are logged, and it stops when the listed hypotheses and their sensible combinations are used up, whether or not the target is met.
+- Every attempt is one row in `ml/data/forecast/hillclimb/decision.tsv`: id, hypothesis, change, before, after, delta, per-fold values, tests, verdict, note.
+
+Before any attempt, the harness must reproduce the complaint: the second run's method must lose to persistence on RMSE on these folds.
+If it does not, the loss is special to 2026, the round stops there, and that is reported.
+
+### Hypotheses, in order
+
+1. Shrunk persistence, `a × persistence + (1 - a) × climatology`, as a forecaster with no model: weekly counts are noisy, so pulling this week's count toward the cell's usual value should cut the big misses.
+   Whatever happens to it as a candidate, it joins the baselines.
+2. A blend of the model with persistence, `w × model + (1 - w) × persistence`: the model's largest errors are far from this week's count.
+3. Forecast the change from this week instead of the level, clipped at zero: most of next week is this week, and the model should spend its capacity on the difference.
+4. Stronger regularisation (larger leaves, an L2 penalty, fewer iterations): 1% of rows carry 86% of the squared error, which is what a few small leaves with extreme values produce under a log link.
+5. Fit on a square-root or log scale with squared error and transform back: the label's long tail dominates the fit.
+6. Fewer features: region-wide means carry the year's level, which differs between detector eras.
+
+### What ships
+
+The method the round ends on replaces the second run's method in `train` and `predict`, with settings chosen on the three folds and a final fit on 2020 to 2025.
+If no model beats shrunk persistence on the metric, shrunk persistence ships, and the report says so.
+Rule F7 changes accordingly: settings are picked on the three folds, and nothing computed from 2026 may reach fitting or any choice.
+Rules F1 to F6 and F8 to F11 stand.
+
+### Absolute error
+
+81% of labels are zero, so the forecast with the lowest absolute error is close to the median, which is zero almost everywhere, and a forecast of the expected count cannot also have the lowest absolute error.
+The report therefore gives a second reading of the same forecast for absolute error: values below a threshold are shown as zero, with the threshold chosen on the three folds by MAE.
+It is reported next to the plain forecast, and it does not count toward the metric.
+
+### Satellites
+
+Sentinel-1D exists only in 2026, so no earlier year can test a correction for it, and it is not part of the round.
+It is a sensitivity run on 2026, made after the 2026 scores and labelled as using 2026 information: each satellite's dots are divided by its ratio to Sentinel-1C, measured on cell-weeks of that year that both imaged in full, and every forecaster is scored again on the rescaled rates.
+It shows whether the satellite mix changes the ranking; it does not change what ships.
 
 ## Layout
 
