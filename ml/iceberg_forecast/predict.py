@@ -1,0 +1,85 @@
+"""Forecast each cell's rate for the week after the last week in the table.
+
+    uv run python -m iceberg_forecast.predict
+
+Writes `ml/data/forecast/forecast_<run>_<year>-W<week>.csv`, one row per cell any week of the
+table imaged, highest forecast first.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any
+
+import joblib
+import pandas as pd
+
+from iceberg_forecast.features import cubes_by_year, feature_rows
+from iceberg_forecast.fetch import DEFAULT_OUT
+from iceberg_forecast.region import CELL_HEIGHT_DEG, CELL_WIDTH_DEG, Week
+from iceberg_forecast.table import Variant
+from iceberg_forecast.train import RUNS, model_path, read_table, table_path
+
+logger = logging.getLogger(__name__)
+
+
+def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> tuple[Week, pd.DataFrame]:
+    """The week after the table's last week, and each cell's forecast `rate` for it.
+
+    `latitude` and `longitude` are the cell's centre. `this_week_rate` is null where the
+    last week did not image the cell. Cells that no week of the table imaged are left out:
+    there is nothing to forecast them from.
+    """
+    last_year = int(table["iso_year"].max())
+    last = Week(last_year, int(table.loc[table["iso_year"] == last_year, "iso_week"].max()))
+    rows = feature_rows(cubes_by_year(table), [last.iso_year], fitted["known_years"])
+    rows = rows[rows["iso_week"] == last.iso_week]
+    imaged = set(table.loc[table["rate"].notna(), "cell"])
+    rows = rows[rows["cell"].isin(imaged)]
+    result = pd.DataFrame(
+        {
+            "cell": rows["cell"],
+            "latitude": rows["cell_lat"] + CELL_HEIGHT_DEG / 2,
+            "longitude": rows["cell_lon"] + CELL_WIDTH_DEG / 2,
+            "forecast_rate": fitted["model"].predict(rows[fitted["features"]]).round(3),
+            "this_week_rate": rows["rate"].round(3),
+        }
+    )
+    return last.plus(1), result.sort_values(
+        ["forecast_rate", "cell"], ascending=[False, True], ignore_index=True
+    )
+
+
+def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="default: ml/data/forecast")
+    parser.add_argument(
+        "--run",
+        choices=[run.name for run in RUNS],
+        default=RUNS[0].name,
+        help=f"which trained run forecasts; default: {RUNS[0].name}",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    args = parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    path = model_path(args.out, args.run)
+    if not path.exists():
+        raise SystemExit(f"{path} does not exist. Run python -m iceberg_forecast.train first")
+    fitted = joblib.load(path)
+    table = read_table(table_path(args.out, Variant(fitted["variant"])))
+    week, cells = forecast(table, fitted)
+    out_path = args.out / f"forecast_{args.run}_{week}.csv"
+    cells.to_csv(out_path, index=False)
+    logger.info("forecast for %s from run %s written to %s", week, args.run, out_path)
+    print(f"Bergs per full look forecast for {week}, highest {min(10, len(cells))} cells:")
+    print(cells.head(10).to_string(index=False))
+
+
+if __name__ == "__main__":
+    main()
