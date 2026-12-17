@@ -70,7 +70,9 @@ A pass is a run of radar frames less than 20 minutes apart.
 `dots` is the detections counted in the cell that week, after dropping ships (F1), repeats within a pass (F2), fixed spots (F3) and listed fixed targets (F4).
 `rate` is `dots / looks`, the bergs seen per full look, and is empty when `looks` is under 0.5: the cell was not imaged, which never means it held no bergs.
 Only weeks whose seven days lie inside the fetched files are kept (F10).
-`cell_weeks_all_detections.parquet` counts every detection, `cell_weeks_no_ice_edge.parquet` leaves out detections 10 km or less from the ice edge, and `summary.json` gives, per year, the weeks used, the totals, what each rule and the corner dropped and the year's era relative to the November 2023 detector change.
+The table stops with an error naming the year and month when a year's fetched months have a month missing between the first and the last, or when a `.done` file names no zip (F11).
+Days the server has no file for inside a fetched month are allowed, and the cell-weeks they leave unimaged have no `rate`.
+`cell_weeks_all_detections.parquet` counts every detection, `cell_weeks_no_ice_edge.parquet` leaves out detections 10 km or less from the ice edge, and `summary.json` gives, per year and over the region only, the weeks used and the weeks with any look, the totals, what each rule dropped, the share of null `ais_km`, each satellite's share of the counted dots, and the year's era relative to the November 2023 detector change.
 
 `train` writes `results/forecast/metrics.json` and each run's fitted model to `data/forecast/models/`.
 The model is scikit-learn's `HistGradientBoostingRegressor` with a Poisson loss, predicting next week's `rate` from this week's and the weeks before, the neighbouring cells, the region and a climatology from other years.
@@ -84,6 +86,33 @@ For the deviance every forecast is floored at 0.01, since a forecast of 0 has in
 A skill below zero means the model did worse than that baseline on that score.
 No one score is the headline: most labels are zero, so the zero forecast's absolute error is close to persistence's while it forecasts nothing.
 It also copies the per-year summary of the table, so a count in one year can be weighed against another.
+
+The second run's scores on 2026, main run, all 12,318 scored rows, lower is better:
+
+| Forecast | MAE | RMSE | Poisson deviance |
+| --- | --- | --- | --- |
+| Model | 0.797 | 3.602 | 1.448 |
+| Persistence | 0.657 | 2.839 | 2.170 |
+| Climatology | 1.161 | 4.583 | 2.423 |
+| Zero | 0.657 | 3.196 | 7.494 |
+
+The model beats climatology on all three scores, and it beats every baseline on Poisson deviance.
+Part of that deviance win is that the model never forecasts near zero.
+It does not beat persistence or the zero forecast on absolute or squared error, in any of the three runs.
+Its skill against persistence is -0.21 on absolute error and -0.27 on squared error.
+The run on the years after the detector change scores about the same as the main run.
+So the pipeline works and is scored honestly, and the model is not yet more useful than "next week equals this week".
+
+Three things in the data limit what the scores can say, and none of them is acted on yet:
+
+- Sentinel-1D first appears on 17 April 2026 and carries 63% of the counted 2026 dots.
+  In the 854 cell-weeks that one full pass of each imaged, 1D reported a mean of 3.86 dots against 1.91 for Sentinel-1C.
+  So a 2026 `rate` depends on which satellite imaged the cell, and 2026 is not the same quantity the model was trained on.
+- The south-western Gulf of St. Lawrence, at or west of 61°W and at or south of 49.5°N, has no dots in 2020 to 2023 and about 2,000 a year in 2025 and 2026.
+  They are probably fishing boats without AIS.
+  They carry 14% of the model's 2026 error, and removing them changes no ranking.
+- 2021 is a real near-empty year in the region, with 1,183 counted dots.
+  Every month of it is complete, and the same files hold 26,866 detections off Greenland.
 
 `predict` writes `data/forecast/forecast_main_<year>-W<week>.csv` for the week after the last week in the table, one row per cell of the region the table ever imaged, highest forecast first.
 `cell` names the cell, `latitude` and `longitude` are its centre, `forecast_rate` is the bergs per full look the model expects next week, and `this_week_rate` is the cell's rate in the table's last week, empty where it was not imaged.
