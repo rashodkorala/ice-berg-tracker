@@ -43,6 +43,17 @@
       "max_iter": 300
     }
   ],
+  "baselines": [
+    "persistence",
+    "climatology",
+    "zero"
+  ],
+  "score_names": [
+    "mae",
+    "rmse",
+    "poisson_deviance"
+  ],
+  "deviance_floor": 0.01,
   "active_cells": {
     "years": [
       2020,
@@ -52,7 +63,7 @@
       2024
     ],
     "min_dots": 20,
-    "cells": 249
+    "cells": 189
   },
   "runs": {
     "main": {
@@ -85,345 +96,683 @@
         "ice_edge_share"
       ],
       "settings_picked": {
-        "learning_rate": 0.1,
+        "learning_rate": 0.05,
         "max_depth": 3,
         "max_iter": 100
       },
-      "selection_mae": [
+      "selection_poisson_deviance": [
         {
           "learning_rate": 0.05,
           "max_depth": 3,
           "max_iter": 100,
-          "mae": 1.9203
+          "poisson_deviance": 2.8739
         },
         {
           "learning_rate": 0.05,
           "max_depth": 3,
           "max_iter": 300,
-          "mae": 2.104
+          "poisson_deviance": 3.3959
         },
         {
           "learning_rate": 0.05,
           "max_depth": 6,
           "max_iter": 100,
-          "mae": 2.1756
+          "poisson_deviance": 2.8797
         },
         {
           "learning_rate": 0.05,
           "max_depth": 6,
           "max_iter": 300,
-          "mae": 2.1104
+          "poisson_deviance": 3.8562
         },
         {
           "learning_rate": 0.1,
           "max_depth": 3,
           "max_iter": 100,
-          "mae": 1.8987
+          "poisson_deviance": 3.2977
         },
         {
           "learning_rate": 0.1,
           "max_depth": 3,
           "max_iter": 300,
-          "mae": 1.9698
+          "poisson_deviance": 3.9405
         },
         {
           "learning_rate": 0.1,
           "max_depth": 6,
           "max_iter": 100,
-          "mae": 3.5476
+          "poisson_deviance": 3.5646
         },
         {
           "learning_rate": 0.1,
           "max_depth": 6,
           "max_iter": 300,
-          "mae": 3.156
+          "poisson_deviance": 4.5327
         }
       ],
+      "forecast_cap": 369.0175,
       "rows": {
-        "train": 56445,
-        "select": 11587,
-        "refit": 69852,
-        "scored": 14628,
-        "scored_active": 6511,
+        "train": 46447,
+        "select": 9379,
+        "refit": 57630,
+        "scored": 12318,
+        "scored_active": 4781,
+        "scored_capped": 0,
         "climatology_from_region": 274
       },
       "scores": {
         "all_rows": {
-          "rows": 14628,
+          "rows": 12318,
           "model": {
-            "mae": 0.9864,
-            "rmse": 4.3336
+            "mae": 0.7969,
+            "rmse": 3.6023,
+            "poisson_deviance": 1.4476
           },
           "persistence": {
-            "mae": 0.9423,
-            "rmse": 4.636
+            "mae": 0.6565,
+            "rmse": 2.8388,
+            "poisson_deviance": 2.1697
           },
           "climatology": {
-            "mae": 1.5194,
-            "rmse": 5.8426
+            "mae": 1.1606,
+            "rmse": 4.5834,
+            "poisson_deviance": 2.4225
           },
-          "skill_vs_persistence": -0.0468,
-          "skill_vs_climatology": 0.3508
+          "zero": {
+            "mae": 0.6567,
+            "rmse": 3.1957,
+            "poisson_deviance": 7.4937
+          },
+          "skill_vs_persistence": {
+            "mae": -0.2139,
+            "rmse": -0.269,
+            "poisson_deviance": 0.3328
+          },
+          "skill_vs_climatology": {
+            "mae": 0.3133,
+            "rmse": 0.2141,
+            "poisson_deviance": 0.4024
+          },
+          "skill_vs_zero": {
+            "mae": -0.2135,
+            "rmse": -0.1273,
+            "poisson_deviance": 0.8068
+          }
         },
         "active_cells": {
-          "rows": 6511,
+          "rows": 4781,
           "model": {
-            "mae": 1.8147,
-            "rmse": 6.2361
+            "mae": 1.4347,
+            "rmse": 5.1059,
+            "poisson_deviance": 2.5209
           },
           "persistence": {
-            "mae": 1.7351,
-            "rmse": 6.6159
+            "mae": 1.1934,
+            "rmse": 3.8308,
+            "poisson_deviance": 3.8616
           },
           "climatology": {
-            "mae": 3.0119,
-            "rmse": 8.4777
+            "mae": 2.4902,
+            "rmse": 6.903,
+            "poisson_deviance": 4.8143
           },
-          "skill_vs_persistence": -0.0459,
-          "skill_vs_climatology": 0.3975
+          "zero": {
+            "mae": 1.2352,
+            "rmse": 4.3669,
+            "poisson_deviance": 14.1198
+          },
+          "skill_vs_persistence": {
+            "mae": -0.2022,
+            "rmse": -0.3329,
+            "poisson_deviance": 0.3472
+          },
+          "skill_vs_climatology": {
+            "mae": 0.4238,
+            "rmse": 0.2603,
+            "poisson_deviance": 0.4764
+          },
+          "skill_vs_zero": {
+            "mae": -0.1615,
+            "rmse": -0.1692,
+            "poisson_deviance": 0.8215
+          }
         }
       },
       "scores_by_month": {
         "all_rows": {
           "2": {
-            "rows": 1542,
+            "rows": 1302,
             "model": {
-              "mae": 0.3045,
-              "rmse": 1.2678
+              "mae": 0.1263,
+              "rmse": 0.3488,
+              "poisson_deviance": 0.3566
             },
             "persistence": {
-              "mae": 0.2733,
-              "rmse": 1.4379
+              "mae": 0.102,
+              "rmse": 0.4247,
+              "poisson_deviance": 0.5112
             },
             "climatology": {
-              "mae": 0.7306,
-              "rmse": 2.256
+              "mae": 0.5358,
+              "rmse": 1.7862,
+              "poisson_deviance": 1.219
             },
-            "skill_vs_persistence": -0.1142,
-            "skill_vs_climatology": 0.5832
+            "zero": {
+              "mae": 0.0696,
+              "rmse": 0.3645,
+              "poisson_deviance": 0.5646
+            },
+            "skill_vs_persistence": {
+              "mae": -0.2381,
+              "rmse": 0.1787,
+              "poisson_deviance": 0.3024
+            },
+            "skill_vs_climatology": {
+              "mae": 0.7643,
+              "rmse": 0.8047,
+              "poisson_deviance": 0.7074
+            },
+            "skill_vs_zero": {
+              "mae": -0.8136,
+              "rmse": 0.0431,
+              "poisson_deviance": 0.3684
+            }
           },
           "3": {
-            "rows": 1694,
+            "rows": 1374,
             "model": {
-              "mae": 0.7405,
-              "rmse": 3.5841
+              "mae": 0.1442,
+              "rmse": 0.3796,
+              "poisson_deviance": 0.4571
             },
             "persistence": {
-              "mae": 0.675,
-              "rmse": 3.7925
+              "mae": 0.127,
+              "rmse": 0.5457,
+              "poisson_deviance": 0.6617
             },
             "climatology": {
-              "mae": 1.2053,
-              "rmse": 3.9366
+              "mae": 0.639,
+              "rmse": 1.852,
+              "poisson_deviance": 1.5557
             },
-            "skill_vs_persistence": -0.097,
-            "skill_vs_climatology": 0.3856
+            "zero": {
+              "mae": 0.0731,
+              "rmse": 0.3657,
+              "poisson_deviance": 0.5922
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1353,
+              "rmse": 0.3044,
+              "poisson_deviance": 0.3092
+            },
+            "skill_vs_climatology": {
+              "mae": 0.7743,
+              "rmse": 0.795,
+              "poisson_deviance": 0.7062
+            },
+            "skill_vs_zero": {
+              "mae": -0.9731,
+              "rmse": -0.0378,
+              "poisson_deviance": 0.2281
+            }
           },
           "4": {
-            "rows": 2698,
+            "rows": 2298,
             "model": {
-              "mae": 0.7537,
-              "rmse": 3.927
+              "mae": 0.4336,
+              "rmse": 1.1336,
+              "poisson_deviance": 1.0657
             },
             "persistence": {
-              "mae": 0.8043,
-              "rmse": 4.6196
+              "mae": 0.3928,
+              "rmse": 1.1694,
+              "poisson_deviance": 1.8727
             },
             "climatology": {
-              "mae": 1.405,
-              "rmse": 4.9567
+              "mae": 0.9764,
+              "rmse": 2.7236,
+              "poisson_deviance": 2.2703
             },
-            "skill_vs_persistence": 0.0629,
-            "skill_vs_climatology": 0.4636
+            "zero": {
+              "mae": 0.362,
+              "rmse": 1.2629,
+              "poisson_deviance": 3.4371
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1038,
+              "rmse": 0.0306,
+              "poisson_deviance": 0.4309
+            },
+            "skill_vs_climatology": {
+              "mae": 0.5559,
+              "rmse": 0.5838,
+              "poisson_deviance": 0.5306
+            },
+            "skill_vs_zero": {
+              "mae": -0.1978,
+              "rmse": 0.1024,
+              "poisson_deviance": 0.6899
+            }
           },
           "5": {
-            "rows": 2202,
+            "rows": 1882,
             "model": {
-              "mae": 1.2457,
-              "rmse": 3.6998
+              "mae": 1.1836,
+              "rmse": 3.4985,
+              "poisson_deviance": 2.1017
             },
             "persistence": {
-              "mae": 1.0695,
-              "rmse": 3.2806
+              "mae": 1.0166,
+              "rmse": 3.0362,
+              "poisson_deviance": 3.7825
             },
             "climatology": {
-              "mae": 1.7374,
-              "rmse": 5.9685
+              "mae": 1.1831,
+              "rmse": 3.4756,
+              "poisson_deviance": 2.6416
             },
-            "skill_vs_persistence": -0.1647,
-            "skill_vs_climatology": 0.283
+            "zero": {
+              "mae": 1.1699,
+              "rmse": 3.9001,
+              "poisson_deviance": 13.2525
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1643,
+              "rmse": -0.1523,
+              "poisson_deviance": 0.4444
+            },
+            "skill_vs_climatology": {
+              "mae": -0.0005,
+              "rmse": -0.0066,
+              "poisson_deviance": 0.2044
+            },
+            "skill_vs_zero": {
+              "mae": -0.0118,
+              "rmse": 0.103,
+              "poisson_deviance": 0.8414
+            }
           },
           "6": {
-            "rows": 1945,
+            "rows": 1630,
             "model": {
-              "mae": 2.1198,
-              "rmse": 8.0683
+              "mae": 1.8589,
+              "rmse": 5.6661,
+              "poisson_deviance": 3.1047
             },
             "persistence": {
-              "mae": 2.133,
-              "rmse": 8.8321
+              "mae": 1.5451,
+              "rmse": 5.2245,
+              "poisson_deviance": 4.6849
             },
             "climatology": {
-              "mae": 2.4162,
-              "rmse": 8.0673
+              "mae": 2.1042,
+              "rmse": 6.8659,
+              "poisson_deviance": 4.6773
             },
-            "skill_vs_persistence": 0.0062,
-            "skill_vs_climatology": 0.1227
+            "zero": {
+              "mae": 1.8079,
+              "rmse": 6.5133,
+              "poisson_deviance": 22.6412
+            },
+            "skill_vs_persistence": {
+              "mae": -0.203,
+              "rmse": -0.0845,
+              "poisson_deviance": 0.3373
+            },
+            "skill_vs_climatology": {
+              "mae": 0.1166,
+              "rmse": 0.1747,
+              "poisson_deviance": 0.3362
+            },
+            "skill_vs_zero": {
+              "mae": -0.0282,
+              "rmse": 0.1301,
+              "poisson_deviance": 0.8629
+            }
           },
           "7": {
-            "rows": 2403,
+            "rows": 2008,
             "model": {
-              "mae": 1.2374,
-              "rmse": 4.3663
+              "mae": 1.3022,
+              "rmse": 6.2782,
+              "poisson_deviance": 2.0235
             },
             "persistence": {
-              "mae": 1.1265,
-              "rmse": 4.4783
+              "mae": 0.9334,
+              "rmse": 3.942,
+              "poisson_deviance": 1.9879
             },
             "climatology": {
-              "mae": 2.3986,
-              "rmse": 8.8525
+              "mae": 2.0966,
+              "rmse": 8.0819,
+              "poisson_deviance": 3.4481
             },
-            "skill_vs_persistence": -0.0984,
-            "skill_vs_climatology": 0.4841
+            "zero": {
+              "mae": 0.7386,
+              "rmse": 3.3053,
+              "poisson_deviance": 8.4223
+            },
+            "skill_vs_persistence": {
+              "mae": -0.3952,
+              "rmse": -0.5926,
+              "poisson_deviance": -0.0179
+            },
+            "skill_vs_climatology": {
+              "mae": 0.3789,
+              "rmse": 0.2232,
+              "poisson_deviance": 0.4131
+            },
+            "skill_vs_zero": {
+              "mae": -0.7631,
+              "rmse": -0.8994,
+              "poisson_deviance": 0.7597
+            }
           },
           "8": {
-            "rows": 2144,
+            "rows": 1824,
             "model": {
-              "mae": 0.3877,
-              "rmse": 1.7141
+              "mae": 0.3207,
+              "rmse": 1.054,
+              "poisson_deviance": 0.664
             },
             "persistence": {
-              "mae": 0.3914,
-              "rmse": 1.6233
+              "mae": 0.3127,
+              "rmse": 1.1558,
+              "poisson_deviance": 1.1518
             },
             "climatology": {
-              "mae": 0.4559,
-              "rmse": 1.6176
+              "mae": 0.3346,
+              "rmse": 1.0814,
+              "poisson_deviance": 0.7561
             },
-            "skill_vs_persistence": 0.0095,
-            "skill_vs_climatology": 0.1496
+            "zero": {
+              "mae": 0.2383,
+              "rmse": 1.0627,
+              "poisson_deviance": 2.2489
+            },
+            "skill_vs_persistence": {
+              "mae": -0.0255,
+              "rmse": 0.0882,
+              "poisson_deviance": 0.4235
+            },
+            "skill_vs_climatology": {
+              "mae": 0.0414,
+              "rmse": 0.0253,
+              "poisson_deviance": 0.1218
+            },
+            "skill_vs_zero": {
+              "mae": -0.3455,
+              "rmse": 0.0082,
+              "poisson_deviance": 0.7047
+            }
           }
         },
         "active_cells": {
           "2": {
-            "rows": 690,
+            "rows": 510,
             "model": {
-              "mae": 0.5543,
-              "rmse": 1.873
+              "mae": 0.2046,
+              "rmse": 0.4712,
+              "poisson_deviance": 0.5583
             },
             "persistence": {
-              "mae": 0.5324,
-              "rmse": 2.123
+              "mae": 0.1856,
+              "rmse": 0.593,
+              "poisson_deviance": 0.8589
             },
             "climatology": {
-              "mae": 1.42,
-              "rmse": 3.3411
+              "mae": 1.1469,
+              "rmse": 2.8177,
+              "poisson_deviance": 2.437
             },
-            "skill_vs_persistence": -0.0411,
-            "skill_vs_climatology": 0.6096
+            "zero": {
+              "mae": 0.1273,
+              "rmse": 0.4983,
+              "poisson_deviance": 1.0216
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1024,
+              "rmse": 0.2054,
+              "poisson_deviance": 0.35
+            },
+            "skill_vs_climatology": {
+              "mae": 0.8216,
+              "rmse": 0.8328,
+              "poisson_deviance": 0.7709
+            },
+            "skill_vs_zero": {
+              "mae": -0.6071,
+              "rmse": 0.0544,
+              "poisson_deviance": 0.4535
+            }
           },
           "3": {
-            "rows": 737,
+            "rows": 497,
             "model": {
-              "mae": 1.5092,
-              "rmse": 5.4117
+              "mae": 0.1727,
+              "rmse": 0.3924,
+              "poisson_deviance": 0.491
             },
             "persistence": {
-              "mae": 1.3889,
-              "rmse": 5.7209
+              "mae": 0.1254,
+              "rmse": 0.5907,
+              "poisson_deviance": 0.6388
             },
             "climatology": {
-              "mae": 2.3851,
-              "rmse": 5.9237
+              "mae": 1.3984,
+              "rmse": 3.0139,
+              "poisson_deviance": 2.9779
             },
-            "skill_vs_persistence": -0.0866,
-            "skill_vs_climatology": 0.3672
+            "zero": {
+              "mae": 0.0667,
+              "rmse": 0.3594,
+              "poisson_deviance": 0.55
+            },
+            "skill_vs_persistence": {
+              "mae": -0.3775,
+              "rmse": 0.3357,
+              "poisson_deviance": 0.2315
+            },
+            "skill_vs_climatology": {
+              "mae": 0.8765,
+              "rmse": 0.8698,
+              "poisson_deviance": 0.8351
+            },
+            "skill_vs_zero": {
+              "mae": -1.5879,
+              "rmse": -0.092,
+              "poisson_deviance": 0.1074
+            }
           },
           "4": {
-            "rows": 1158,
+            "rows": 858,
             "model": {
-              "mae": 1.4624,
-              "rmse": 5.9457
+              "mae": 0.728,
+              "rmse": 1.5972,
+              "poisson_deviance": 1.6727
             },
             "persistence": {
-              "mae": 1.5828,
-              "rmse": 7.0041
+              "mae": 0.6683,
+              "rmse": 1.6644,
+              "poisson_deviance": 3.2407
             },
             "climatology": {
-              "mae": 2.9617,
-              "rmse": 7.5068
+              "mae": 2.2301,
+              "rmse": 4.3274,
+              "poisson_deviance": 4.4452
             },
-            "skill_vs_persistence": 0.0761,
-            "skill_vs_climatology": 0.5062
+            "zero": {
+              "mae": 0.6548,
+              "rmse": 1.8098,
+              "poisson_deviance": 6.3607
+            },
+            "skill_vs_persistence": {
+              "mae": -0.0893,
+              "rmse": 0.0404,
+              "poisson_deviance": 0.4838
+            },
+            "skill_vs_climatology": {
+              "mae": 0.6736,
+              "rmse": 0.6309,
+              "poisson_deviance": 0.6237
+            },
+            "skill_vs_zero": {
+              "mae": -0.1117,
+              "rmse": 0.1175,
+              "poisson_deviance": 0.737
+            }
           },
           "5": {
-            "rows": 979,
+            "rows": 739,
             "model": {
-              "mae": 2.2699,
-              "rmse": 5.2088
+              "mae": 2.2049,
+              "rmse": 4.9133,
+              "poisson_deviance": 3.8795
             },
             "persistence": {
-              "mae": 1.8858,
-              "rmse": 4.5065
+              "mae": 1.9524,
+              "rmse": 4.3061,
+              "poisson_deviance": 7.7122
             },
             "climatology": {
-              "mae": 3.4737,
-              "rmse": 8.7536
+              "mae": 2.4726,
+              "rmse": 5.1228,
+              "poisson_deviance": 4.7383
             },
-            "skill_vs_persistence": -0.2037,
-            "skill_vs_climatology": 0.3465
+            "zero": {
+              "mae": 2.3756,
+              "rmse": 5.6674,
+              "poisson_deviance": 27.2051
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1293,
+              "rmse": -0.141,
+              "poisson_deviance": 0.497
+            },
+            "skill_vs_climatology": {
+              "mae": 0.1083,
+              "rmse": 0.0409,
+              "poisson_deviance": 0.1813
+            },
+            "skill_vs_zero": {
+              "mae": 0.0718,
+              "rmse": 0.1331,
+              "poisson_deviance": 0.8574
+            }
           },
           "6": {
-            "rows": 912,
+            "rows": 677,
             "model": {
-              "mae": 3.7966,
-              "rmse": 11.3866
+              "mae": 3.2602,
+              "rmse": 7.3276,
+              "poisson_deviance": 5.5165
             },
             "persistence": {
-              "mae": 3.853,
-              "rmse": 12.4579
+              "mae": 2.7885,
+              "rmse": 7.1201,
+              "poisson_deviance": 8.1547
             },
             "climatology": {
-              "mae": 4.5043,
-              "rmse": 11.2685
+              "mae": 4.2038,
+              "rmse": 9.8789,
+              "poisson_deviance": 9.2554
             },
-            "skill_vs_persistence": 0.0146,
-            "skill_vs_climatology": 0.1571
+            "zero": {
+              "mae": 3.263,
+              "rmse": 8.7928,
+              "poisson_deviance": 40.7829
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1692,
+              "rmse": -0.0291,
+              "poisson_deviance": 0.3235
+            },
+            "skill_vs_climatology": {
+              "mae": 0.2245,
+              "rmse": 0.2583,
+              "poisson_deviance": 0.404
+            },
+            "skill_vs_zero": {
+              "mae": 0.0009,
+              "rmse": 0.1666,
+              "poisson_deviance": 0.8647
+            }
           },
           "7": {
-            "rows": 1107,
+            "rows": 812,
             "model": {
-              "mae": 2.1087,
-              "rmse": 5.8712
+              "mae": 2.3305,
+              "rmse": 9.1221,
+              "poisson_deviance": 3.5718
             },
             "persistence": {
-              "mae": 1.9166,
-              "rmse": 5.6631
+              "mae": 1.6247,
+              "rmse": 4.7856,
+              "poisson_deviance": 3.3918
             },
             "climatology": {
-              "mae": 4.656,
-              "rmse": 12.5269
+              "mae": 4.4592,
+              "rmse": 11.983,
+              "poisson_deviance": 7.267
             },
-            "skill_vs_persistence": -0.1002,
-            "skill_vs_climatology": 0.5471
+            "zero": {
+              "mae": 1.2727,
+              "rmse": 3.7494,
+              "poisson_deviance": 14.0555
+            },
+            "skill_vs_persistence": {
+              "mae": -0.4344,
+              "rmse": -0.9062,
+              "poisson_deviance": -0.0531
+            },
+            "skill_vs_climatology": {
+              "mae": 0.4774,
+              "rmse": 0.2387,
+              "poisson_deviance": 0.5085
+            },
+            "skill_vs_zero": {
+              "mae": -0.8311,
+              "rmse": -1.4329,
+              "poisson_deviance": 0.7459
+            }
           },
           "8": {
-            "rows": 928,
+            "rows": 688,
             "model": {
-              "mae": 0.6552,
-              "rmse": 2.3897
+              "mae": 0.459,
+              "rmse": 0.8553,
+              "poisson_deviance": 0.8522
             },
             "persistence": {
-              "mae": 0.6376,
-              "rmse": 2.0814
+              "mae": 0.4729,
+              "rmse": 1.0854,
+              "poisson_deviance": 1.3835
             },
             "climatology": {
-              "mae": 0.8409,
-              "rmse": 2.2277
+              "mae": 0.6077,
+              "rmse": 1.2825,
+              "poisson_deviance": 1.1805
             },
-            "skill_vs_persistence": -0.0276,
-            "skill_vs_climatology": 0.2208
+            "zero": {
+              "mae": 0.3598,
+              "rmse": 0.9931,
+              "poisson_deviance": 3.0918
+            },
+            "skill_vs_persistence": {
+              "mae": 0.0295,
+              "rmse": 0.212,
+              "poisson_deviance": 0.384
+            },
+            "skill_vs_climatology": {
+              "mae": 0.2447,
+              "rmse": 0.3331,
+              "poisson_deviance": 0.2781
+            },
+            "skill_vs_zero": {
+              "mae": -0.2757,
+              "rmse": 0.1388,
+              "poisson_deviance": 0.7244
+            }
           }
         }
       }
@@ -459,344 +808,682 @@
       ],
       "settings_picked": {
         "learning_rate": 0.05,
-        "max_depth": 6,
+        "max_depth": 3,
         "max_iter": 300
       },
-      "selection_mae": [
+      "selection_poisson_deviance": [
         {
           "learning_rate": 0.05,
           "max_depth": 3,
           "max_iter": 100,
-          "mae": 1.359
+          "poisson_deviance": 1.7631
         },
         {
           "learning_rate": 0.05,
           "max_depth": 3,
           "max_iter": 300,
-          "mae": 1.5428
+          "poisson_deviance": 1.7629
         },
         {
           "learning_rate": 0.05,
           "max_depth": 6,
           "max_iter": 100,
-          "mae": 1.2056
+          "poisson_deviance": 2.0522
         },
         {
           "learning_rate": 0.05,
           "max_depth": 6,
           "max_iter": 300,
-          "mae": 1.0979
+          "poisson_deviance": 2.3806
         },
         {
           "learning_rate": 0.1,
           "max_depth": 3,
           "max_iter": 100,
-          "mae": 1.3719
+          "poisson_deviance": 1.7654
         },
         {
           "learning_rate": 0.1,
           "max_depth": 3,
           "max_iter": 300,
-          "mae": 1.5988
+          "poisson_deviance": 1.8616
         },
         {
           "learning_rate": 0.1,
           "max_depth": 6,
           "max_iter": 100,
-          "mae": 1.5173
+          "poisson_deviance": 2.3999
         },
         {
           "learning_rate": 0.1,
           "max_depth": 6,
           "max_iter": 300,
-          "mae": 1.1888
+          "poisson_deviance": 2.7193
         }
       ],
+      "forecast_cap": 217.6512,
       "rows": {
-        "train": 56445,
-        "select": 11587,
-        "refit": 69852,
-        "scored": 14628,
-        "scored_active": 6511,
+        "train": 46447,
+        "select": 9379,
+        "refit": 57630,
+        "scored": 12318,
+        "scored_active": 4781,
+        "scored_capped": 0,
         "climatology_from_region": 274
       },
       "scores": {
         "all_rows": {
-          "rows": 14628,
+          "rows": 12318,
           "model": {
-            "mae": 0.6593,
-            "rmse": 4.6527
+            "mae": 0.5344,
+            "rmse": 2.1966,
+            "poisson_deviance": 1.0322
           },
           "persistence": {
-            "mae": 0.6288,
-            "rmse": 2.8658
+            "mae": 0.459,
+            "rmse": 2.1468,
+            "poisson_deviance": 1.605
           },
           "climatology": {
-            "mae": 1.0437,
-            "rmse": 4.1332
+            "mae": 0.7671,
+            "rmse": 3.2889,
+            "poisson_deviance": 1.7163
           },
-          "skill_vs_persistence": -0.0485,
-          "skill_vs_climatology": 0.3683
+          "zero": {
+            "mae": 0.4184,
+            "rmse": 2.2162,
+            "poisson_deviance": 4.5393
+          },
+          "skill_vs_persistence": {
+            "mae": -0.1644,
+            "rmse": -0.0232,
+            "poisson_deviance": 0.3569
+          },
+          "skill_vs_climatology": {
+            "mae": 0.3033,
+            "rmse": 0.3321,
+            "poisson_deviance": 0.3986
+          },
+          "skill_vs_zero": {
+            "mae": -0.2773,
+            "rmse": 0.0089,
+            "poisson_deviance": 0.7726
+          }
         },
         "active_cells": {
-          "rows": 6511,
+          "rows": 4781,
           "model": {
-            "mae": 1.2054,
-            "rmse": 6.8045
+            "mae": 1.0051,
+            "rmse": 3.1732,
+            "poisson_deviance": 1.8449
           },
           "persistence": {
-            "mae": 1.1338,
-            "rmse": 4.0115
+            "mae": 0.8249,
+            "rmse": 2.9535,
+            "poisson_deviance": 2.8263
           },
           "climatology": {
-            "mae": 2.0741,
-            "rmse": 6.0492
+            "mae": 1.6396,
+            "rmse": 5.0475,
+            "poisson_deviance": 3.2407
           },
-          "skill_vs_persistence": -0.0632,
-          "skill_vs_climatology": 0.4188
+          "zero": {
+            "mae": 0.7711,
+            "rmse": 3.0364,
+            "poisson_deviance": 8.3863
+          },
+          "skill_vs_persistence": {
+            "mae": -0.2184,
+            "rmse": -0.0744,
+            "poisson_deviance": 0.3472
+          },
+          "skill_vs_climatology": {
+            "mae": 0.387,
+            "rmse": 0.3713,
+            "poisson_deviance": 0.4307
+          },
+          "skill_vs_zero": {
+            "mae": -0.3035,
+            "rmse": -0.0451,
+            "poisson_deviance": 0.78
+          }
         }
       },
       "scores_by_month": {
         "all_rows": {
           "2": {
-            "rows": 1542,
+            "rows": 1302,
             "model": {
-              "mae": 0.2176,
-              "rmse": 0.8353
+              "mae": 0.0757,
+              "rmse": 0.2375,
+              "poisson_deviance": 0.25
             },
             "persistence": {
-              "mae": 0.1683,
-              "rmse": 0.8905
+              "mae": 0.0649,
+              "rmse": 0.3017,
+              "poisson_deviance": 0.3429
             },
             "climatology": {
-              "mae": 0.3885,
-              "rmse": 1.3056
+              "mae": 0.2283,
+              "rmse": 0.824,
+              "poisson_deviance": 0.5638
             },
-            "skill_vs_persistence": -0.2929,
-            "skill_vs_climatology": 0.4399
+            "zero": {
+              "mae": 0.0393,
+              "rmse": 0.241,
+              "poisson_deviance": 0.3136
+            },
+            "skill_vs_persistence": {
+              "mae": -0.167,
+              "rmse": 0.2129,
+              "poisson_deviance": 0.271
+            },
+            "skill_vs_climatology": {
+              "mae": 0.6684,
+              "rmse": 0.7118,
+              "poisson_deviance": 0.5566
+            },
+            "skill_vs_zero": {
+              "mae": -0.9258,
+              "rmse": 0.0147,
+              "poisson_deviance": 0.2029
+            }
           },
           "3": {
-            "rows": 1694,
+            "rows": 1374,
             "model": {
-              "mae": 0.4921,
-              "rmse": 3.5774
+              "mae": 0.107,
+              "rmse": 0.3235,
+              "poisson_deviance": 0.4021
             },
             "persistence": {
-              "mae": 0.534,
-              "rmse": 3.3158
+              "mae": 0.1013,
+              "rmse": 0.4307,
+              "poisson_deviance": 0.5474
             },
             "climatology": {
-              "mae": 0.6825,
-              "rmse": 2.7303
+              "mae": 0.331,
+              "rmse": 1.1159,
+              "poisson_deviance": 0.9152
             },
-            "skill_vs_persistence": 0.0785,
-            "skill_vs_climatology": 0.279
+            "zero": {
+              "mae": 0.0621,
+              "rmse": 0.3196,
+              "poisson_deviance": 0.4995
+            },
+            "skill_vs_persistence": {
+              "mae": -0.0557,
+              "rmse": 0.2491,
+              "poisson_deviance": 0.2654
+            },
+            "skill_vs_climatology": {
+              "mae": 0.6768,
+              "rmse": 0.7101,
+              "poisson_deviance": 0.5606
+            },
+            "skill_vs_zero": {
+              "mae": -0.7226,
+              "rmse": -0.0121,
+              "poisson_deviance": 0.195
+            }
           },
           "4": {
-            "rows": 2698,
+            "rows": 2298,
             "model": {
-              "mae": 0.5078,
-              "rmse": 1.8815
+              "mae": 0.2959,
+              "rmse": 0.8632,
+              "poisson_deviance": 0.7711
             },
             "persistence": {
-              "mae": 0.5237,
-              "rmse": 2.444
+              "mae": 0.2649,
+              "rmse": 0.8749,
+              "poisson_deviance": 1.273
             },
             "climatology": {
-              "mae": 0.7397,
-              "rmse": 2.4331
+              "mae": 0.4964,
+              "rmse": 1.4484,
+              "poisson_deviance": 1.3139
             },
-            "skill_vs_persistence": 0.0304,
-            "skill_vs_climatology": 0.3135
+            "zero": {
+              "mae": 0.228,
+              "rmse": 0.9601,
+              "poisson_deviance": 2.1143
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1171,
+              "rmse": 0.0133,
+              "poisson_deviance": 0.3942
+            },
+            "skill_vs_climatology": {
+              "mae": 0.4039,
+              "rmse": 0.404,
+              "poisson_deviance": 0.4131
+            },
+            "skill_vs_zero": {
+              "mae": -0.2981,
+              "rmse": 0.1009,
+              "poisson_deviance": 0.6353
+            }
           },
           "5": {
-            "rows": 2202,
+            "rows": 1882,
             "model": {
-              "mae": 0.7327,
-              "rmse": 1.9633
+              "mae": 0.6725,
+              "rmse": 1.841,
+              "poisson_deviance": 1.2787
             },
             "persistence": {
-              "mae": 0.7054,
-              "rmse": 1.8974
+              "mae": 0.6829,
+              "rmse": 1.9068,
+              "poisson_deviance": 2.3545
             },
             "climatology": {
-              "mae": 1.0484,
-              "rmse": 3.5548
+              "mae": 0.6762,
+              "rmse": 1.9541,
+              "poisson_deviance": 1.6511
             },
-            "skill_vs_persistence": -0.0387,
-            "skill_vs_climatology": 0.3011
+            "zero": {
+              "mae": 0.6598,
+              "rmse": 2.1716,
+              "poisson_deviance": 6.7744
+            },
+            "skill_vs_persistence": {
+              "mae": 0.0153,
+              "rmse": 0.0345,
+              "poisson_deviance": 0.4569
+            },
+            "skill_vs_climatology": {
+              "mae": 0.0055,
+              "rmse": 0.0579,
+              "poisson_deviance": 0.2256
+            },
+            "skill_vs_zero": {
+              "mae": -0.0192,
+              "rmse": 0.1522,
+              "poisson_deviance": 0.8113
+            }
           },
           "6": {
-            "rows": 1945,
+            "rows": 1630,
             "model": {
-              "mae": 1.5126,
-              "rmse": 11.307
+              "mae": 1.2095,
+              "rmse": 3.8431,
+              "poisson_deviance": 2.2885
             },
             "persistence": {
-              "mae": 1.3255,
-              "rmse": 4.8678
+              "mae": 1.0306,
+              "rmse": 3.8093,
+              "poisson_deviance": 4.0612
             },
             "climatology": {
-              "mae": 1.6634,
-              "rmse": 4.9984
+              "mae": 1.4158,
+              "rmse": 4.5336,
+              "poisson_deviance": 3.638
             },
-            "skill_vs_persistence": -0.1412,
-            "skill_vs_climatology": 0.0907
+            "zero": {
+              "mae": 1.1,
+              "rmse": 4.3733,
+              "poisson_deviance": 13.0228
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1736,
+              "rmse": -0.0089,
+              "poisson_deviance": 0.4365
+            },
+            "skill_vs_climatology": {
+              "mae": 0.1457,
+              "rmse": 0.1523,
+              "poisson_deviance": 0.371
+            },
+            "skill_vs_zero": {
+              "mae": -0.0995,
+              "rmse": 0.1212,
+              "poisson_deviance": 0.8243
+            }
           },
           "7": {
-            "rows": 2403,
+            "rows": 2008,
             "model": {
-              "mae": 0.8555,
-              "rmse": 3.2698
+              "mae": 1.0119,
+              "rmse": 3.5821,
+              "poisson_deviance": 1.5501
             },
             "persistence": {
-              "mae": 0.818,
-              "rmse": 3.4178
+              "mae": 0.7278,
+              "rmse": 3.3487,
+              "poisson_deviance": 1.5374
             },
             "climatology": {
-              "mae": 2.0761,
-              "rmse": 7.4645
+              "mae": 1.7247,
+              "rmse": 6.4475,
+              "poisson_deviance": 2.9523
             },
-            "skill_vs_persistence": -0.0458,
-            "skill_vs_climatology": 0.5879
+            "zero": {
+              "mae": 0.5844,
+              "rmse": 2.8907,
+              "poisson_deviance": 6.6351
+            },
+            "skill_vs_persistence": {
+              "mae": -0.3904,
+              "rmse": -0.0697,
+              "poisson_deviance": -0.0083
+            },
+            "skill_vs_climatology": {
+              "mae": 0.4133,
+              "rmse": 0.4444,
+              "poisson_deviance": 0.4749
+            },
+            "skill_vs_zero": {
+              "mae": -0.7315,
+              "rmse": -0.2392,
+              "poisson_deviance": 0.7664
+            }
           },
           "8": {
-            "rows": 2144,
+            "rows": 1824,
             "model": {
-              "mae": 0.2307,
-              "rmse": 0.8373
+              "mae": 0.213,
+              "rmse": 0.8398,
+              "poisson_deviance": 0.4472
             },
             "persistence": {
-              "mae": 0.2443,
-              "rmse": 0.9875
+              "mae": 0.2163,
+              "rmse": 0.9439,
+              "poisson_deviance": 0.8274
             },
             "climatology": {
-              "mae": 0.4587,
-              "rmse": 1.9738
+              "mae": 0.2811,
+              "rmse": 0.9549,
+              "poisson_deviance": 0.6385
             },
-            "skill_vs_persistence": 0.0557,
-            "skill_vs_climatology": 0.4971
+            "zero": {
+              "mae": 0.1563,
+              "rmse": 0.8566,
+              "poisson_deviance": 1.4598
+            },
+            "skill_vs_persistence": {
+              "mae": 0.0151,
+              "rmse": 0.1103,
+              "poisson_deviance": 0.4595
+            },
+            "skill_vs_climatology": {
+              "mae": 0.2422,
+              "rmse": 0.1205,
+              "poisson_deviance": 0.2996
+            },
+            "skill_vs_zero": {
+              "mae": -0.3629,
+              "rmse": 0.0196,
+              "poisson_deviance": 0.6937
+            }
           }
         },
         "active_cells": {
           "2": {
-            "rows": 690,
+            "rows": 510,
             "model": {
-              "mae": 0.3971,
-              "rmse": 1.2275
+              "mae": 0.117,
+              "rmse": 0.303,
+              "poisson_deviance": 0.3749
             },
             "persistence": {
-              "mae": 0.3138,
-              "rmse": 1.2995
+              "mae": 0.1123,
+              "rmse": 0.4055,
+              "poisson_deviance": 0.5641
             },
             "climatology": {
-              "mae": 0.7447,
-              "rmse": 1.9315
+              "mae": 0.4614,
+              "rmse": 1.2857,
+              "poisson_deviance": 1.0487
             },
-            "skill_vs_persistence": -0.2655,
-            "skill_vs_climatology": 0.4668
+            "zero": {
+              "mae": 0.0674,
+              "rmse": 0.3095,
+              "poisson_deviance": 0.5183
+            },
+            "skill_vs_persistence": {
+              "mae": -0.042,
+              "rmse": 0.2527,
+              "poisson_deviance": 0.3354
+            },
+            "skill_vs_climatology": {
+              "mae": 0.7464,
+              "rmse": 0.7643,
+              "poisson_deviance": 0.6425
+            },
+            "skill_vs_zero": {
+              "mae": -0.7351,
+              "rmse": 0.021,
+              "poisson_deviance": 0.2766
+            }
           },
           "3": {
-            "rows": 737,
+            "rows": 497,
             "model": {
-              "mae": 0.9792,
-              "rmse": 5.4091
+              "mae": 0.111,
+              "rmse": 0.3082,
+              "poisson_deviance": 0.3629
             },
             "persistence": {
-              "mae": 1.0804,
-              "rmse": 5.002
+              "mae": 0.0775,
+              "rmse": 0.3944,
+              "poisson_deviance": 0.4358
             },
             "climatology": {
-              "mae": 1.3154,
-              "rmse": 4.1099
+              "mae": 0.6458,
+              "rmse": 1.781,
+              "poisson_deviance": 1.4545
             },
-            "skill_vs_persistence": 0.0937,
-            "skill_vs_climatology": 0.2556
+            "zero": {
+              "mae": 0.0462,
+              "rmse": 0.2964,
+              "poisson_deviance": 0.3884
+            },
+            "skill_vs_persistence": {
+              "mae": -0.432,
+              "rmse": 0.2186,
+              "poisson_deviance": 0.1673
+            },
+            "skill_vs_climatology": {
+              "mae": 0.8281,
+              "rmse": 0.827,
+              "poisson_deviance": 0.7505
+            },
+            "skill_vs_zero": {
+              "mae": -1.4011,
+              "rmse": -0.0397,
+              "poisson_deviance": 0.0658
+            }
           },
           "4": {
-            "rows": 1158,
+            "rows": 858,
             "model": {
-              "mae": 0.933,
-              "rmse": 2.7925
+              "mae": 0.4489,
+              "rmse": 1.1357,
+              "poisson_deviance": 1.0775
             },
             "persistence": {
-              "mae": 0.9903,
-              "rmse": 3.6655
+              "mae": 0.4083,
+              "rmse": 1.1861,
+              "poisson_deviance": 1.9981
             },
             "climatology": {
-              "mae": 1.4859,
-              "rmse": 3.641
+              "mae": 1.031,
+              "rmse": 2.2154,
+              "poisson_deviance": 2.1517
             },
-            "skill_vs_persistence": 0.0579,
-            "skill_vs_climatology": 0.3721
+            "zero": {
+              "mae": 0.3758,
+              "rmse": 1.3264,
+              "poisson_deviance": 3.5754
+            },
+            "skill_vs_persistence": {
+              "mae": -0.0993,
+              "rmse": 0.0425,
+              "poisson_deviance": 0.4607
+            },
+            "skill_vs_climatology": {
+              "mae": 0.5646,
+              "rmse": 0.4873,
+              "poisson_deviance": 0.4992
+            },
+            "skill_vs_zero": {
+              "mae": -0.1946,
+              "rmse": 0.1438,
+              "poisson_deviance": 0.6986
+            }
           },
           "5": {
-            "rows": 979,
+            "rows": 739,
             "model": {
-              "mae": 1.2769,
-              "rmse": 2.6033
+              "mae": 1.2467,
+              "rmse": 2.5491,
+              "poisson_deviance": 2.3535
             },
             "persistence": {
-              "mae": 1.1892,
-              "rmse": 2.4141
+              "mae": 1.2648,
+              "rmse": 2.5462,
+              "poisson_deviance": 4.5341
             },
             "climatology": {
-              "mae": 2.0386,
-              "rmse": 5.1321
+              "mae": 1.3324,
+              "rmse": 2.6596,
+              "poisson_deviance": 2.5478
             },
-            "skill_vs_persistence": -0.0737,
-            "skill_vs_climatology": 0.3736
+            "zero": {
+              "mae": 1.2869,
+              "rmse": 2.9597,
+              "poisson_deviance": 13.2008
+            },
+            "skill_vs_persistence": {
+              "mae": 0.0143,
+              "rmse": -0.0011,
+              "poisson_deviance": 0.4809
+            },
+            "skill_vs_climatology": {
+              "mae": 0.0643,
+              "rmse": 0.0415,
+              "poisson_deviance": 0.0763
+            },
+            "skill_vs_zero": {
+              "mae": 0.0312,
+              "rmse": 0.1387,
+              "poisson_deviance": 0.8217
+            }
           },
           "6": {
-            "rows": 912,
+            "rows": 677,
             "model": {
-              "mae": 2.7945,
-              "rmse": 16.419
+              "mae": 2.3516,
+              "rmse": 5.7007,
+              "poisson_deviance": 4.455
             },
             "persistence": {
-              "mae": 2.4066,
-              "rmse": 6.8491
+              "mae": 1.9211,
+              "rmse": 5.4832,
+              "poisson_deviance": 7.5349
             },
             "climatology": {
-              "mae": 3.1578,
-              "rmse": 7.0873
+              "mae": 2.8944,
+              "rmse": 6.7369,
+              "poisson_deviance": 6.8305
             },
-            "skill_vs_persistence": -0.1612,
-            "skill_vs_climatology": 0.115
+            "zero": {
+              "mae": 2.0532,
+              "rmse": 6.257,
+              "poisson_deviance": 24.5447
+            },
+            "skill_vs_persistence": {
+              "mae": -0.224,
+              "rmse": -0.0397,
+              "poisson_deviance": 0.4087
+            },
+            "skill_vs_climatology": {
+              "mae": 0.1876,
+              "rmse": 0.1538,
+              "poisson_deviance": 0.3478
+            },
+            "skill_vs_zero": {
+              "mae": -0.1453,
+              "rmse": 0.0889,
+              "poisson_deviance": 0.8185
+            }
           },
           "7": {
-            "rows": 1107,
+            "rows": 812,
             "model": {
-              "mae": 1.4872,
-              "rmse": 3.8728
+              "mae": 1.9648,
+              "rmse": 4.9536,
+              "poisson_deviance": 2.9746
             },
             "persistence": {
-              "mae": 1.3858,
-              "rmse": 4.2811
+              "mae": 1.3057,
+              "rmse": 4.2721,
+              "poisson_deviance": 2.7964
             },
             "climatology": {
-              "mae": 4.1592,
-              "rmse": 10.7853
+              "mae": 3.8165,
+              "rmse": 9.8259,
+              "poisson_deviance": 6.4385
             },
-            "skill_vs_persistence": -0.0732,
-            "skill_vs_climatology": 0.6424
+            "zero": {
+              "mae": 1.0098,
+              "rmse": 3.3695,
+              "poisson_deviance": 11.114
+            },
+            "skill_vs_persistence": {
+              "mae": -0.5048,
+              "rmse": -0.1595,
+              "poisson_deviance": -0.0637
+            },
+            "skill_vs_climatology": {
+              "mae": 0.4852,
+              "rmse": 0.4959,
+              "poisson_deviance": 0.538
+            },
+            "skill_vs_zero": {
+              "mae": -0.9457,
+              "rmse": -0.4701,
+              "poisson_deviance": 0.7324
+            }
           },
           "8": {
-            "rows": 928,
+            "rows": 688,
             "model": {
-              "mae": 0.353,
-              "rmse": 0.8894
+              "mae": 0.2862,
+              "rmse": 0.5566,
+              "poisson_deviance": 0.5143
             },
             "persistence": {
-              "mae": 0.3548,
-              "rmse": 0.948
+              "mae": 0.2942,
+              "rmse": 0.7348,
+              "poisson_deviance": 0.8303
             },
             "climatology": {
-              "mae": 0.8846,
-              "rmse": 2.8453
+              "mae": 0.5158,
+              "rmse": 1.0964,
+              "poisson_deviance": 0.9519
             },
-            "skill_vs_persistence": 0.0051,
-            "skill_vs_climatology": 0.6009
+            "zero": {
+              "mae": 0.2119,
+              "rmse": 0.6382,
+              "poisson_deviance": 1.705
+            },
+            "skill_vs_persistence": {
+              "mae": 0.0274,
+              "rmse": 0.2425,
+              "poisson_deviance": 0.3806
+            },
+            "skill_vs_climatology": {
+              "mae": 0.4452,
+              "rmse": 0.4923,
+              "poisson_deviance": 0.4597
+            },
+            "skill_vs_zero": {
+              "mae": -0.3504,
+              "rmse": 0.1278,
+              "poisson_deviance": 0.6984
+            }
           }
         }
       }
@@ -828,344 +1515,682 @@
       ],
       "settings_picked": {
         "learning_rate": 0.05,
-        "max_depth": 6,
-        "max_iter": 300
+        "max_depth": 3,
+        "max_iter": 100
       },
-      "selection_mae": [
+      "selection_poisson_deviance": [
         {
           "learning_rate": 0.05,
           "max_depth": 3,
           "max_iter": 100,
-          "mae": 2.3604
+          "poisson_deviance": 4.375
         },
         {
           "learning_rate": 0.05,
           "max_depth": 3,
           "max_iter": 300,
-          "mae": 2.2097
+          "poisson_deviance": 5.162
         },
         {
           "learning_rate": 0.05,
           "max_depth": 6,
           "max_iter": 100,
-          "mae": 2.2705
+          "poisson_deviance": 4.8939
         },
         {
           "learning_rate": 0.05,
           "max_depth": 6,
           "max_iter": 300,
-          "mae": 2.1155
+          "poisson_deviance": 7.0887
         },
         {
           "learning_rate": 0.1,
           "max_depth": 3,
           "max_iter": 100,
-          "mae": 3.4981
+          "poisson_deviance": 4.7893
         },
         {
           "learning_rate": 0.1,
           "max_depth": 3,
           "max_iter": 300,
-          "mae": 3.0819
+          "poisson_deviance": 6.2522
         },
         {
           "learning_rate": 0.1,
           "max_depth": 6,
           "max_iter": 100,
-          "mae": 2.6983
+          "poisson_deviance": 5.0189
         },
         {
           "learning_rate": 0.1,
           "max_depth": 6,
           "max_iter": 300,
-          "mae": 2.5046
+          "poisson_deviance": 8.171
         }
       ],
+      "forecast_cap": 369.0175,
       "rows": {
-        "train": 11466,
-        "select": 11587,
-        "refit": 24873,
-        "scored": 14628,
-        "scored_active": 6511,
+        "train": 9313,
+        "select": 9379,
+        "refit": 20496,
+        "scored": 12318,
+        "scored_active": 4781,
+        "scored_capped": 0,
         "climatology_from_region": 759
       },
       "scores": {
         "all_rows": {
-          "rows": 14628,
+          "rows": 12318,
           "model": {
-            "mae": 1.0166,
-            "rmse": 4.7414
+            "mae": 0.7509,
+            "rmse": 3.5871,
+            "poisson_deviance": 1.3231
           },
           "persistence": {
-            "mae": 0.9423,
-            "rmse": 4.636
+            "mae": 0.6565,
+            "rmse": 2.8388,
+            "poisson_deviance": 2.1697
           },
           "climatology": {
-            "mae": 1.888,
-            "rmse": 8.5963
+            "mae": 1.3443,
+            "rmse": 6.8723,
+            "poisson_deviance": 3.416
           },
-          "skill_vs_persistence": -0.0788,
-          "skill_vs_climatology": 0.4615
+          "zero": {
+            "mae": 0.6567,
+            "rmse": 3.1957,
+            "poisson_deviance": 7.4937
+          },
+          "skill_vs_persistence": {
+            "mae": -0.1439,
+            "rmse": -0.2636,
+            "poisson_deviance": 0.3902
+          },
+          "skill_vs_climatology": {
+            "mae": 0.4414,
+            "rmse": 0.478,
+            "poisson_deviance": 0.6127
+          },
+          "skill_vs_zero": {
+            "mae": -0.1434,
+            "rmse": -0.1225,
+            "poisson_deviance": 0.8234
+          }
         },
         "active_cells": {
-          "rows": 6511,
+          "rows": 4781,
           "model": {
-            "mae": 1.836,
-            "rmse": 6.6487
+            "mae": 1.287,
+            "rmse": 5.0396,
+            "poisson_deviance": 2.2369
           },
           "persistence": {
-            "mae": 1.7351,
-            "rmse": 6.6159
+            "mae": 1.1934,
+            "rmse": 3.8308,
+            "poisson_deviance": 3.8616
           },
           "climatology": {
-            "mae": 3.7796,
-            "rmse": 12.6818
+            "mae": 2.9212,
+            "rmse": 10.7129,
+            "poisson_deviance": 7.4469
           },
-          "skill_vs_persistence": -0.0582,
-          "skill_vs_climatology": 0.5142
+          "zero": {
+            "mae": 1.2352,
+            "rmse": 4.3669,
+            "poisson_deviance": 14.1198
+          },
+          "skill_vs_persistence": {
+            "mae": -0.0784,
+            "rmse": -0.3156,
+            "poisson_deviance": 0.4207
+          },
+          "skill_vs_climatology": {
+            "mae": 0.5594,
+            "rmse": 0.5296,
+            "poisson_deviance": 0.6996
+          },
+          "skill_vs_zero": {
+            "mae": -0.0419,
+            "rmse": -0.1541,
+            "poisson_deviance": 0.8416
+          }
         }
       },
       "scores_by_month": {
         "all_rows": {
           "2": {
-            "rows": 1542,
+            "rows": 1302,
             "model": {
-              "mae": 0.3237,
-              "rmse": 1.4693
+              "mae": 0.1786,
+              "rmse": 0.3651,
+              "poisson_deviance": 0.4127
             },
             "persistence": {
-              "mae": 0.2733,
-              "rmse": 1.4379
+              "mae": 0.102,
+              "rmse": 0.4247,
+              "poisson_deviance": 0.5112
             },
             "climatology": {
-              "mae": 0.7161,
-              "rmse": 3.0121
+              "mae": 0.2245,
+              "rmse": 0.6273,
+              "poisson_deviance": 0.6046
             },
-            "skill_vs_persistence": -0.1844,
-            "skill_vs_climatology": 0.548
+            "zero": {
+              "mae": 0.0696,
+              "rmse": 0.3645,
+              "poisson_deviance": 0.5646
+            },
+            "skill_vs_persistence": {
+              "mae": -0.7515,
+              "rmse": 0.1403,
+              "poisson_deviance": 0.1927
+            },
+            "skill_vs_climatology": {
+              "mae": 0.2042,
+              "rmse": 0.418,
+              "poisson_deviance": 0.3174
+            },
+            "skill_vs_zero": {
+              "mae": -1.5657,
+              "rmse": -0.0017,
+              "poisson_deviance": 0.2691
+            }
           },
           "3": {
-            "rows": 1694,
+            "rows": 1374,
             "model": {
-              "mae": 0.587,
-              "rmse": 2.9866
+              "mae": 0.2146,
+              "rmse": 0.4665,
+              "poisson_deviance": 0.5044
             },
             "persistence": {
-              "mae": 0.675,
-              "rmse": 3.7925
+              "mae": 0.127,
+              "rmse": 0.5457,
+              "poisson_deviance": 0.6617
             },
             "climatology": {
-              "mae": 1.2258,
-              "rmse": 4.187
+              "mae": 0.4537,
+              "rmse": 1.4302,
+              "poisson_deviance": 1.0696
             },
-            "skill_vs_persistence": 0.1304,
-            "skill_vs_climatology": 0.5211
+            "zero": {
+              "mae": 0.0731,
+              "rmse": 0.3657,
+              "poisson_deviance": 0.5922
+            },
+            "skill_vs_persistence": {
+              "mae": -0.6896,
+              "rmse": 0.1451,
+              "poisson_deviance": 0.2377
+            },
+            "skill_vs_climatology": {
+              "mae": 0.527,
+              "rmse": 0.6738,
+              "poisson_deviance": 0.5284
+            },
+            "skill_vs_zero": {
+              "mae": -1.9364,
+              "rmse": -0.2755,
+              "poisson_deviance": 0.1482
+            }
           },
           "4": {
-            "rows": 2698,
+            "rows": 2298,
             "model": {
-              "mae": 0.7781,
-              "rmse": 4.4349
+              "mae": 0.4457,
+              "rmse": 1.0624,
+              "poisson_deviance": 0.9694
             },
             "persistence": {
-              "mae": 0.8043,
-              "rmse": 4.6196
+              "mae": 0.3928,
+              "rmse": 1.1694,
+              "poisson_deviance": 1.8727
             },
             "climatology": {
-              "mae": 1.3902,
-              "rmse": 6.0237
+              "mae": 0.8165,
+              "rmse": 2.2716,
+              "poisson_deviance": 2.0954
             },
-            "skill_vs_persistence": 0.0326,
-            "skill_vs_climatology": 0.4403
+            "zero": {
+              "mae": 0.362,
+              "rmse": 1.2629,
+              "poisson_deviance": 3.4371
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1344,
+              "rmse": 0.0915,
+              "poisson_deviance": 0.4824
+            },
+            "skill_vs_climatology": {
+              "mae": 0.4542,
+              "rmse": 0.5323,
+              "poisson_deviance": 0.5374
+            },
+            "skill_vs_zero": {
+              "mae": -0.231,
+              "rmse": 0.1588,
+              "poisson_deviance": 0.718
+            }
           },
           "5": {
-            "rows": 2202,
+            "rows": 1882,
             "model": {
-              "mae": 1.3585,
-              "rmse": 5.0502
+              "mae": 1.121,
+              "rmse": 3.2144,
+              "poisson_deviance": 2.0662
             },
             "persistence": {
-              "mae": 1.0695,
-              "rmse": 3.2806
+              "mae": 1.0166,
+              "rmse": 3.0362,
+              "poisson_deviance": 3.7825
             },
             "climatology": {
-              "mae": 1.6546,
-              "rmse": 6.0685
+              "mae": 1.0888,
+              "rmse": 3.4713,
+              "poisson_deviance": 3.308
             },
-            "skill_vs_persistence": -0.2702,
-            "skill_vs_climatology": 0.179
+            "zero": {
+              "mae": 1.1699,
+              "rmse": 3.9001,
+              "poisson_deviance": 13.2525
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1027,
+              "rmse": -0.0587,
+              "poisson_deviance": 0.4538
+            },
+            "skill_vs_climatology": {
+              "mae": -0.0297,
+              "rmse": 0.074,
+              "poisson_deviance": 0.3754
+            },
+            "skill_vs_zero": {
+              "mae": 0.0417,
+              "rmse": 0.1758,
+              "poisson_deviance": 0.8441
+            }
           },
           "6": {
-            "rows": 1945,
+            "rows": 1630,
             "model": {
-              "mae": 2.0579,
-              "rmse": 8.0249
+              "mae": 1.7636,
+              "rmse": 7.7241,
+              "poisson_deviance": 2.9201
             },
             "persistence": {
-              "mae": 2.133,
-              "rmse": 8.8321
+              "mae": 1.5451,
+              "rmse": 5.2245,
+              "poisson_deviance": 4.6849
             },
             "climatology": {
-              "mae": 3.0401,
-              "rmse": 11.2746
+              "mae": 2.7371,
+              "rmse": 10.3509,
+              "poisson_deviance": 10.0652
             },
-            "skill_vs_persistence": 0.0352,
-            "skill_vs_climatology": 0.3231
+            "zero": {
+              "mae": 1.8079,
+              "rmse": 6.5133,
+              "poisson_deviance": 22.6412
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1414,
+              "rmse": -0.4784,
+              "poisson_deviance": 0.3767
+            },
+            "skill_vs_climatology": {
+              "mae": 0.3557,
+              "rmse": 0.2538,
+              "poisson_deviance": 0.7099
+            },
+            "skill_vs_zero": {
+              "mae": 0.0245,
+              "rmse": -0.1859,
+              "poisson_deviance": 0.871
+            }
           },
           "7": {
-            "rows": 2403,
+            "rows": 2008,
             "model": {
-              "mae": 1.3681,
-              "rmse": 5.3142
+              "mae": 1.0409,
+              "rmse": 4.3019,
+              "poisson_deviance": 1.5109
             },
             "persistence": {
-              "mae": 1.1265,
-              "rmse": 4.4783
+              "mae": 0.9334,
+              "rmse": 3.942,
+              "poisson_deviance": 1.9879
             },
             "climatology": {
-              "mae": 3.8753,
-              "rmse": 15.5667
+              "mae": 3.1463,
+              "rmse": 13.4755,
+              "poisson_deviance": 5.2754
             },
-            "skill_vs_persistence": -0.2145,
-            "skill_vs_climatology": 0.647
+            "zero": {
+              "mae": 0.7386,
+              "rmse": 3.3053,
+              "poisson_deviance": 8.4223
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1153,
+              "rmse": -0.0913,
+              "poisson_deviance": 0.24
+            },
+            "skill_vs_climatology": {
+              "mae": 0.6692,
+              "rmse": 0.6808,
+              "poisson_deviance": 0.7136
+            },
+            "skill_vs_zero": {
+              "mae": -0.4093,
+              "rmse": -0.3015,
+              "poisson_deviance": 0.8206
+            }
           },
           "8": {
-            "rows": 2144,
+            "rows": 1824,
             "model": {
-              "mae": 0.4652,
-              "rmse": 1.9401
+              "mae": 0.3418,
+              "rmse": 0.9299,
+              "poisson_deviance": 0.6349
             },
             "persistence": {
-              "mae": 0.3914,
-              "rmse": 1.6233
+              "mae": 0.3127,
+              "rmse": 1.1558,
+              "poisson_deviance": 1.1518
             },
             "climatology": {
-              "mae": 0.8479,
-              "rmse": 3.6605
+              "mae": 0.5145,
+              "rmse": 1.5944,
+              "poisson_deviance": 0.9768
             },
-            "skill_vs_persistence": -0.1886,
-            "skill_vs_climatology": 0.4514
+            "zero": {
+              "mae": 0.2383,
+              "rmse": 1.0627,
+              "poisson_deviance": 2.2489
+            },
+            "skill_vs_persistence": {
+              "mae": -0.093,
+              "rmse": 0.1955,
+              "poisson_deviance": 0.4488
+            },
+            "skill_vs_climatology": {
+              "mae": 0.3357,
+              "rmse": 0.4168,
+              "poisson_deviance": 0.35
+            },
+            "skill_vs_zero": {
+              "mae": -0.434,
+              "rmse": 0.1249,
+              "poisson_deviance": 0.7177
+            }
           }
         },
         "active_cells": {
           "2": {
-            "rows": 690,
+            "rows": 510,
             "model": {
-              "mae": 0.5913,
-              "rmse": 2.1779
+              "mae": 0.27,
+              "rmse": 0.4897,
+              "poisson_deviance": 0.6191
             },
             "persistence": {
-              "mae": 0.5324,
-              "rmse": 2.123
+              "mae": 0.1856,
+              "rmse": 0.593,
+              "poisson_deviance": 0.8589
             },
             "climatology": {
-              "mae": 1.3467,
-              "rmse": 4.4699
+              "mae": 0.4257,
+              "rmse": 0.8963,
+              "poisson_deviance": 1.015
             },
-            "skill_vs_persistence": -0.1106,
-            "skill_vs_climatology": 0.5609
+            "zero": {
+              "mae": 0.1273,
+              "rmse": 0.4983,
+              "poisson_deviance": 1.0216
+            },
+            "skill_vs_persistence": {
+              "mae": -0.4549,
+              "rmse": 0.1742,
+              "poisson_deviance": 0.2792
+            },
+            "skill_vs_climatology": {
+              "mae": 0.3658,
+              "rmse": 0.4537,
+              "poisson_deviance": 0.39
+            },
+            "skill_vs_zero": {
+              "mae": -1.121,
+              "rmse": 0.0173,
+              "poisson_deviance": 0.394
+            }
           },
           "3": {
-            "rows": 737,
+            "rows": 497,
             "model": {
-              "mae": 1.1787,
-              "rmse": 4.509
+              "mae": 0.2631,
+              "rmse": 0.5296,
+              "poisson_deviance": 0.5928
             },
             "persistence": {
-              "mae": 1.3889,
-              "rmse": 5.7209
+              "mae": 0.1254,
+              "rmse": 0.5907,
+              "poisson_deviance": 0.6388
             },
             "climatology": {
-              "mae": 2.3828,
-              "rmse": 6.3019
+              "mae": 0.8984,
+              "rmse": 2.2959,
+              "poisson_deviance": 1.8759
             },
-            "skill_vs_persistence": 0.1513,
-            "skill_vs_climatology": 0.5053
+            "zero": {
+              "mae": 0.0667,
+              "rmse": 0.3594,
+              "poisson_deviance": 0.55
+            },
+            "skill_vs_persistence": {
+              "mae": -1.0981,
+              "rmse": 0.1035,
+              "poisson_deviance": 0.0721
+            },
+            "skill_vs_climatology": {
+              "mae": 0.7072,
+              "rmse": 0.7693,
+              "poisson_deviance": 0.684
+            },
+            "skill_vs_zero": {
+              "mae": -2.9417,
+              "rmse": -0.4738,
+              "poisson_deviance": -0.0777
+            }
           },
           "4": {
-            "rows": 1158,
+            "rows": 858,
             "model": {
-              "mae": 1.5001,
-              "rmse": 6.7235
+              "mae": 0.7015,
+              "rmse": 1.5046,
+              "poisson_deviance": 1.527
             },
             "persistence": {
-              "mae": 1.5828,
-              "rmse": 7.0041
+              "mae": 0.6683,
+              "rmse": 1.6644,
+              "poisson_deviance": 3.2407
             },
             "climatology": {
-              "mae": 2.8062,
-              "rmse": 9.0828
+              "mae": 1.7043,
+              "rmse": 3.3568,
+              "poisson_deviance": 3.8956
             },
-            "skill_vs_persistence": 0.0522,
-            "skill_vs_climatology": 0.4654
+            "zero": {
+              "mae": 0.6548,
+              "rmse": 1.8098,
+              "poisson_deviance": 6.3607
+            },
+            "skill_vs_persistence": {
+              "mae": -0.0497,
+              "rmse": 0.096,
+              "poisson_deviance": 0.5288
+            },
+            "skill_vs_climatology": {
+              "mae": 0.5884,
+              "rmse": 0.5518,
+              "poisson_deviance": 0.608
+            },
+            "skill_vs_zero": {
+              "mae": -0.0713,
+              "rmse": 0.1686,
+              "poisson_deviance": 0.7599
+            }
           },
           "5": {
-            "rows": 979,
+            "rows": 739,
             "model": {
-              "mae": 2.3488,
-              "rmse": 6.8593
+              "mae": 2.0079,
+              "rmse": 4.4541,
+              "poisson_deviance": 3.6976
             },
             "persistence": {
-              "mae": 1.8858,
-              "rmse": 4.5065
+              "mae": 1.9524,
+              "rmse": 4.3061,
+              "poisson_deviance": 7.7122
             },
             "climatology": {
-              "mae": 3.1847,
-              "rmse": 8.7497
+              "mae": 2.1015,
+              "rmse": 4.7446,
+              "poisson_deviance": 6.4211
             },
-            "skill_vs_persistence": -0.2455,
-            "skill_vs_climatology": 0.2625
+            "zero": {
+              "mae": 2.3756,
+              "rmse": 5.6674,
+              "poisson_deviance": 27.2051
+            },
+            "skill_vs_persistence": {
+              "mae": -0.0284,
+              "rmse": -0.0344,
+              "poisson_deviance": 0.5206
+            },
+            "skill_vs_climatology": {
+              "mae": 0.0445,
+              "rmse": 0.0612,
+              "poisson_deviance": 0.4242
+            },
+            "skill_vs_zero": {
+              "mae": 0.1548,
+              "rmse": 0.2141,
+              "poisson_deviance": 0.8641
+            }
           },
           "6": {
-            "rows": 912,
+            "rows": 677,
             "model": {
-              "mae": 3.6497,
-              "rmse": 11.0219
+              "mae": 3.1561,
+              "rmse": 11.5064,
+              "poisson_deviance": 5.2878
             },
             "persistence": {
-              "mae": 3.853,
-              "rmse": 12.4579
+              "mae": 2.7885,
+              "rmse": 7.1201,
+              "poisson_deviance": 8.1547
             },
             "climatology": {
-              "mae": 5.8299,
-              "rmse": 16.1671
+              "mae": 5.7246,
+              "rmse": 15.6488,
+              "poisson_deviance": 22.6289
             },
-            "skill_vs_persistence": 0.0528,
-            "skill_vs_climatology": 0.374
+            "zero": {
+              "mae": 3.263,
+              "rmse": 8.7928,
+              "poisson_deviance": 40.7829
+            },
+            "skill_vs_persistence": {
+              "mae": -0.1318,
+              "rmse": -0.6161,
+              "poisson_deviance": 0.3516
+            },
+            "skill_vs_climatology": {
+              "mae": 0.4487,
+              "rmse": 0.2647,
+              "poisson_deviance": 0.7663
+            },
+            "skill_vs_zero": {
+              "mae": 0.0328,
+              "rmse": -0.3086,
+              "poisson_deviance": 0.8703
+            }
           },
           "7": {
-            "rows": 1107,
+            "rows": 812,
             "model": {
-              "mae": 2.3114,
-              "rmse": 6.9344
+              "mae": 1.625,
+              "rmse": 4.2087,
+              "poisson_deviance": 2.3284
             },
             "persistence": {
-              "mae": 1.9166,
-              "rmse": 5.6631
+              "mae": 1.6247,
+              "rmse": 4.7856,
+              "poisson_deviance": 3.3918
             },
             "climatology": {
-              "mae": 7.8053,
-              "rmse": 22.6385
+              "mae": 6.987,
+              "rmse": 20.7539,
+              "poisson_deviance": 11.6868
             },
-            "skill_vs_persistence": -0.206,
-            "skill_vs_climatology": 0.7039
+            "zero": {
+              "mae": 1.2727,
+              "rmse": 3.7494,
+              "poisson_deviance": 14.0555
+            },
+            "skill_vs_persistence": {
+              "mae": -0.0002,
+              "rmse": 0.1205,
+              "poisson_deviance": 0.3135
+            },
+            "skill_vs_climatology": {
+              "mae": 0.7674,
+              "rmse": 0.7972,
+              "poisson_deviance": 0.8008
+            },
+            "skill_vs_zero": {
+              "mae": -0.2768,
+              "rmse": -0.1225,
+              "poisson_deviance": 0.8343
+            }
           },
           "8": {
-            "rows": 928,
+            "rows": 688,
             "model": {
-              "mae": 0.8123,
-              "rmse": 2.772
+              "mae": 0.4984,
+              "rmse": 0.8914,
+              "poisson_deviance": 0.8298
             },
             "persistence": {
-              "mae": 0.6376,
-              "rmse": 2.0814
+              "mae": 0.4729,
+              "rmse": 1.0854,
+              "poisson_deviance": 1.3835
             },
             "climatology": {
-              "mae": 1.7229,
-              "rmse": 5.4836
+              "mae": 1.0732,
+              "rmse": 2.3611,
+              "poisson_deviance": 1.8263
             },
-            "skill_vs_persistence": -0.274,
-            "skill_vs_climatology": 0.5285
+            "zero": {
+              "mae": 0.3598,
+              "rmse": 0.9931,
+              "poisson_deviance": 3.0918
+            },
+            "skill_vs_persistence": {
+              "mae": -0.0537,
+              "rmse": 0.1787,
+              "poisson_deviance": 0.4002
+            },
+            "skill_vs_climatology": {
+              "mae": 0.5356,
+              "rmse": 0.6224,
+              "poisson_deviance": 0.5456
+            },
+            "skill_vs_zero": {
+              "mae": -0.3851,
+              "rmse": 0.1023,
+              "poisson_deviance": 0.7316
+            }
           }
         }
       }
@@ -1178,20 +2203,21 @@
         "weeks_used": 26,
         "first_week": "2020-W10",
         "last_week": "2020-W35",
-        "total_looks": 21763.749,
-        "total_dots": 14745,
-        "mean_rate": 0.7843,
-        "cell_weeks_imaged": 12357,
-        "median_length_m": 204.0,
+        "total_looks": 18133.946,
+        "total_dots": 11984,
+        "mean_rate": 0.7881,
+        "cell_weeks_imaged": 10774,
+        "median_length_m": 202.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 16678,
         "dropped": {
+          "outside_region": 3698,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 233,
-          "F2_same_berg": 802,
-          "F3_fixed_spot": 898
+          "F4_fixed_target": 207,
+          "F2_same_berg": 433,
+          "F3_fixed_spot": 356
         },
         "dropped_near_ice_edge": 0
       },
@@ -1200,20 +2226,21 @@
         "weeks_used": 30,
         "first_week": "2021-W05",
         "last_week": "2021-W34",
-        "total_looks": 26386.692,
-        "total_dots": 26094,
-        "mean_rate": 0.6767,
-        "cell_weeks_imaged": 14843,
-        "median_length_m": 238.0,
+        "total_looks": 20649.093,
+        "total_dots": 1183,
+        "mean_rate": 0.0617,
+        "cell_weeks_imaged": 12449,
+        "median_length_m": 217.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 28426,
         "dropped": {
+          "outside_region": 26866,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 168,
-          "F2_same_berg": 802,
-          "F3_fixed_spot": 1362
+          "F4_fixed_target": 96,
+          "F2_same_berg": 39,
+          "F3_fixed_spot": 242
         },
         "dropped_near_ice_edge": 0
       },
@@ -1222,20 +2249,21 @@
         "weeks_used": 29,
         "first_week": "2022-W06",
         "last_week": "2022-W34",
-        "total_looks": 10309.165,
-        "total_dots": 20016,
-        "mean_rate": 1.7528,
-        "cell_weeks_imaged": 9009,
-        "median_length_m": 241.0,
+        "total_looks": 7751.268,
+        "total_dots": 6256,
+        "mean_rate": 0.8218,
+        "cell_weeks_imaged": 7054,
+        "median_length_m": 245.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 21194,
         "dropped": {
+          "outside_region": 14466,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 44,
-          "F2_same_berg": 441,
-          "F3_fixed_spot": 693
+          "F4_fixed_target": 22,
+          "F2_same_berg": 227,
+          "F3_fixed_spot": 223
         },
         "dropped_near_ice_edge": 0
       },
@@ -1244,20 +2272,21 @@
         "weeks_used": 29,
         "first_week": "2023-W06",
         "last_week": "2023-W34",
-        "total_looks": 11818.566,
-        "total_dots": 31974,
-        "mean_rate": 2.3451,
-        "cell_weeks_imaged": 10164,
-        "median_length_m": 203.0,
+        "total_looks": 8789.131,
+        "total_dots": 12597,
+        "mean_rate": 1.4499,
+        "cell_weeks_imaged": 7987,
+        "median_length_m": 242.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 33626,
         "dropped": {
+          "outside_region": 20273,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 90,
-          "F2_same_berg": 825,
-          "F3_fixed_spot": 737
+          "F4_fixed_target": 70,
+          "F2_same_berg": 335,
+          "F3_fixed_spot": 351
         },
         "dropped_near_ice_edge": 0
       },
@@ -1266,20 +2295,21 @@
         "weeks_used": 29,
         "first_week": "2024-W06",
         "last_week": "2024-W34",
-        "total_looks": 13461.13,
-        "total_dots": 28136,
-        "mean_rate": 1.9612,
-        "cell_weeks_imaged": 11777,
-        "median_length_m": 86.511,
+        "total_looks": 10627.636,
+        "total_dots": 6214,
+        "mean_rate": 0.6255,
+        "cell_weeks_imaged": 9555,
+        "median_length_m": 90.3178,
         "null_ais_km_share": 0.2745,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 33372,
         "dropped": {
+          "outside_region": 25311,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 576,
-          "F2_same_berg": 2606,
-          "F3_fixed_spot": 2054
+          "F4_fixed_target": 264,
+          "F2_same_berg": 795,
+          "F3_fixed_spot": 788
         },
         "dropped_near_ice_edge": 0
       },
@@ -1288,20 +2318,21 @@
         "weeks_used": 29,
         "first_week": "2025-W06",
         "last_week": "2025-W34",
-        "total_looks": 20095.314,
-        "total_dots": 35546,
-        "mean_rate": 1.6425,
-        "cell_weeks_imaged": 13814,
-        "median_length_m": 110.1911,
+        "total_looks": 15756.312,
+        "total_dots": 19904,
+        "mean_rate": 1.3483,
+        "cell_weeks_imaged": 11510,
+        "median_length_m": 93.0156,
         "null_ais_km_share": 0.088,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 42926,
         "dropped": {
+          "outside_region": 19502,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 889,
-          "F2_same_berg": 3328,
-          "F3_fixed_spot": 3163
+          "F4_fixed_target": 372,
+          "F2_same_berg": 1806,
+          "F3_fixed_spot": 1342
         },
         "dropped_near_ice_edge": 0
       },
@@ -1310,20 +2341,21 @@
         "weeks_used": 30,
         "first_week": "2026-W06",
         "last_week": "2026-W35",
-        "total_looks": 28358.543,
-        "total_dots": 26504,
-        "mean_rate": 0.8862,
-        "cell_weeks_imaged": 16363,
-        "median_length_m": 93.2443,
+        "total_looks": 23114.898,
+        "total_dots": 14220,
+        "mean_rate": 0.6117,
+        "cell_weeks_imaged": 13968,
+        "median_length_m": 90.3975,
         "null_ais_km_share": 0.0779,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 33323,
         "dropped": {
+          "outside_region": 15886,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 1235,
-          "F2_same_berg": 2960,
-          "F3_fixed_spot": 2624
+          "F4_fixed_target": 437,
+          "F2_same_berg": 1511,
+          "F3_fixed_spot": 1269
         },
         "dropped_near_ice_edge": 0
       }
@@ -1334,154 +2366,161 @@
         "weeks_used": 26,
         "first_week": "2020-W10",
         "last_week": "2020-W35",
-        "total_looks": 21763.749,
-        "total_dots": 9491,
-        "mean_rate": 0.4771,
-        "cell_weeks_imaged": 12357,
-        "median_length_m": 210.0,
+        "total_looks": 18133.946,
+        "total_dots": 7270,
+        "mean_rate": 0.4579,
+        "cell_weeks_imaged": 10774,
+        "median_length_m": 206.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 16678,
         "dropped": {
+          "outside_region": 3698,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 233,
-          "F2_same_berg": 802,
-          "F3_fixed_spot": 898
+          "F4_fixed_target": 207,
+          "F2_same_berg": 433,
+          "F3_fixed_spot": 356
         },
-        "dropped_near_ice_edge": 5254
+        "dropped_near_ice_edge": 4714
       },
       "2021": {
         "era": "before_detector_change",
         "weeks_used": 30,
         "first_week": "2021-W05",
         "last_week": "2021-W34",
-        "total_looks": 26386.692,
-        "total_dots": 20947,
-        "mean_rate": 0.5433,
-        "cell_weeks_imaged": 14843,
-        "median_length_m": 241.0,
+        "total_looks": 20649.093,
+        "total_dots": 1075,
+        "mean_rate": 0.0569,
+        "cell_weeks_imaged": 12449,
+        "median_length_m": 216.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 28426,
         "dropped": {
+          "outside_region": 26866,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 168,
-          "F2_same_berg": 802,
-          "F3_fixed_spot": 1362
+          "F4_fixed_target": 96,
+          "F2_same_berg": 39,
+          "F3_fixed_spot": 242
         },
-        "dropped_near_ice_edge": 5147
+        "dropped_near_ice_edge": 108
       },
       "2022": {
         "era": "before_detector_change",
         "weeks_used": 29,
         "first_week": "2022-W06",
         "last_week": "2022-W34",
-        "total_looks": 10309.165,
-        "total_dots": 13478,
-        "mean_rate": 1.1605,
-        "cell_weeks_imaged": 9009,
-        "median_length_m": 247.0,
+        "total_looks": 7751.268,
+        "total_dots": 3241,
+        "mean_rate": 0.4248,
+        "cell_weeks_imaged": 7054,
+        "median_length_m": 252.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 21194,
         "dropped": {
+          "outside_region": 14466,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 44,
-          "F2_same_berg": 441,
-          "F3_fixed_spot": 693
+          "F4_fixed_target": 22,
+          "F2_same_berg": 227,
+          "F3_fixed_spot": 223
         },
-        "dropped_near_ice_edge": 6538
+        "dropped_near_ice_edge": 3015
       },
       "2023": {
         "era": "before_detector_change",
         "weeks_used": 29,
         "first_week": "2023-W06",
         "last_week": "2023-W34",
-        "total_looks": 11818.566,
-        "total_dots": 19880,
-        "mean_rate": 1.4354,
-        "cell_weeks_imaged": 10164,
-        "median_length_m": 240.0,
+        "total_looks": 8789.131,
+        "total_dots": 8381,
+        "mean_rate": 0.9255,
+        "cell_weeks_imaged": 7987,
+        "median_length_m": 247.0,
         "null_ais_km_share": 1.0,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 33626,
         "dropped": {
+          "outside_region": 20273,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 90,
-          "F2_same_berg": 825,
-          "F3_fixed_spot": 737
+          "F4_fixed_target": 70,
+          "F2_same_berg": 335,
+          "F3_fixed_spot": 351
         },
-        "dropped_near_ice_edge": 12094
+        "dropped_near_ice_edge": 4216
       },
       "2024": {
         "era": "after_detector_change",
         "weeks_used": 29,
         "first_week": "2024-W06",
         "last_week": "2024-W34",
-        "total_looks": 13461.13,
-        "total_dots": 16712,
-        "mean_rate": 1.179,
-        "cell_weeks_imaged": 11777,
-        "median_length_m": 94.1052,
+        "total_looks": 10627.636,
+        "total_dots": 3751,
+        "mean_rate": 0.3745,
+        "cell_weeks_imaged": 9555,
+        "median_length_m": 91.8193,
         "null_ais_km_share": 0.2745,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 33372,
         "dropped": {
+          "outside_region": 25311,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 576,
-          "F2_same_berg": 2606,
-          "F3_fixed_spot": 2054
+          "F4_fixed_target": 264,
+          "F2_same_berg": 795,
+          "F3_fixed_spot": 788
         },
-        "dropped_near_ice_edge": 11424
+        "dropped_near_ice_edge": 2463
       },
       "2025": {
         "era": "after_detector_change",
         "weeks_used": 29,
         "first_week": "2025-W06",
         "last_week": "2025-W34",
-        "total_looks": 20095.314,
-        "total_dots": 18596,
-        "mean_rate": 0.9425,
-        "cell_weeks_imaged": 13814,
-        "median_length_m": 114.1475,
+        "total_looks": 15756.312,
+        "total_dots": 12921,
+        "mean_rate": 0.9028,
+        "cell_weeks_imaged": 11510,
+        "median_length_m": 113.9286,
         "null_ais_km_share": 0.088,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 42926,
         "dropped": {
+          "outside_region": 19502,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 889,
-          "F2_same_berg": 3328,
-          "F3_fixed_spot": 3163
+          "F4_fixed_target": 372,
+          "F2_same_berg": 1806,
+          "F3_fixed_spot": 1342
         },
-        "dropped_near_ice_edge": 16950
+        "dropped_near_ice_edge": 6983
       },
       "2026": {
         "era": "after_detector_change",
         "weeks_used": 30,
         "first_week": "2026-W06",
         "last_week": "2026-W35",
-        "total_looks": 28358.543,
-        "total_dots": 15292,
-        "mean_rate": 0.5163,
-        "cell_weeks_imaged": 16363,
-        "median_length_m": 94.97,
+        "total_looks": 23114.898,
+        "total_dots": 8797,
+        "mean_rate": 0.3856,
+        "cell_weeks_imaged": 13968,
+        "median_length_m": 91.8234,
         "null_ais_km_share": 0.0779,
         "null_icedist_km_share": 0.0,
         "detections_in_used_weeks": 33323,
         "dropped": {
+          "outside_region": 15886,
           "no_frame": 0,
           "F1_ship": 0,
-          "F4_fixed_target": 1235,
-          "F2_same_berg": 2960,
-          "F3_fixed_spot": 2624
+          "F4_fixed_target": 437,
+          "F2_same_berg": 1511,
+          "F3_fixed_spot": 1269
         },
-        "dropped_near_ice_edge": 11212
+        "dropped_near_ice_edge": 5423
       }
     }
   },
@@ -1516,8 +2555,24 @@
         "end": "2026-08-31T08:11:00+00:00"
       }
     },
+    "region": {
+      "fetch_box": {
+        "south": 43.0,
+        "north": 61.0,
+        "west": -66.0,
+        "east": -45.0
+      },
+      "left_out": {
+        "south": 57.0,
+        "north": 61.0,
+        "west": -55.0,
+        "east": -45.0
+      },
+      "cells": 676,
+      "cells_left_out": 80
+    },
     "detector_change": "2023-11-30T00:00:00+00:00",
-    "fixed_spots": 7676,
+    "fixed_spots": 3313,
     "spot_years": [
       2020,
       2021,
