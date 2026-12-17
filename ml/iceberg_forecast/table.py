@@ -33,7 +33,7 @@ from iceberg_forecast.coverage import SIMPLIFY_TOLERANCE_DEG, pass_looks, pass_s
 from iceberg_forecast.fetch import DEFAULT_OUT
 from iceberg_forecast.region import (
     FETCH_BOX,
-    GREENLAND_CORNER,
+    LEFT_OUT,
     REGION_COLS,
     REGION_MASK,
     REGION_ROWS,
@@ -72,7 +72,7 @@ class Variant(StrEnum):
 class Dropped(StrEnum):
     """Why a detection is not counted, by the first rule that drops it."""
 
-    # In the fetch box but in the south-west Greenland corner the forecast leaves out.
+    # In the fetch box but in a part of it the forecast region leaves out.
     OUTSIDE_REGION = "outside_region"
     NO_FRAME = "no_frame"
     SHIP = "F1_ship"
@@ -234,7 +234,7 @@ def year_summary(
 ) -> dict[int, dict[str, Any]]:
     """Per year, over the forecast region only: the numbers that show how far one year's counts
     compare with another's."""
-    # The corner's detections are labelled before any rule runs, so every other detection lies
+    # Detections outside the region are labelled before any rule runs, so every other one lies
     # in the region.
     in_region = ~clean.detections["dropped"].eq(Dropped.OUTSIDE_REGION).fillna(False)
     in_region_weeks = in_region & _in_weeks(clean.detections, weeks)
@@ -313,7 +313,7 @@ def build(out_dir: Path, fixed_targets_path: Path) -> None:
         extracts.detections, frames, read_fixed_targets(fixed_targets_path), SPLIT.known_years
     )
     logger.info(
-        "%d of %d detections lie in the corner left out of the forecast region",
+        "%d of %d detections lie in the parts of the fetch box left out of the forecast region",
         int((clean.detections["dropped"] == Dropped.OUTSIDE_REGION).sum()),
         len(clean.detections),
     )
@@ -326,7 +326,7 @@ def build(out_dir: Path, fixed_targets_path: Path) -> None:
         },
         "region": {
             "fetch_box": asdict(FETCH_BOX),
-            "left_out": asdict(GREENLAND_CORNER),
+            "left_out": [asdict(part) for part in LEFT_OUT],
             "cells": int(REGION_MASK.sum()),
             "cells_left_out": int(REGION_MASK.size - REGION_MASK.sum()),
         },

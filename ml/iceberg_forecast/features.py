@@ -3,11 +3,11 @@
 The row of cell `c` and week `t` has features from weeks up to and including `t` of its own
 year, and a climatology from other years; its label is the cell's `rate` in week `t + 1`.
 
-Each year is held as arrays over the whole grid, where a cell that was not imaged, a cell of
-the south-west Greenland corner and a cell off the grid all read as NaN. A mean over cells,
+Each year is held as arrays over the whole grid, where a cell that was not imaged, a cell of a
+part left out of the forecast region and a cell off the grid all read as NaN. A mean over cells,
 of neighbours or of the region, is the mean over the cells that read a rate; so a cell next to
-the corner averages its neighbours in the region, as a cell on the box edge averages those on
-the grid, and the feature is NaN when none of them was imaged. Rows exist only for the cells
+a part left out averages its neighbours in the region, as a cell on the box edge averages those
+on the grid, and the feature is NaN when none of them was imaged. Rows exist only for the cells
 of the forecast region.
 """
 

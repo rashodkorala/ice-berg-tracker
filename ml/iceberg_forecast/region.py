@@ -2,9 +2,11 @@
 are kept by.
 
 The fetch extracts the box 43N to 61N, 66W to 45W, which leaves out Cape Farewell. The forecast
-region is that box without its north-east corner, the cells whose south edge is at or north of
-57N and whose west edge is at or east of 55W: south-west Greenland's coastal ice, which the
-owner put out of scope.
+region is that box without two parts of it. The cells whose south edge is at or north of 57N and
+whose west edge is at or east of 55W are south-west Greenland's coastal ice, which the owner put
+out of scope. The cells whose west edge is at or west of 61W and whose south edge is at or south
+of 49.5N are the Gulf of St. Lawrence west of Newfoundland and the Scotian Shelf, which bergs do
+not reach.
 """
 
 from __future__ import annotations
@@ -43,9 +45,6 @@ class Box:
 
 # The box the fetch extracts.
 FETCH_BOX = Box(south=43.0, north=61.0, west=-66.0, east=-45.0)
-# South-west Greenland's coastal ice, out of the forecast region. Its south and west edges lie
-# on cell edges, so every cell is wholly in it or wholly out of it.
-GREENLAND_CORNER = Box(south=57.0, north=FETCH_BOX.north, west=-55.0, east=FETCH_BOX.east)
 
 
 # The grid: boxes 0.5 degrees of latitude by 1.0 degree of longitude, cut from FETCH_BOX and
@@ -55,6 +54,22 @@ CELL_HEIGHT_DEG = 0.5
 CELL_WIDTH_DEG = 1.0
 GRID_ROWS = round((FETCH_BOX.north - FETCH_BOX.south) / CELL_HEIGHT_DEG)
 GRID_COLS = round((FETCH_BOX.east - FETCH_BOX.west) / CELL_WIDTH_DEG)
+
+# The parts of the fetch box out of the forecast region. Every edge of each lies on a cell edge,
+# so every cell is wholly in a part or wholly out of it.
+# South-west Greenland's coastal ice: the cells whose south edge is at or north of 57N and whose
+# west edge is at or east of 55W.
+GREENLAND_CORNER = Box(south=57.0, north=FETCH_BOX.north, west=-55.0, east=FETCH_BOX.east)
+# The Gulf of St. Lawrence west of Newfoundland and the Scotian Shelf: the cells whose west edge
+# is at or west of 61W and whose south edge is at or south of 49.5N, so the box of their points
+# ends one cell further, at 60W and 50N.
+GULF_AND_SCOTIAN_SHELF = Box(
+    south=FETCH_BOX.south,
+    north=49.5 + CELL_HEIGHT_DEG,
+    west=FETCH_BOX.west,
+    east=-61.0 + CELL_WIDTH_DEG,
+)
+LEFT_OUT = (GREENLAND_CORNER, GULF_AND_SCOTIAN_SHELF)
 
 
 def cell_row(lat: npt.ArrayLike) -> npt.NDArray[np.int64]:
@@ -76,13 +91,16 @@ def cell_west(col: npt.ArrayLike) -> npt.NDArray[np.float64]:
 
 
 def in_region(lat: npt.ArrayLike, lon: npt.ArrayLike) -> npt.NDArray[np.bool_]:
-    """Whether each point lies in the forecast region: in the box and not in the corner."""
-    return FETCH_BOX.contains(lat, lon) & ~GREENLAND_CORNER.contains(lat, lon)
+    """Whether each point lies in the forecast region: in the box and in no part left out."""
+    inside = FETCH_BOX.contains(lat, lon)
+    for part in LEFT_OUT:
+        inside = inside & ~part.contains(lat, lon)
+    return inside
 
 
 def _region_mask() -> npt.NDArray[np.bool_]:
     rows, cols = np.indices((GRID_ROWS, GRID_COLS))
-    # A cell's south-west corner lies in the corner exactly when the whole cell does.
+    # A cell's south-west corner lies in a part left out exactly when the whole cell does.
     mask = in_region(cell_south(rows), cell_west(cols))
     mask.flags.writeable = False
     return mask

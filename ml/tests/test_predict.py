@@ -1,13 +1,16 @@
 import joblib
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
 import pytest
 from forecast_data import dense_table
 
 from iceberg_forecast.features import cubes_by_year, feature_names, feature_rows
-from iceberg_forecast.predict import forecast, load_fitted
+from iceberg_forecast.predict import forecast, load_fitted, main
 from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name
-from iceberg_forecast.train import Settings, fit
+from iceberg_forecast.table import TABLE_SCHEMA, Variant
+from iceberg_forecast.train import Settings, fit, model_path, table_path
 
 NEVER_IMAGED = (int(REGION_ROWS[0]), int(REGION_COLS[0]))
 
@@ -58,3 +61,22 @@ def test_a_model_file_of_another_shape_stops_predict(tmp_path):
         load_fitted(path)
 
     assert str(path) in str(error.value)
+
+
+def test_predict_refuses_a_table_with_a_cell_of_the_gulf_part_left_out(tmp_path):
+    table, run = table_and_run(3)
+    model_path(tmp_path, "main").parent.mkdir(parents=True)
+    joblib.dump(run, model_path(tmp_path, "main"))
+    gulf = table.iloc[[0]].assign(cell="49.5N 61.0W", cell_lat=49.5, cell_lon=-61.0)
+    path = table_path(tmp_path, Variant.ALL_DETECTIONS)
+    path.parent.mkdir(parents=True)
+    pq.write_table(
+        pa.Table.from_pandas(pd.concat([table, gulf]), schema=TABLE_SCHEMA, preserve_index=False),
+        path,
+    )
+
+    with pytest.raises(SystemExit) as error:
+        main(["--out", str(tmp_path)])
+
+    assert "1 rows of cells outside the forecast region" in str(error.value)
+    assert not list(tmp_path.glob("forecast_*.csv"))

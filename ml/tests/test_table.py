@@ -158,7 +158,7 @@ def test_rate_is_null_below_half_a_look_and_dots_still_count(tmp_path):
         pytest.approx(2.0),
     )
     # Every cell of the region in every used week has a row; a cell no pass imaged has no rate.
-    assert len(table) == 2 * 676
+    assert len(table) == 2 * 592
     assert table[table["looks"] == 0]["rate"].isna().all()
 
 
@@ -185,7 +185,7 @@ def test_the_table_leaves_out_the_corner_at_or_north_of_57N_and_at_or_east_of_55
     build(tmp_path, no_targets(tmp_path))
 
     table = read_table(tmp_path)
-    assert len(table) == 676
+    assert len(table) == 592
     assert "57.0N 55.0W" not in set(table["cell"])
     assert not ((table["cell_lat"] >= 57.0) & (table["cell_lon"] >= -55.0)).any()
     week = Week(2026, 10)
@@ -194,7 +194,41 @@ def test_the_table_leaves_out_the_corner_at_or_north_of_57N_and_at_or_east_of_55
         assert (row["looks"], row["dots"]) == (pytest.approx(1.0), 1)
     assert cell_week(table, "56.5N 56.0W", week)["dots"] == 0
     summary = json.loads((tmp_path / "table" / "summary.json").read_text())
-    assert (summary["region"]["cells"], summary["region"]["cells_left_out"]) == (676, 80)
+    assert (summary["region"]["cells"], summary["region"]["cells_left_out"]) == (592, 164)
+    per_year = summary["variants"]["all_detections"]["per_year"]["2026"]
+    assert (per_year["detections_in_used_weeks"], per_year["total_dots"]) == (2, 2)
+
+
+def test_the_table_leaves_out_the_gulf_at_or_west_of_61W_and_at_or_south_of_49_5N(tmp_path):
+    imaged = at("2026-03-04 09:30")
+    write_extracted(
+        tmp_path,
+        Month(2026, 3),
+        [
+            # In the cell 49.5N 61.0W, just inside its north-east corner and in its middle.
+            Dot(imaged, 49.9999, -60.0001),
+            Dot(imaged, 49.75, -60.5),
+            # On the part's north edge and on its east edge: in the region.
+            Dot(imaged, 50.0, -60.5),
+            Dot(imaged, 49.75, -60.0),
+        ],
+        # One pass over the four cells that meet at 50N 60W.
+        {imaged: shapely.box(-61.0, 49.5, -59.0, 50.5)},
+        [("202603010900", "202603090930")],
+    )
+
+    build(tmp_path, no_targets(tmp_path))
+
+    table = read_table(tmp_path)
+    assert len(table) == 592
+    assert "49.5N 61.0W" not in set(table["cell"])
+    assert not ((table["cell_lat"] <= 49.5) & (table["cell_lon"] <= -61.0)).any()
+    week = Week(2026, 10)
+    for cell in ("50.0N 61.0W", "49.5N 60.0W"):
+        row = cell_week(table, cell, week)
+        assert (row["looks"], row["dots"]) == (pytest.approx(1.0), 1)
+    assert cell_week(table, "50.0N 60.0W", week)["dots"] == 0
+    summary = json.loads((tmp_path / "table" / "summary.json").read_text())
     per_year = summary["variants"]["all_detections"]["per_year"]["2026"]
     assert (per_year["detections_in_used_weeks"], per_year["total_dots"]) == (2, 2)
 

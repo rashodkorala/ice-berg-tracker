@@ -2,7 +2,7 @@
 
 In the world, bergs drift one cell south a week: next week's rate in a cell is this week's
 rate in the cell to its north, and new bergs enter along the northern edge. Every week one
-pass images the whole fetch box, and bergs lie in the south-west Greenland corner too.
+pass images the whole fetch box, and bergs lie in the parts of it left out of the region too.
 """
 
 import json
@@ -190,7 +190,7 @@ def test_predict_forecasts_the_week_after_the_table_from_the_cell_to_the_north(w
         "forecast_rate",
         "this_week_rate",
     ]
-    assert len(forecast) == len(REGION_ROWS) == 676
+    assert len(forecast) == len(REGION_ROWS) == 592
     assert forecast["forecast_rate"].between(0, MAX_BERGS).all()
     by_cell = forecast.set_index("cell")
     last = counts[-1]
@@ -198,4 +198,4 @@ def test_predict_forecasts_the_week_after_the_table_from_the_cell_to_the_north(w
         cell = by_cell.loc[cell_name(row, 10)]
         assert cell["this_week_rate"] == last[row]
         assert cell["forecast_rate"] == pytest.approx(last[row + 1], abs=0.5)
-    assert by_cell.loc[cell_name(0, 0), "latitude"] == 43.25
+    assert by_cell.loc[cell_name(0, 10), "latitude"] == 43.25

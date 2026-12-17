@@ -78,20 +78,25 @@ def test_region_and_season_means_cover_every_imaged_cell():
 
     rows = feature_rows(cubes_by_year(table), [2025], climatology_years=[2025])
 
-    row = row_of(rows, 2025, 12, 0, 0)
+    row = row_of(rows, 2025, 12, 0, 10)
     assert row["region_rate"] == 12.0
     assert row["season_region_rate"] == pytest.approx(11.0)
     # No other year: no climatology.
     assert np.isnan(row["climatology_rate"])
 
 
-def test_a_neighbour_in_the_cut_corner_is_left_out_of_a_mean_as_one_off_the_grid_is():
+def test_a_neighbour_in_a_part_left_out_is_left_out_of_a_mean_as_one_off_the_grid_is():
     table = dense_table({2025: WEEKS}, lambda year, week, row, col: week + row / 10 + col / 100)
 
     rows = feature_rows(cubes_by_year(table), [2025], climatology_years=[2025])
 
-    assert len(rows) == len(WEEKS) * 676
+    assert len(rows) == len(WEEKS) * 592
     assert not ((rows["cell_lat"] >= 57.0) & (rows["cell_lon"] >= -55.0)).any()
+    assert not ((rows["cell_lat"] <= 49.5) & (rows["cell_lon"] <= -61.0)).any()
+    # 50.0N 61.0W: of the three cells south of it, 49.5N 62.0W and 49.5N 61.0W are in the
+    # Gulf part left out, and 49.5N 60.0W is in the region.
+    row = row_of(rows, 2025, 12, 14, 5)
+    assert row["south_rate"] == pytest.approx(12 + 1.3 + 0.06)
     # 56.5N 55.0W: its north and north-east neighbours, 57.0N 55.0W and 57.0N 54.0W, are in
     # the corner.
     row = row_of(rows, 2025, 12, 27, 11)

@@ -305,8 +305,8 @@ def run_metrics(fitted: FittedRun) -> dict[str, Any]:
 
 def read_table(path: Path) -> pd.DataFrame:
     """The cell-week table, checked where it enters: the columns of TABLE_SCHEMA and only
-    cells of the forecast region, which a table built before the corner was cut does not
-    have."""
+    cells of the forecast region, which a table built before a part of the box was cut does
+    not have."""
     try:
         table = pq.read_table(path)
     except OSError as exc:

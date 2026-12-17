@@ -325,14 +325,28 @@ def test_F6_a_row_exists_only_when_next_weeks_rate_is_known():
     assert result.refit_rows == len(with_label)
 
 
-def test_a_table_with_cells_of_the_cut_corner_is_refused(tmp_path):
-    table = dense_table({2025: [10]}, lambda *_: 1.0)
-    corner = table.iloc[[0]].assign(cell="57.0N 55.0W", cell_lat=57.0, cell_lon=-55.0)
+def write_cell_weeks(path, table: pd.DataFrame) -> None:
+    pq.write_table(pa.Table.from_pandas(table, schema=TABLE_SCHEMA, preserve_index=False), path)
+
+
+def test_a_table_of_the_region_is_read_with_the_cells_across_each_cut_parts_edges(tmp_path):
     path = tmp_path / "cell_weeks_all_detections.parquet"
-    pq.write_table(
-        pa.Table.from_pandas(pd.concat([table, corner]), schema=TABLE_SCHEMA, preserve_index=False),
-        path,
-    )
+    write_cell_weeks(path, dense_table({2025: [10]}, lambda *_: 1.0))
+
+    cells = set(read_table(path)["cell"])
+
+    assert {"56.5N 55.0W", "57.0N 56.0W", "50.0N 61.0W", "49.5N 60.0W"} <= cells
+
+
+@pytest.mark.parametrize(
+    ("cell", "cell_lat", "cell_lon"),
+    [("57.0N 55.0W", 57.0, -55.0), ("49.5N 61.0W", 49.5, -61.0)],
+)
+def test_a_table_with_a_cell_of_a_cut_part_is_refused(tmp_path, cell, cell_lat, cell_lon):
+    table = dense_table({2025: [10]}, lambda *_: 1.0)
+    cut = table.iloc[[0]].assign(cell=cell, cell_lat=cell_lat, cell_lon=cell_lon)
+    path = tmp_path / "cell_weeks_all_detections.parquet"
+    write_cell_weeks(path, pd.concat([table, cut]))
 
     with pytest.raises(SystemExit) as error:
         read_table(path)
