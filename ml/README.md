@@ -116,7 +116,9 @@ uv run python -m iceberg_forecast.predict
 
 `predict` reads the main run's forecaster, and `--run no_ice_edge` or `--run after_detector_change` reads another run's.
 Pass `--out <folder>` to read the forecaster that `train --out <folder>` wrote.
-On the table to 2026, `--run after_detector_change` stops with an error, because neither 2024 nor 2025 has a week 35, so its climatology has nothing for 2026's last week, week 35.
+`predict` says how many fitted years the climatology draws on, and for the main run's forecast of 2026-W36 it is 1 of 6, 2020, the only one that imaged weeks 35 to 37.
+On the table to 2026, `--run after_detector_change` stops and writes nothing, saying that its fitted years 2024 and 2025 imaged weeks 6 to 34 only, so it has no climatology of weeks 35 to 37 to pull 2026-W35's rate toward.
+A forecast for 2026-W36 from that run needs a table whose last week lies inside the fitted years' season, and `predict` does not fall back on another forecast.
 
 Measure the satellites against each other and score 2026 again with their dots rescaled:
 
