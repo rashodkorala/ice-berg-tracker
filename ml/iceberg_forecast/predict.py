@@ -1,9 +1,15 @@
-"""Forecast each cell's rate for the week after the last week in the table.
+"""Forecast each cell's rate for the week after the table's last week of the year a run was
+trained to score.
 
-    uv run python -m iceberg_forecast.predict
+    uv run python -m iceberg_forecast.predict [--run <name>] [--out <folder>]
 
-Writes `ml/data/forecast/forecast_<run>_<year>-W<week>.csv`, one row per cell any week of the
-table imaged, highest forecast first.
+Reads the run's forecaster from `<folder>/models/` (default `ml/data/forecast`, where train
+writes it) and the table from `--data`, only up to the year the run scores: a run trained by
+`train --score-year 2025 --out <folder>` forecasts the week after the last week of 2025.
+
+Writes `<folder>/forecast_<run>_<year>-W<week>.csv`, one row per cell any week of the table
+imaged, highest forecast first. Shrunk persistence starts from this week's rate, so a cell this
+week did not image has no forecast.
 """
 
 from __future__ import annotations
@@ -19,10 +25,10 @@ import pandas as pd
 
 from iceberg_forecast.features import cubes_by_year, feature_rows
 from iceberg_forecast.fetch import DEFAULT_OUT
-from iceberg_forecast.model import Model
+from iceberg_forecast.folds import LABEL_COLUMNS
 from iceberg_forecast.region import CELL_HEIGHT_DEG, CELL_WIDTH_DEG, Week
 from iceberg_forecast.table import Variant, read_table, table_path
-from iceberg_forecast.train import RUNS, model_path
+from iceberg_forecast.train import FORECASTER, RUNS, model_path
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +37,8 @@ def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> tuple[Week, pd.Data
     """The week after the table's last week, and each cell's forecast `rate` for it.
 
     `latitude` and `longitude` are the cell's centre. `this_week_rate` is null where the
-    last week did not image the cell. Cells that no week of the table imaged are left out:
-    there is nothing to forecast them from.
+    last week did not image the cell, and so is `forecast_rate`. Cells that no week of the table
+    imaged are left out: there is nothing to forecast them from.
     """
     last_year = int(table["iso_year"].max())
     last = Week(last_year, int(table.loc[table["iso_year"] == last_year, "iso_week"].max()))
@@ -45,12 +51,14 @@ def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> tuple[Week, pd.Data
             "cell": rows["cell"],
             "latitude": rows["cell_lat"] + CELL_HEIGHT_DEG / 2,
             "longitude": rows["cell_lon"] + CELL_WIDTH_DEG / 2,
-            "forecast_rate": fitted["model"].predict(rows).round(3),
+            "forecast_rate": fitted["model"]
+            .predict(rows.drop(columns=list(LABEL_COLUMNS)))
+            .round(3),
             "this_week_rate": rows["rate"].round(3),
         }
     )
     return last.plus(1), result.sort_values(
-        ["forecast_rate", "cell"], ascending=[False, True], ignore_index=True
+        ["forecast_rate", "cell"], ascending=[False, True], ignore_index=True, na_position="last"
     )
 
 
@@ -69,9 +77,10 @@ def load_fitted(path: Path) -> dict[str, Any]:
         ) from exc
     if not (
         isinstance(fitted, dict)
-        and isinstance(fitted.get("model"), Model)
+        and isinstance(fitted.get("model"), FORECASTER)
         and fitted.get("variant") in [variant.value for variant in Variant]
         and isinstance(fitted.get("known_years"), list)
+        and isinstance(fitted.get("score_year"), int)
     ):
         raise SystemExit(
             f"{path} is not a model file that train writes. "
@@ -82,7 +91,19 @@ def load_fitted(path: Path) -> dict[str, Any]:
 
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="default: ml/data/forecast")
+    parser.add_argument(
+        "--data",
+        type=Path,
+        default=DEFAULT_OUT,
+        help="the folder the table step wrote to; default: ml/data/forecast",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=DEFAULT_OUT,
+        help="the folder train wrote models/ to, where the forecast is written; "
+        "default: ml/data/forecast",
+    )
     parser.add_argument(
         "--run",
         choices=[run.name for run in RUNS],
@@ -96,7 +117,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     fitted = load_fitted(model_path(args.out, args.run))
-    table = read_table(table_path(args.out, Variant(fitted["variant"])))
+    table = read_table(
+        table_path(args.data, Variant(fitted["variant"])), last_year=fitted["score_year"]
+    )
     week, cells = forecast(table, fitted)
     out_path = args.out / f"forecast_{args.run}_{week}.csv"
     cells.to_csv(out_path, index=False)

@@ -26,5 +26,3 @@ class Split:
 
 
 SPLIT = Split(train_years=(2020, 2021, 2022, 2023, 2024), select_year=2025, score_year=2026)
-# The run on the years after the detector change only.
-SPLIT_AFTER_CHANGE = Split(train_years=(2024,), select_year=2025, score_year=2026)

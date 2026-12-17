@@ -33,9 +33,7 @@ from iceberg_forecast.folds import (
 from iceberg_forecast.model import Settings
 from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name
 from iceberg_forecast.scoring import SCORES, skill
-from iceberg_forecast.split import Split
 from iceberg_forecast.table import TABLE_SCHEMA, Variant, table_path
-from iceberg_forecast.train import Run, find_active_cells, fit_run
 
 SMALL_GRID = (Settings(0.1, 3, 20), Settings(0.1, 3, 40))
 FOLD_2023 = FOLDS[0]
@@ -282,31 +280,6 @@ def test_a_forecaster_sees_one_week_at_a_time_in_week_order_and_never_a_label(ta
         assert len(call) == len(REGION_ROWS)
         assert set(call["iso_year"]) == {2023}
         assert not {"label", "label_looks"} & set(call.columns)
-
-
-def test_second_run_on_a_fold_does_what_train_does_on_the_same_years(table):
-    run = Run("fold_2023", Variant.ALL_DETECTIONS, Split((2020, 2021), 2022, 2023))
-    trained = fit_run(table, run, find_active_cells(table), with_icedist=True, grid=SMALL_GRID)
-
-    forecasts = fit_and_forecast(
-        table,
-        FOLD_2023,
-        {
-            "model": SecondRun(SMALL_GRID),
-            "persistence": Persistence(),
-            "climatology": Climatology(),
-        },
-    )
-
-    assert forecasts.rows_fitted == trained.refit_rows
-    assert forecasts.fitted["model"].cap == trained.model.cap
-    key = ["iso_week", "cell"]
-    harness = forecasts.scored.sort_values(key, ignore_index=True)
-    train = trained.scored.sort_values(key, ignore_index=True)
-    pd.testing.assert_frame_equal(
-        harness[[*key, "label", "model", "persistence", "climatology"]],
-        train[[*key, "label", "model", "persistence", "climatology"]],
-    )
 
 
 def test_the_oracle_probe_has_no_absolute_or_squared_error_and_skill_1(table):

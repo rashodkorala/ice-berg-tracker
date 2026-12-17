@@ -13,6 +13,7 @@ from iceberg_forecast.candidates import (
     Climatology,
     History,
     Persistence,
+    SecondRun,
     ShrunkPersistence,
     Sqrt,
     leave_one_year_out_climatology,
@@ -22,13 +23,14 @@ from iceberg_forecast.candidates import (
 )
 from iceberg_forecast.features import cubes_by_year, feature_names, feature_rows
 from iceberg_forecast.folds import FOLDS, Fold, fit_and_forecast
-from iceberg_forecast.model import Settings, fit_sqrt
+from iceberg_forecast.model import Settings, fit, fit_sqrt
 from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name
 from iceberg_forecast.scoring import poisson_deviance, scorable
 
 FOLD_2023 = FOLDS[0]
 FITTING_YEARS = FOLD_2023.fitting_years
-# On the random table the middle settings have the least deviance on 2022.
+# On the random table the square-root model has the least deviance on 2022 with the middle
+# settings.
 SMALL_GRID = (Settings(0.3, 6, 100), Settings(0.1, 3, 20), Settings(0.05, 2, 10))
 
 
@@ -217,7 +219,12 @@ def test_the_sqrt_model_fits_the_root_of_the_label_and_squares_its_forecast_back
     assert model.chosen()["max_iter"] == 200
 
 
-def test_sqrt_picks_its_settings_by_poisson_deviance_on_the_last_fitting_year(table):
+@pytest.mark.parametrize(
+    ("candidate", "fit_with"), [(Sqrt, fit_sqrt), (SecondRun, fit)], ids=["sqrt", "second_run"]
+)
+def test_a_model_candidate_picks_settings_by_poisson_deviance_on_the_last_fitting_year(
+    table, candidate, fit_with
+):
     keeper = KeepsHistory()
     fit_and_forecast(table, FOLD_2023, {"keeper": keeper})
     history = keeper.histories[0]
@@ -227,16 +234,16 @@ def test_sqrt_picks_its_settings_by_poisson_deviance_on_the_last_fitting_year(ta
     select = scorable(picking[picking["iso_year"] == 2022])
     deviance = {
         settings: poisson_deviance(
-            select["label"], fit_sqrt(train, features, settings).predict(select)
+            select["label"], fit_with(train, features, settings).predict(select)
         )
         for settings in SMALL_GRID
     }
 
-    model = Sqrt(SMALL_GRID).fit(history)
+    model = candidate(SMALL_GRID).fit(history)
 
     assert len(set(deviance.values())) == len(SMALL_GRID)
     assert model.settings == min(SMALL_GRID, key=deviance.__getitem__)
-    refit = fit_sqrt(history.rows, features, model.settings)
+    refit = fit_with(history.rows, features, model.settings)
     np.testing.assert_array_equal(model.predict(select), refit.predict(select))
 
 

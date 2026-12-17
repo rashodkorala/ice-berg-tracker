@@ -11,6 +11,7 @@ import sys
 from datetime import timedelta
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 import pyarrow.parquet as pq
@@ -129,8 +130,8 @@ def world(tmp_path_factory):
     )
 
     run_step("table", "--out", str(out), "--fixed-targets", str(targets))
-    run_step("train", "--out", str(out), "--metrics", str(out / "metrics.json"))
-    run_step("predict", "--out", str(out))
+    run_step("train", "--data", str(out), "--out", str(out))
+    run_step("predict", "--data", str(out), "--out", str(out))
     return out, counts_by_year
 
 
@@ -153,22 +154,28 @@ def test_table_counts_every_berg_of_every_cell_of_the_region_and_week(world):
     np.testing.assert_allclose(merged["rate_table"], merged["rate"])
 
 
-def test_train_learns_the_drift_and_beats_every_baseline_on_every_score(world):
+def test_train_scores_shrunk_persistence_and_every_baseline_in_every_run(world):
     out, _ = world
 
     metrics = json.loads((out / "metrics.json").read_text())
 
     assert set(metrics["runs"]) == {"main", "no_ice_edge", "after_detector_change"}
     for run in metrics["runs"].values():
+        assert run["procedure"] == "shrunk_persistence"
+        assert 0 <= run["settings_chosen"]["weight"] <= 1
         all_rows = run["scores"]["all_rows"]
         assert all_rows["rows"] > 1000
-        assert all_rows["model"]["mae"] < all_rows["persistence"]["mae"]
-        # No week holds more than MAX_BERGS bergs a cell.
-        assert run["forecast_cap"] == MAX_BERGS
+        # The forecast is shrunk persistence, also scored as a baseline.
+        assert all_rows["model"] == all_rows["shrunk_persistence"]
+        for baseline in ("persistence", "climatology", "zero"):
+            assert set(all_rows[f"skill_vs_{baseline}"]) == {"mae", "rmse", "poisson_deviance"}
+        assert run["absolute_error_reading"]["all_rows"]["rows"] == all_rows["rows"]
+    # Next week's count in a cell is this week's count in the cell to its north, drawn apart
+    # from its own, so pulling this week's count toward the cell's mean misses by less.
     main = metrics["runs"]["main"]["scores"]["all_rows"]
-    for baseline in ("persistence", "climatology", "zero"):
-        for score in ("mae", "rmse", "poisson_deviance"):
-            assert main[f"skill_vs_{baseline}"][score] > 0.5
+    assert main["skill_vs_persistence"]["rmse"] > 0
+    assert metrics["round"]["errors"] == 0
+    assert metrics["round"]["metric"]["value"] is not None
     per_year = metrics["per_year"]["all_detections"]
     assert per_year["2023"]["era"] == "before_detector_change"
     assert per_year["2024"]["era"] == "after_detector_change"
@@ -176,10 +183,11 @@ def test_train_learns_the_drift_and_beats_every_baseline_on_every_score(world):
     assert (out / "models" / "main.joblib").exists()
 
 
-def test_predict_forecasts_the_week_after_the_table_from_the_cell_to_the_north(world):
+def test_predict_pulls_each_cells_rate_this_week_toward_its_climatology(world):
     out, counts_by_year = world
     weeks, counts = counts_by_year[2026]
     next_week = weeks[-1].plus(1)
+    weight = joblib.load(out / "models" / "main.joblib")["model"].weight
 
     forecast = pd.read_csv(out / f"forecast_main_{next_week}.csv")
 
@@ -194,8 +202,18 @@ def test_predict_forecasts_the_week_after_the_table_from_the_cell_to_the_north(w
     assert forecast["forecast_rate"].between(0, MAX_BERGS).all()
     by_cell = forecast.set_index("cell")
     last = counts[-1]
-    for row in range(GRID_ROWS - 1):
+    # The climatology of week t: the cell's mean rate in weeks t to t + 2 of 2020 to 2025.
+    window = {weeks[-1].iso_week + offset for offset in (0, 1, 2)}
+    for row in range(GRID_ROWS):
+        past = [
+            year_counts[at][row]
+            for year in range(2020, 2026)
+            for at, week in enumerate(counts_by_year[year][0])
+            if week.iso_week in window
+            for year_counts in [counts_by_year[year][1]]
+        ]
         cell = by_cell.loc[cell_name(row, 10)]
         assert cell["this_week_rate"] == last[row]
-        assert cell["forecast_rate"] == pytest.approx(last[row + 1], abs=0.5)
+        expected = weight * last[row] + (1 - weight) * np.mean(past)
+        assert cell["forecast_rate"] == pytest.approx(expected, abs=0.0005)
     assert by_cell.loc[cell_name(0, 10), "latitude"] == 43.25

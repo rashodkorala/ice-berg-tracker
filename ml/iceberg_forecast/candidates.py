@@ -186,11 +186,15 @@ class ShrunkPersistence:
         )
 
 
+# Leaving one fitting year out needs two of them.
+MIN_FITTING_YEARS = 2
+
+
 def leave_one_year_out_climatology(history: History) -> pd.DataFrame:
     """The fitting years' rows that a forecast is scored on (rule F8), each with `climatology`,
     the climatology baseline from the other fitting years; rows it cannot be had for are left
     out."""
-    if len(history.years) < 2:
+    if len(history.years) < MIN_FITTING_YEARS:
         raise CandidateError(
             f"a climatology from other fitting years needs two of them; the history has "
             f"{list(history.years)}"
