@@ -82,6 +82,8 @@ A pass is a run of frames with less than 20 minutes between neighbours.
 Each rule has a test that names its ID.
 
 - F1. Detections with `ais_km` under 2.0 are dropped as ships.
+  On the real data this rule drops nothing: 2020 to 2023 carry no ship distances, and from 2024 the smallest `ais_km` in any month is 2.80 km, because Copernicus removes ships within its own limit first.
+  It stays as a guard in case a file ever carries a closer ship.
   Years whose files carry no ship distances keep their ships, and the report gives the share of null `ais_km` per year.
 - F2. Two detections of one pass within 200 m are one detection.
 - F3. A spot is fixed, and all its detections are dropped, when detections lie within 100 m of each other on 4 or more distinct dates in 2 or more different calendar years.
@@ -100,6 +102,8 @@ Each rule has a test that names its ID.
 - F8. The model, persistence and climatology are scored on the same rows: 2026 rows whose `rate` in week `t` is not null.
 - F10. A week is used only when all seven of its days lie inside its year's fetched window: from the window start of the first zip named in that year's `.done` files, or 1 February 00:00 UTC when that is later, to the window end of the last zip named there.
   Passes imaged after that end are only in files that were not fetched.
+- F11. A year's fetched months must have no month missing between its first and its last, and a `.done` file must name at least one zip; otherwise the table stops with an error naming the year and the month.
+  Days the server has no file for inside a fetched month are allowed, and the cell-weeks they leave unimaged have a null `rate`.
 - F9. If a column the code needs is missing from a file, the fetch stops with an error naming the file and the column.
   If an optional feature column (`icedist_km`) is missing in any year, that feature is left out of every year and the report says so.
 
@@ -131,12 +135,14 @@ Baselines:
 
 Scores on 2026: mean absolute error, root mean squared error and mean Poisson deviance of `rate`, for all scored rows and for active cells only (cells with 20 or more `dots` in 2020 to 2024), overall and by month.
 Skill is `1 - score(model) / score(baseline)`, reported for each of the three scores against each baseline.
-No single score is the headline: 79% of 2026 labels are zero, so the zero forecast has nearly the same absolute error as persistence (0.957 against 0.942 in the first run) while being useless, and absolute error alone cannot tell a good forecast from an empty one.
+No single score is the headline: 81% of 2026 labels in the region are zero, so the zero forecast has the same absolute error as persistence (0.657 against 0.657 in the second run) while being useless, and absolute error alone cannot tell a good forecast from an empty one.
 The whole pipeline is also run with detections within 10 km of the ice edge dropped, because 46% of 2026 spring detections sit there and may be ice floes.
 A third run uses only the years after the November 2023 detector change: train on 2024, pick settings on 2025, score on 2026, with climatology from 2024 and 2025.
 It shows whether the four older years help or hurt, and it is reported next to the main run whatever it shows.
+It still draws on 2020 to 2023 in two places, the fixed spots of rule F3 and the set of active cells, so that all three runs score the same rows.
 
-`metrics.json` also holds, per year: weeks used, total `looks`, total `dots`, mean `rate`, median `length_m`, and the share of null `ais_km`.
+`metrics.json` also holds, per year: weeks used, weeks with any look, total `looks`, total `dots`, mean `rate`, median `length_m`, the share of null `ais_km`, and the share of counted dots from each satellite (`sat`).
+Every one of these is counted over the region only.
 The detector changed between years, so these numbers show how far a count in one year can be compared with a count in another.
 
 The report states the scores as they are.
@@ -158,6 +164,43 @@ Three things changed after that run, each for a reason that does not depend on w
 The 2026 scores had been seen when these were decided, so the second run's 2026 scores are not a first look.
 No further change to the method is made after the second run's scores.
 
+## Second run, 2026-12-17
+
+The second run is commit c04d996.
+An independent check rebuilt the table and every score without the package's code and matched all 136,552 cell-weeks on `dots` and every score to 4 decimals, and found no path from 2026 into training.
+
+2026, main run, all 12,318 scored rows, lower is better:
+
+| Forecast | MAE | RMSE | Poisson deviance |
+| --- | --- | --- | --- |
+| Model | 0.797 | 3.602 | 1.448 |
+| Persistence | 0.657 | 2.839 | 2.170 |
+| Climatology | 1.161 | 4.583 | 2.423 |
+| Zero | 0.657 | 3.196 | 7.494 |
+
+The model does not beat persistence or the zero forecast on absolute or squared error, in any of the three runs.
+Its skill against persistence is -0.21 on MAE and -0.27 on RMSE.
+It beats climatology on all three scores, and it beats every baseline on Poisson deviance, by 0.33 against persistence.
+Part of the deviance win is that the model never forecasts near zero: persistence floored at 0.2 reaches a deviance of 1.63.
+The model forecasts too high on average, 0.820 against a mean label of 0.657, and above 0.1 on 37% of the rows whose label is zero.
+The top 1% of rows carry 86% of its squared error; the largest misses are week 26 on the Labrador coast, 56 to 59°N, with forecasts of 110 to 120 where the labels were 2 to 19.
+The cap never changed a forecast: the largest 2026 forecast was 120 against a cap of 369.
+The run on the years after the detector change scores about the same as the main run, so the four older years neither help nor hurt much.
+
+So the pipeline works and is scored honestly, and the model is not yet more useful than "next week equals this week".
+
+What the check found in the data, none of it acted on in this stage:
+
+- Sentinel-1D first appears on 2026-04-17 and carries 63% of the counted 2026 dots.
+  In 854 cell-weeks with one full pass of each, 1D reported a mean of 3.86 dots against 1.91 for Sentinel-1C.
+  So a 2026 `rate` depends on which satellite imaged the cell, and 2026 is not the same quantity the model was trained on.
+- In the south-western Gulf of St. Lawrence (cells at or west of 61°W and at or south of 49.5°N) there are 0 dots in 2020 to 2023 and about 2,000 a year in 2025 and 2026, in April to June, around Chaleur Bay and the Magdalen Islands.
+  They are smaller and weaker than other detections and are probably fishing boats without AIS.
+  They carry 14% of the model's 2026 error and removing them changes no ranking.
+- 2021 is a real near-empty year in the region (1,183 dots): every month is complete and the same files hold 26,866 detections off Greenland.
+
+Open to the owner, as changes of method for a next stage: forecasting the change from this week instead of the level, a blend with persistence, a per-satellite correction, and a filter for the Gulf.
+
 ## Layout
 
 Code in `ml/iceberg_forecast/`, tests in `ml/tests/`, in the existing `ml` uv project.
@@ -177,7 +220,7 @@ uv run python -m iceberg_forecast.predict
 - `train` writes `ml/results/forecast/metrics.json` (aggregate numbers only) and the fitted model under `ml/data/forecast/`.
 - `predict` writes the forecast for the week after the last week in the table.
 
-Done means: `ruff check` is clean, `pytest` passes, the four commands run on the real data without errors, and `metrics.json` holds the 2026 scores for the model and both baselines.
+Done means: `ruff check` is clean, `pytest` passes, the four commands run on the real data without errors, and `metrics.json` holds the 2026 scores for the model and the three baselines.
 
 ## Not in this stage
 
