@@ -9,6 +9,7 @@ import pytest
 from forecast_data import dense_table
 
 from iceberg_forecast.features import cubes_by_year, feature_names, feature_rows
+from iceberg_forecast.region import REGION_COLS, REGION_ROWS, cell_name
 from iceberg_forecast.split import SPLIT
 from iceberg_forecast.table import TABLE_SCHEMA, Variant
 from iceberg_forecast.train import (
@@ -19,6 +20,7 @@ from iceberg_forecast.train import (
     fit,
     fit_run,
     read_table,
+    run_metrics,
     scores,
     table_path,
     train,
@@ -64,7 +66,7 @@ def mean_deviance(label, forecast) -> float:
     return total / len(label)
 
 
-def test_F7_changing_2026_changes_no_setting_no_model_and_no_training_climatology():
+def test_F7_changing_2026_changes_no_setting_no_model_and_no_climatology():
     table = random_table(1)
     changed = changed_years(table, [2026], seed=2)
 
@@ -75,11 +77,10 @@ def test_F7_changing_2026_changes_no_setting_no_model_and_no_training_climatolog
     assert after.model.cap == original.model.cap
     probe = feature_rows(cubes_by_year(table), SPLIT.known_years, SPLIT.known_years)
     np.testing.assert_array_equal(after.model.predict(probe), original.model.predict(probe))
-    training_rows = [
-        feature_rows(cubes_by_year(t), SPLIT.known_years, SPLIT.known_years)
-        for t in (table, changed)
-    ]
-    pd.testing.assert_frame_equal(*training_rows)
+    # On the rows scored both times, the climatology baseline comes from 2020 to 2025 only.
+    both = original.scored.merge(after.scored, on=["iso_week", "cell"], suffixes=("", "_after"))
+    assert len(both) > 100
+    np.testing.assert_array_equal(both["climatology_after"], both["climatology"])
     # The scores do move: the change reached the scored year.
     assert not after.scored["label"].equals(original.scored["label"])
 
@@ -117,6 +118,72 @@ def test_climatology_baseline_is_the_cells_mean_around_the_label_week_in_2020_to
         & table["iso_week"].isin(weeks)
     ]
     assert row["climatology"] == pytest.approx(past["rate"].mean())
+
+
+def test_climatology_baseline_is_the_regions_mean_where_no_year_imaged_the_cell():
+    random = np.random.default_rng(13)
+    never = (int(REGION_ROWS[100]), int(REGION_COLS[100]))
+    table = dense_table(
+        {year: WEEKS for year in YEARS},
+        lambda year, week, row, col: (
+            np.nan
+            if (year < 2026 and (row, col) == never) or random.random() < 0.3
+            else float(random.gamma(0.4, 3.0))
+        ),
+    )
+
+    result = fitted(table)
+
+    rows = result.scored[result.scored["cell"] == cell_name(*never)]
+    assert len(rows) > 0
+    assert result.climatology_fallback_rows == len(rows)
+    past = table[table["iso_year"].between(2020, 2025)]
+    for _, row in rows.iterrows():
+        weeks = [row["iso_week"], row["iso_week"] + 1, row["iso_week"] + 2]
+        region_mean = past.loc[past["iso_week"].isin(weeks), "rate"].mean()
+        assert row["climatology"] == pytest.approx(region_mean)
+
+
+def test_active_cells_are_those_with_20_or_more_dots_in_2020_to_2024():
+    twenty, nineteen, late = ((int(REGION_ROWS[i]), int(REGION_COLS[i])) for i in (10, 20, 30))
+    dots_by_year = {
+        # 4 a year from 2020 to 2024: 20.
+        twenty: {2020: 4, 2021: 4, 2022: 4, 2023: 4, 2024: 4, 2025: 0, 2026: 0},
+        nineteen: {2020: 4, 2021: 4, 2022: 4, 2023: 4, 2024: 3, 2025: 9, 2026: 9},
+        # Bergs only after 2024.
+        late: {2020: 0, 2021: 0, 2022: 0, 2023: 0, 2024: 0, 2025: 50, 2026: 50},
+    }
+    table = dense_table(
+        {year: [10] for year in YEARS},
+        lambda year, week, row, col: float(dots_by_year.get((row, col), {}).get(year, 0)),
+    )
+
+    assert find_active_cells(table) == {cell_name(*twenty)}
+
+
+def test_the_model_weights_each_row_by_the_looks_of_its_label_week():
+    # Rows that look alike: half saw 1 berg per look over one look next week, half saw 3 per
+    # look over three looks.
+    rows = pd.DataFrame({"x": 0.0, "label": [1.0, 3.0] * 50, "label_looks": [1.0, 3.0] * 50})
+
+    model = fit(rows, ["x"], Settings(0.1, 3, 20))
+
+    # Weighted by looks, (1 * 1 + 3 * 3) / (1 + 3) = 2.5; unweighted it would be 2.0.
+    assert model.predict(rows.iloc[:1])[0] == pytest.approx(2.5)
+
+
+def test_a_scored_row_is_reported_under_the_month_of_its_label_week():
+    result = fitted(random_table(14))
+
+    by_month = run_metrics(result)["scores_by_month"]["all_rows"]
+
+    # In 2026 the Thursdays of weeks 11 to 13 fall in March and those of weeks 14 and 15 in
+    # April, so the rows of weeks 10 to 12 forecast March and those of 13 and 14 April.
+    week = result.scored["iso_week"]
+    assert set(by_month) == {"3", "4"}
+    assert by_month["3"]["rows"] == int(week.between(10, 12).sum())
+    assert by_month["4"]["rows"] == int(week.between(13, 14).sum())
+    assert (week == 13).any()
 
 
 def test_the_run_after_the_detector_change_uses_no_year_before_2024():

@@ -62,6 +62,17 @@ def test_F6_features_of_a_row_from_its_week_and_the_weeks_before():
     assert row["icedist_median_km"] == 40.0
 
 
+def test_F6_a_rows_label_looks_are_the_looks_of_the_week_after():
+    table = dense_table({2025: WEEKS}, known_rate)
+    week_13 = table["iso_week"] == 13
+    table.loc[week_13, "looks"] = 3.0
+
+    rows = feature_rows(cubes_by_year(table), [2025], climatology_years=[2025])
+
+    row = row_of(rows, 2025, 12, 10, 10)
+    assert (row["looks"], row["label_looks"]) == (1.0, 3.0)
+
+
 def test_region_and_season_means_cover_every_imaged_cell():
     table = dense_table({2025: WEEKS}, lambda year, week, row, col: float(week))
 
