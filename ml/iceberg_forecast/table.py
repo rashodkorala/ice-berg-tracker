@@ -54,7 +54,7 @@ from iceberg_forecast.sources import (
     read_extracts,
     read_fixed_targets,
 )
-from iceberg_forecast.split import DETECTOR_CHANGE, SPLIT
+from iceberg_forecast.years import DETECTOR_CHANGE, KNOWN_YEARS
 
 logger = logging.getLogger(__name__)
 
@@ -339,7 +339,7 @@ def build(out_dir: Path, fixed_targets_path: Path) -> None:
     )
 
     clean = clean_detections(
-        extracts.detections, frames, read_fixed_targets(fixed_targets_path), SPLIT.known_years
+        extracts.detections, frames, read_fixed_targets(fixed_targets_path), KNOWN_YEARS
     )
     logger.info(
         "%d of %d detections lie in the parts of the fetch box left out of the forecast region",
@@ -361,7 +361,7 @@ def build(out_dir: Path, fixed_targets_path: Path) -> None:
         },
         "detector_change": DETECTOR_CHANGE.isoformat(),
         "fixed_spots": clean.fixed_spots,
-        "spot_years": list(SPLIT.known_years),
+        "spot_years": list(KNOWN_YEARS),
         "simplify_tolerance_deg": SIMPLIFY_TOLERANCE_DEG,
         "variants": {},
     }
