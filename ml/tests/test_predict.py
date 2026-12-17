@@ -94,6 +94,14 @@ def test_predict_reads_the_table_only_up_to_the_year_the_run_scores(tmp_path):
     assert not list(tmp_path.glob("forecast_main_2026-*.csv"))
 
 
+def test_a_run_train_left_out_stops_predict_saying_where_train_says_why(tmp_path):
+    with pytest.raises(SystemExit) as error:
+        load_fitted(model_path(tmp_path, "after_detector_change"))
+
+    assert str(model_path(tmp_path, "after_detector_change")) in str(error.value)
+    assert "runs_left_out" in str(error.value)
+
+
 def test_a_truncated_model_file_stops_predict_naming_it_and_the_train_step(tmp_path):
     _, run = table_and_run(2)
     path = tmp_path / "main.joblib"

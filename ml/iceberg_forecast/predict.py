@@ -65,7 +65,10 @@ def forecast(table: pd.DataFrame, fitted: dict[str, Any]) -> tuple[Week, pd.Data
 def load_fitted(path: Path) -> dict[str, Any]:
     """A run as `train` saved it, checked where it enters."""
     if not path.exists():
-        raise SystemExit(f"{path} does not exist. Run python -m iceberg_forecast.train first")
+        raise SystemExit(
+            f"{path} does not exist. Run python -m iceberg_forecast.train first; if it ran, "
+            "runs_left_out in the metrics.json it wrote says why it left this run out"
+        )
     try:
         fitted = joblib.load(path)
     # Unpickling a damaged file can raise nearly any exception, from pickle itself or from the
